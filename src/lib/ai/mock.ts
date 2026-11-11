@@ -1,4 +1,5 @@
 import { catalogConcept, catalogCourse } from "@/lib/ai/catalog";
+import { coverage, missingIdeas, wordCount } from "@/lib/ai/text";
 import type {
   AiService,
   ProposedConcept,
@@ -46,6 +47,38 @@ function whereToLook(sources: SourceRange[], name: string): string {
 }
 
 export const mockAi: AiService = {
+  async rateExplanation({ modelAnswer, answer, sourceLabel }) {
+    const length = wordCount(answer);
+    const review = sourceLabel ? ` Review ${sourceLabel}.` : "";
+    if (length < 5) {
+      return {
+        score: 15,
+        feedback: `Weak: the answer is too short to show your understanding. Explain the idea in a few sentences.${review}`,
+      };
+    }
+    const { ratio } = coverage(modelAnswer, answer);
+    let score = Math.round(Math.min(100, 20 + ratio * 110));
+    // A one-line answer cannot be rated above Weak, however many terms it drops in.
+    if (length < 12) score = Math.min(score, 55);
+    // Strong means every idea of the model answer is covered: one missing
+    // idea caps the rating at Okay.
+    const [gap] = missingIdeas(modelAnswer, answer);
+    if (gap) score = Math.min(score, 79);
+    if (score >= 80) {
+      return { score, feedback: "Strong: your explanation covers the key ideas." };
+    }
+    if (score >= 60) {
+      return {
+        score,
+        feedback: `Okay: you are on the right track, but one idea is missing. ${gap ?? ""}${review}`.trim(),
+      };
+    }
+    return {
+      score,
+      feedback: `Weak: the main idea is not there yet. ${gap ?? ""}${review}`.trim(),
+    };
+  },
+
   async generateQuestions({ concept, sources }) {
     const known = catalogConcept(concept.name);
     const name = concept.name;

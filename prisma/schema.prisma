@@ -39,6 +39,7 @@ model User {
   notifications  Notification[]
   uploads        Material[]
   reviewed       Question[]
+  sessions       PracticeSession[]
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -88,6 +89,7 @@ model Course {
   assessments Assessment[]
   materials   Material[]
   questions   Question[]
+  sessions    PracticeSession[]
 }
 
 /// Which instructors may manage a course (NFR-08).
@@ -153,6 +155,7 @@ model Concept {
   assessmentQuestions AssessmentQuestion[]
   sources             ConceptSource[]
   questions           Question[]
+  sessions            SessionConcept[]
 
   @@unique([courseId, name])
 }
@@ -332,6 +335,8 @@ model Question {
   reviewedBy User?            @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
   options    QuestionOption[]
   hints      Hint[]
+  attempts   Attempt[]
+  checkSlots SessionConcept[]
 
   @@index([courseId, status])
   @@index([conceptId, status, difficulty])
@@ -344,7 +349,8 @@ model QuestionOption {
   text       String
   isCorrect  Boolean @default(false)
 
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  question Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  chosenIn Attempt[]
 
   @@unique([questionId, position])
 }
@@ -359,5 +365,69 @@ model Hint {
 
   question Question? @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
+  @@index([questionId])
+}
+
+// ─── Practice and understanding-check sessions (FR-016–FR-018, FR-027) ──────
+
+enum SessionKind {
+  PRACTICE
+  CHECK
+}
+
+/// One sitting of a student: adaptive practice on a concept, or an
+/// understanding check over several concepts. Private to the student (NFR-07).
+model PracticeSession {
+  id        String      @id @default(cuid())
+  studentId String
+  courseId  String
+  kind      SessionKind
+  startedAt DateTime    @default(now())
+  endedAt   DateTime?
+
+  student  User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course   Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  concepts SessionConcept[]
+  attempts Attempt[]
+
+  @@index([studentId, startedAt])
+}
+
+/// A concept covered by a session. For an understanding check it also fixes
+/// the free-text question the student is asked about that concept (FR-017).
+model SessionConcept {
+  sessionId  String
+  conceptId  String
+  position   Int
+  questionId String?
+
+  session  PracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  concept  Concept         @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  question Question?       @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@id([sessionId, conceptId])
+}
+
+/// One evaluated answer. The Strong / Okay / Weak rating is derived from score.
+model Attempt {
+  id               String   @id @default(cuid())
+  sessionId        String
+  questionId       String
+  answerText       String
+  selectedOptionId String?
+  isCorrect        Boolean
+  /// 0–100 quality of the answer as evaluated.
+  score            Int
+  /// Short explanation shown to the student (FR-018, FR-023).
+  feedback         String
+  /// Difficulty level the question was asked at (1–3).
+  difficulty       Int
+  createdAt        DateTime @default(now())
+
+  session        PracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question       Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOption QuestionOption? @relation(fields: [selectedOptionId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt])
   @@index([questionId])
 }

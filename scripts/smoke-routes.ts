@@ -82,5 +82,12 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "question edit form", path: `/instructor/courses/${csc2302}/questions?filter=APPROVED&edit=1`, as: LEILA, expect: "ok", contains: "Save and approve" },
     { label: "question queue refused to another instructor", path: `/instructor/courses/${csc2302}/questions`, as: HASSAN, expect: "denied", absent: ["Generated questions"] },
     { label: "home shows questions waiting for review", path: "/instructor", as: LEILA, expect: "ok", contains: "generated questions" },
+
+    // ── Phase 7 · Understanding check (WF-04) ──
+    { label: "choose topics for a check", path: `/student/courses/${csc2302}/check`, as: AMINE, expect: "ok", contains: "Choose your topics" },
+    { label: "check refused for a course not enrolled in", path: `/student/courses/${ir1301}/check`, as: AMINE, expect: "denied", absent: ["Choose your topics"] },
+    { label: "finished check shows ratings", path: "/student/check/seed-check-sara-ir-1", as: SARA, expect: "ok", contains: "Check complete" },
+    { label: "another student's check is refused", path: "/student/check/seed-check-sara-ir-1", as: AMINE, expect: "denied", absent: ["Check complete", "Results so far"] },
+    { label: "own check opens", path: "/student/check/seed-check-amine-dsa-1", as: AMINE, expect: "ok", contains: "Results so far" },
   ];
 }

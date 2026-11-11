@@ -28,7 +28,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 4 | #5 | WF-09 | Course setup, sections, roster import | FR-005, FR-006 | done |
 | 5 | #6 | WF-09 | Resource upload and concept mapping | FR-007, FR-008, FR-009, FR-010, FR-011 | done |
 | 6 | #7 | WF-10 | Question generation and review queue | FR-012, FR-013, FR-014, FR-015 | done |
-| 7 | #8 | WF-04 | Understanding check | FR-016, FR-017, FR-018 · NFR-04 | todo |
+| 7 | #8 | WF-04 | Understanding check | FR-016, FR-017, FR-018 · NFR-04 | done |
 | 8 | #9 | WF-05 | Assessment import and breakdown | FR-019, FR-020, FR-021 · NFR-11 | todo |
 | 9 | #10 | WF-06 | Guidance: hints, explanations, source links | FR-022, FR-023, FR-024, FR-025 (+ FR-012, FR-014 student side) | todo |
 | 10 | #11 | WF-06 | Adaptive difficulty | FR-026, FR-027, FR-028 | todo |
@@ -175,4 +175,29 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 - **Checks per phase now also include:** no errors in the dev server log after the smoke test.
 - **Decisions / shortcuts:** no instructor-written questions from scratch (edit a proposal
   instead); code questions are plain text (no syntax highlighting, no execution).
+- **Open question:** none.
+
+### Phase 7 (#8) — Understanding check (WF-04) — done
+- **Built:** `/student/courses/[courseId]/check` (choose 1–6 topics; weak ones are
+  pre-selected) and `/student/check/[sessionId]` (one free-text question per topic with
+  its source, live word count up to 300, "Results so far" with Strong / Okay / Weak and a
+  short explanation, and a summary when finished). Entry: "Check your understanding" on
+  the course page.
+- **Schema:** `PracticeSession`, `SessionConcept`, `Attempt` (migration `sessions_attempts`).
+- **AI (mock) rating:** compares the answer with the question's model answer — share of
+  key terms mentioned gives a 0–100 score; Strong needs every idea (sentence) of the
+  model answer covered; answers under 12 words cannot rate above Weak. The feedback
+  quotes the first missing idea and names the source to review. Deterministic.
+- **Mastery:** each rated answer appends a `MasteryRecord` (source CHECK):
+  new = 40% previous + 60% score.
+- **Seed:** two finished checks (Sara · IR 1301: Strong / Okay / Weak as in the
+  wireframe; Amine · CSC 2302), rated by the same code the app uses.
+- **Privacy:** a check can only be read or answered by the student who started it;
+  anyone else gets "not found" (tested).
+- **Decisions / shortcuts:**
+  - One question per selected topic (FR-017 asks for at least one).
+  - Answers cannot be edited after submitting; a new check can be started any time.
+  - The mock rates wording, not meaning: a correct answer in very different words can be
+    under-rated. This is the main thing a real model would improve.
+- **Tooling:** `scripts/db-peek.ts` (read-only row viewer for development).
 - **Open question:** none.

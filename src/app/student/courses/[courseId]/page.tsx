@@ -3,6 +3,7 @@ import {
   Card,
   EmphasisStar,
   EmptyState,
+  LinkButton,
   Meter,
   PageHeader,
   Pill,
@@ -33,6 +34,11 @@ export default async function StudentCoursePage({
         title={course.courseTitle}
         subtitle="Concept-level overview and next steps"
         back={{ href: "/student/courses", label: "My courses" }}
+        actions={
+          <LinkButton href={`/student/courses/${courseId}/check`}>
+            Check your understanding
+          </LinkButton>
+        }
       />
 
       <div className="grid gap-4 lg:grid-cols-[1.8fr_1fr]">

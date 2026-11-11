@@ -5,6 +5,7 @@
 //
 // Run with: npm run db:seed
 
+import { seedActivity } from "./seed/activity";
 import { db } from "./seed/db";
 import { seedLearning } from "./seed/learning";
 import { seedMaterials } from "./seed/materials";
@@ -16,6 +17,7 @@ async function main() {
   const learning = await seedLearning(people);
   const materials = await seedMaterials(people);
   const questions = await seedQuestions(people);
+  const activity = await seedActivity(people);
 
   const [users, courses, enrollments, concepts, assessments] = await Promise.all([
     db.user.count(),
@@ -27,7 +29,8 @@ async function main() {
   console.log(
     `Seed complete: ${users} users, ${courses} courses, ${enrollments} enrollments, ` +
       `${concepts} concepts, ${learning.masteryRecords} seeded mastery records, ${assessments} assessments, ` +
-      `${materials.files} demo material files, ${questions.total} questions (${questions.created} new).`
+      `${materials.files} demo material files, ${questions.total} questions (${questions.created} new), ` +
+      `${activity.checks} finished understanding checks.`
   );
 }
 

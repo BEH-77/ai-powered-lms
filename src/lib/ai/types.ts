@@ -35,6 +35,13 @@ export type ProposedQuestion = {
   source: { materialId: string; page: number } | null;
 };
 
+export type AnswerRating = {
+  /** 0–100; the Strong / Okay / Weak rating is derived from it. */
+  score: number;
+  /** Short explanation for the student (FR-018). */
+  feedback: string;
+};
+
 export interface AiService {
   /** FR-009: concepts found in an uploaded resource, with where they appear. */
   proposeConcepts(input: {
@@ -48,4 +55,12 @@ export interface AiService {
     concept: { name: string; description: string };
     sources: SourceRange[];
   }): Promise<ProposedQuestion[]>;
+
+  /** FR-018: rates a free-text explanation against what a correct answer contains. */
+  rateExplanation(input: {
+    modelAnswer: string;
+    answer: string;
+    /** Where the student can re-read the material, e.g. "Lecture 6, slide 4". */
+    sourceLabel: string | null;
+  }): Promise<AnswerRating>;
 }
