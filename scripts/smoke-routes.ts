@@ -1,0 +1,51 @@
+// The list of pages the smoke test opens, and what each role must get.
+// Every phase adds its pages here.
+
+import type { PrismaClient } from "../src/generated/prisma/client";
+
+export type SmokeContext = { db: PrismaClient };
+
+export type Check = {
+  label: string;
+  path: string;
+  /** Demo account email, or "anonymous" for a signed-out visitor. */
+  as: string;
+  expect: "ok" | "redirect" | "denied";
+  /** For "ok": text the page must contain. */
+  contains?: string;
+  /** Text that must not appear (e.g. another student's data). */
+  absent?: string[];
+  /** For "redirect": part of the target URL. */
+  to?: string;
+};
+
+export const AMINE = "amine.tazi@schola.test"; // student: CSC 1401, CSC 2302, ACC 2301
+export const SARA = "sara.idrissi@schola.test"; // student: CSC 1401, IR 1301
+export const LEILA = "leila.benali@schola.test"; // instructor: all four courses
+export const HASSAN = "hassan.mernissi@schola.test"; // instructor: ACC 2301 only
+
+export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
+  const course = async (code: string) =>
+    (await db.course.findUniqueOrThrow({ where: { code }, select: { id: true } })).id;
+  const [csc1401, csc2302, acc2301, ir1301] = await Promise.all(
+    ["CSC 1401", "CSC 2302", "ACC 2301", "IR 1301"].map(course)
+  );
+  void csc1401;
+  void acc2301;
+
+  return [
+    // ── Access (Phase 1) ──
+    { label: "signed out → sign-in", path: "/student", as: "anonymous", expect: "redirect", to: "/sign-in" },
+    { label: "sign-in page", path: "/sign-in", as: "anonymous", expect: "ok", contains: "Welcome back" },
+    { label: "student blocked from instructor area", path: "/instructor", as: AMINE, expect: "redirect", to: "/student" },
+    { label: "instructor blocked from student area", path: "/student", as: LEILA, expect: "redirect", to: "/instructor" },
+
+    // ── Phase 2 · Student home (WF-02) ──
+    { label: "student home", path: "/student", as: AMINE, expect: "ok", contains: "Coming up" },
+    { label: "student home lists own courses only", path: "/student", as: AMINE, expect: "ok", contains: "Principles of Accounting", absent: ["Intro to International Relations"] },
+    { label: "my courses", path: "/student/courses", as: AMINE, expect: "ok", contains: "Data Structures" },
+    { label: "course overview", path: `/student/courses/${csc2302}`, as: AMINE, expect: "ok", contains: "Where you stand" },
+    { label: "course not enrolled in is refused", path: `/student/courses/${ir1301}`, as: AMINE, expect: "denied", absent: ["Where you stand"] },
+    { label: "student settings", path: "/student/settings", as: AMINE, expect: "ok", contains: "Assessment reminders" },
+  ];
+}

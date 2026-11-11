@@ -1,0 +1,89 @@
+# PROGRESS — Schola v1 build
+
+Source of truth for the one-run build of issues #3–#22 on `feature/v1-prototype`.
+If a session is interrupted: re-read this file and continue from the first
+phase that is not marked **done**.
+
+Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
+
+## Standing rules for this build
+- `AI_MODE=mock` for every AI feature. No real API calls (no Anthropic SDK installed).
+- Seed data uses only the 4 demo courses (CSC 1401, CSC 2302, ACC 2301, IR 1301).
+  No database / SQL course content.
+- Never read or edit `.env`. New variables go to `.env.example` and are reported.
+- Never push, merge or switch to `main`.
+- Ask before: resetting/dropping the database, deleting migrations, removing
+  working features, adding a package that is not in the CLAUDE.md tech stack.
+- Per phase: implement → `npm run typecheck` → `npm run lint` → `npm test`
+  → `npm run build` → `npm run smoke` → update this file → commit `Phase N: <summary> (#issue)`.
+
+## Phases
+
+| Phase | Issue | Screen(s) | Scope | Requirements | Status |
+|---|---|---|---|---|---|
+| 0 | #1 | — | Setup: Next.js, Tailwind, shadcn/ui, Prisma | — | done (b3af951) |
+| 1 | #2 | WF-01 | Sign in and roles | FR-001, FR-002 | done (5d2d2b5) |
+| 2 | #3 | WF-02 | Student home | FR-003, FR-033 · NFR-07 | done |
+| 3 | #4 | WF-08 | Instructor home | FR-004, FR-039 · NFR-08, NFR-11 | todo |
+| 4 | #5 | WF-09 | Course setup, sections, roster import | FR-005, FR-006 | todo |
+| 5 | #6 | WF-09 | Resource upload and concept mapping | FR-007, FR-008, FR-009, FR-010, FR-011 | todo |
+| 6 | #7 | WF-10 | Question generation and review queue | FR-012, FR-013, FR-014, FR-015 | todo |
+| 7 | #8 | WF-04 | Understanding check | FR-016, FR-017, FR-018 · NFR-04 | todo |
+| 8 | #9 | WF-05 | Assessment import and breakdown | FR-019, FR-020, FR-021 · NFR-11 | todo |
+| 9 | #10 | WF-06 | Guidance: hints, explanations, source links | FR-022, FR-023, FR-024, FR-025 (+ FR-012, FR-014 student side) | todo |
+| 10 | #11 | WF-06 | Adaptive difficulty | FR-026, FR-027, FR-028 | todo |
+| 11 | #12 | WF-03, WF-07 | Progress, study plan, practice log | FR-029, FR-030, FR-031, FR-032 (+ FR-011 student view) | todo |
+| 12 | #13 | WF-11 | Class insights | FR-034, FR-035, FR-036, FR-037, FR-038, FR-042, FR-056, FR-061 · NFR-11, NFR-16 | todo |
+| 13 | #14 | WF-12 | Student profile and hint history | FR-040, FR-041, FR-059 · NFR-08 | todo |
+| 14 | #15 | WF-13 | Assignment creation | FR-043, FR-044 | todo |
+| 15 | #16 | WF-14 | Grading criteria chat | FR-045, FR-046, FR-047 · NFR-13 | todo |
+| 16 | #17 | WF-18 | Student submission | FR-048, FR-062 (+ FR-022, FR-024 on graded work) | todo |
+| 17 | #18 | WF-15 | Draft AI grading and review | FR-049, FR-050, FR-051, FR-052, FR-053 · NFR-05 | todo |
+| 18 | #19 | WF-16 | Grade approval and release | FR-054, FR-055 · NFR-17 | todo |
+| 19 | #20 | WF-19 | Feedback review with evidence | FR-063, FR-064 (+ FR-052) | todo |
+| 20 | #21 | WF-17 | Resource coverage and course chat | FR-057, FR-058, FR-060 | todo |
+| 21 | #22 | all | Quality checks: security, privacy, accessibility, browsers, performance | NFR-01 … NFR-18 | todo |
+
+## Build-wide decisions (made before Phase 2)
+- **Tests without a new package:** Node's built-in test runner (`node --test`)
+  run through `tsx` (already a dev dependency). `npm test`. No Vitest/Playwright
+  added, because they are not in the CLAUDE.md tech stack.
+- **Type check:** `npm run typecheck` = `next typegen && tsc --noEmit`
+  (Next 16 needs generated route types for `LayoutProps`).
+- **No new runtime packages:** CSV parsing, the PDF writer (FR-032 export and
+  seeded lecture PDFs) and the mock AI are small hand-written modules.
+- **Schema grows per phase**, one additive migration per phase that needs one.
+  Seed stays idempotent (fixed ids + upserts) so it can be re-run without a reset.
+- **Ratings** are derived, never stored: mastery ≥ 80 Strong, ≥ 60 Okay, else Weak.
+- **Privacy minimum** (NFR-11): one constant, 5 students, used by every aggregate.
+
+## Phase notes
+(Each phase adds: what was built, decisions, shortcuts, open questions.)
+
+### Phase 2 (#3) — Student home (WF-02) — done
+- **Built:** `/student` (greeting, Coming up, Reminders, My courses), `/student/courses`,
+  `/student/courses/[courseId]` ("Where you stand" + coming up; study plan arrives in
+  Phase 11), `/student/settings` (48-hour reminder opt-in).
+- **Schema:** `User.remindersOptIn`, `Concept`, `MasteryRecord`, `Assessment`,
+  `AssessmentQuestion`, `Notification` (migration `concepts_mastery_assessments`).
+- **Seed:** now 16 students + 2 instructors. Section sizes: CSC 1401/A 8, CSC 1401/B 3,
+  CSC 2302 8, ACC 2301 4, IR 1301 7 — so two groups sit under the 5-student privacy
+  minimum on purpose. 20 published concepts, 6 weeks of mastery history, 9 quizzes
+  (past ones released). Dr. Hassan Mernissi co-teaches ACC 2301 only (for NFR-08 checks).
+- **Shared foundations added here:** UI kit (`src/components/shared/ui.tsx`), access rules
+  (`src/server/access.ts`, `requireEnrollment`, `requireCourseInstructor`), rating /
+  privacy / date helpers, mock-AI content catalogue (`src/lib/ai/catalog.ts`).
+- **Verification tooling:** `npm run typecheck`, `npm run lint`, `npm test` (node:test),
+  `npm run build`, and `npm run smoke` — requests every page as each demo account
+  against a running server and checks what each role gets.
+- **Decisions / shortcuts:**
+  - Reminders (FR-033) are in-app only and are created the first time the student opens
+    the dashboard inside the 48-hour window (no background job, no email in v1).
+  - `npm run smoke` signs in by minting the Auth.js session cookie from `AUTH_SECRET`
+    in the environment (never printed). It does not exercise the email-link flow.
+  - Next 16 Cache Components: `usePathname()` in the sidebar had to move behind
+    `<Suspense>` for dynamic routes — found by `npm run build`, so the build is now
+    part of every phase's checks.
+  - Re-running the seed resets the two demo students' reminder opt-in to "on" and
+    replaces the seeded mastery history (never anything a student did in the app).
+- **Open question:** none.

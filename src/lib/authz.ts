@@ -1,8 +1,9 @@
 import { cache } from "react";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import type { Role } from "@/lib/roles";
+import { enrollmentIn, teachesCourse } from "@/server/access";
 
 export type CurrentUser = {
   id: string;
@@ -35,5 +36,23 @@ export async function requireRole(role: Role): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in?error=session");
   if (user.role !== role) redirect("/sign-in?error=session");
+  return user;
+}
+
+/**
+ * A student may only open courses they are enrolled in (NFR-07). Anything
+ * else looks exactly like a page that does not exist.
+ */
+export async function requireEnrollment(courseId: string) {
+  const user = await requireRole("STUDENT");
+  const enrollment = await enrollmentIn(user.id, courseId);
+  if (!enrollment) notFound();
+  return { user, enrollment };
+}
+
+/** An instructor may only open courses they are assigned to (NFR-08). */
+export async function requireCourseInstructor(courseId: string): Promise<CurrentUser> {
+  const user = await requireRole("INSTRUCTOR");
+  if (!(await teachesCourse(user.id, courseId))) notFound();
   return user;
 }

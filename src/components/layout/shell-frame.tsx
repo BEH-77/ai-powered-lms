@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -31,11 +31,11 @@ type NavItem = { label: string; icon: LucideIcon; href?: string };
 const NAV: Record<Role, NavItem[]> = {
   STUDENT: [
     { label: "Dashboard", icon: LayoutDashboard, href: "/student" },
-    { label: "My Courses", icon: BookOpen },
+    { label: "My Courses", icon: BookOpen, href: "/student/courses" },
     { label: "Assignments", icon: ClipboardList },
     { label: "Practice", icon: Target },
     { label: "Progress", icon: TrendingUp },
-    { label: "Settings", icon: Settings },
+    { label: "Settings", icon: Settings, href: "/student/settings" },
   ],
   INSTRUCTOR: [
     { label: "Dashboard", icon: LayoutDashboard, href: "/instructor" },
@@ -63,12 +63,9 @@ export function ShellFrame({
   notice?: ReactNode;
   children: ReactNode;
 }) {
-  const pathname = usePathname();
-  // The mobile menu remembers the page it was opened on, so it closes by
-  // itself after navigating to another page.
-  const [openedOn, setOpenedOn] = useState<string | null>(null);
-  const menuOpen = openedOn === pathname;
-  const setMenuOpen = (open: boolean) => setOpenedOn(open ? pathname : null);
+  // The mobile menu closes when one of its links is chosen.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => setMenuOpen(false);
 
   return (
     <div className="flex min-h-dvh flex-1">
@@ -105,13 +102,11 @@ export function ShellFrame({
         </div>
 
         <nav aria-label="Main" className="flex-1">
-          <ul className="space-y-1">
-            {NAV[role].map((item) => (
-              <li key={item.label}>
-                <NavLink item={item} active={item.href === pathname} />
-              </li>
-            ))}
-          </ul>
+          {/* The current path is only known per request (Next.js Cache
+              Components), so the highlighted item streams in. */}
+          <Suspense fallback={<NavList role={role} pathname={null} onNavigate={closeMenu} />}>
+            <CurrentNavList role={role} onNavigate={closeMenu} />
+          </Suspense>
         </nav>
 
         <form action={signOutAction} className="px-1">
@@ -162,7 +157,51 @@ export function ShellFrame({
   );
 }
 
-function NavLink({ item, active }: { item: NavItem; active: boolean }) {
+function CurrentNavList({ role, onNavigate }: { role: Role; onNavigate: () => void }) {
+  return <NavList role={role} pathname={usePathname()} onNavigate={onNavigate} />;
+}
+
+function NavList({
+  role,
+  pathname,
+  onNavigate,
+}: {
+  role: Role;
+  pathname: string | null;
+  onNavigate: () => void;
+}) {
+  return (
+    <ul className="space-y-1">
+      {NAV[role].map((item) => (
+        <li key={item.label}>
+          <NavLink
+            item={item}
+            active={pathname !== null && isActive(item, pathname)}
+            onNavigate={onNavigate}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Dashboard matches only its own page; other items also match their sub-pages. */
+function isActive(item: NavItem, pathname: string): boolean {
+  if (!item.href) return false;
+  if (item.href === pathname) return true;
+  const isHome = item.href === "/student" || item.href === "/instructor";
+  return !isHome && pathname.startsWith(`${item.href}/`);
+}
+
+function NavLink({
+  item,
+  active,
+  onNavigate,
+}: {
+  item: NavItem;
+  active: boolean;
+  onNavigate: () => void;
+}) {
   const Icon = item.icon;
   const base =
     "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition";
@@ -185,6 +224,7 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   return (
     <Link
       href={item.href}
+      onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
         base,

@@ -1,6 +1,6 @@
-// Schola data model.
-// Phase 1 (#2): users and roles, Auth.js sign-in tables, and the course
-// structure (courses, instructors, sections, enrollments) used by the seed.
+// Schola data model. Grows one phase at a time; see PROGRESS.md.
+// Ratings (Strong / Okay / Weak), percentages and "current" mastery are
+// always calculated from these tables, never stored (NFR-18, third normal form).
 
 generator client {
   provider = "prisma-client"
@@ -21,18 +21,22 @@ enum Role {
 /// A person who may sign in. Only users that already exist here can sign in;
 /// their role comes from this record, never from the sign-in form.
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  name          String
-  role          Role
-  emailVerified DateTime?
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String
+  role           Role
+  emailVerified  DateTime?
+  image          String?
+  /// Opt-in for the 48-hour assessment reminders (FR-033).
+  remindersOptIn Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  accounts    Account[]
-  teaching    CourseInstructor[]
-  enrollments Enrollment[]
+  accounts       Account[]
+  teaching       CourseInstructor[]
+  enrollments    Enrollment[]
+  masteryRecords MasteryRecord[]
+  notifications  Notification[]
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -78,6 +82,8 @@ model Course {
 
   instructors CourseInstructor[]
   sections    Section[]
+  concepts    Concept[]
+  assessments Assessment[]
 }
 
 /// Which instructors may manage a course (NFR-08).
@@ -99,6 +105,7 @@ model Section {
 
   course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
+  assessments Assessment[]
 
   @@unique([courseId, name])
 }
@@ -114,4 +121,107 @@ model Enrollment {
 
   @@id([sectionId, userId])
   @@index([userId])
+}
+
+// ─── Concepts and mastery (FR-011, FR-028) ──────────────────────────────────
+
+enum ConceptStatus {
+  PROPOSED
+  PUBLISHED
+}
+
+/// A learning concept of a course. Students only ever see PUBLISHED concepts.
+model Concept {
+  id          String        @id @default(cuid())
+  courseId    String
+  name        String
+  description String        @default("")
+  /// Marked by the instructor as especially important (FR-011).
+  emphasized  Boolean       @default(false)
+  status      ConceptStatus @default(PROPOSED)
+  createdAt   DateTime      @default(now())
+
+  course              Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  masteryRecords      MasteryRecord[]
+  assessmentQuestions AssessmentQuestion[]
+
+  @@unique([courseId, name])
+}
+
+enum MasterySource {
+  BASELINE
+  PRACTICE
+  CHECK
+  ASSESSMENT
+}
+
+/// Append-only history of a student's mastery of a concept (0–100).
+/// The current mastery is the most recent row (FR-028, FR-029).
+model MasteryRecord {
+  id         String        @id @default(cuid())
+  studentId  String
+  conceptId  String
+  value      Int
+  source     MasterySource
+  recordedAt DateTime      @default(now())
+
+  student User    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  concept Concept @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, conceptId, recordedAt])
+}
+
+// ─── Assessments: quizzes and exams taken outside Schola (FR-003, FR-019) ───
+
+model Assessment {
+  id          String    @id @default(cuid())
+  courseId    String
+  sectionId   String
+  title       String
+  scheduledAt DateTime
+  /// Set when the instructor releases the results to students.
+  releasedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  course    Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  section   Section              @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  questions AssessmentQuestion[]
+
+  @@index([sectionId, scheduledAt])
+}
+
+/// One question of an assessment, mapped to the concept it tests (FR-019).
+model AssessmentQuestion {
+  id           String  @id @default(cuid())
+  assessmentId String
+  position     Int
+  label        String
+  maxPoints    Float
+  conceptId    String?
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  concept    Concept?   @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+
+  @@unique([assessmentId, label])
+}
+
+// ─── Notifications (FR-033) ─────────────────────────────────────────────────
+
+/// In-app notification. v1 has no email delivery; reminders are created the
+/// first time the student opens Schola inside the 48-hour window.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  kind      String
+  /// Id of the thing the notification is about (e.g. an assessment).
+  refId     String
+  title     String
+  body      String
+  href      String
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, refId])
 }
