@@ -8,9 +8,11 @@ import {
   PageHeader,
   Pill,
   RatingBadge,
+  RowLink,
 } from "@/components/shared/ui";
 import { requireEnrollment } from "@/lib/authz";
-import { dateTime, dueLabel } from "@/lib/dates";
+import { dateTime, dueLabel, shortDate } from "@/lib/dates";
+import { releasedAssessmentsFor } from "@/server/assessments";
 import { getStudentCourses } from "@/server/student-courses";
 
 export const metadata: Metadata = { title: "Course overview · Schola" };
@@ -24,7 +26,10 @@ export default async function StudentCoursePage({
   const { courseId } = await params;
   const { user } = await requireEnrollment(courseId);
   const now = new Date();
-  const { courses, upcoming } = await getStudentCourses(user.id, now);
+  const [{ courses, upcoming }, results] = await Promise.all([
+    getStudentCourses(user.id, now),
+    releasedAssessmentsFor(user.id, courseId),
+  ]);
   const course = courses.find((c) => c.courseId === courseId)!;
   const comingUp = upcoming.filter((item) => item.courseId === courseId);
 
@@ -75,6 +80,29 @@ export default async function StudentCoursePage({
           </p>
         </Card>
 
+        <div className="space-y-4">
+        <Card title="Assessment results">
+          {results.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No results released yet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {results.map((result) => (
+                <li key={result.id}>
+                  <RowLink href={`/student/assessments/${result.id}`}>
+                    <span>
+                      <span className="font-semibold">{result.title}</span>
+                      <span className="text-muted-foreground"> · {shortDate(result.scheduledAt)}</span>
+                    </span>
+                    <span className="font-semibold text-primary">
+                      {result.percent === null ? "—" : `${result.percent}%`}
+                    </span>
+                  </RowLink>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
         <Card title="Coming up">
           {comingUp.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing scheduled in this course.</p>
@@ -97,6 +125,7 @@ export default async function StudentCoursePage({
             </ul>
           )}
         </Card>
+        </div>
       </div>
     </>
   );

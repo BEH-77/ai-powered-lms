@@ -47,6 +47,16 @@ function whereToLook(sources: SourceRange[], name: string): string {
 }
 
 export const mockAi: AiService = {
+  async explainLostPoints({ conceptName, earned, max }) {
+    const share = max === 0 ? 1 : earned / max;
+    if (share >= 0.999) return "All correct";
+    const known = catalogConcept(conceptName);
+    if (share >= 0.8) return "Nearly all correct: a small slip";
+    if (share >= 0.6) return "One step mixed up";
+    if (known) return `Likely issue: ${known.misconception.toLowerCase()}`;
+    return share >= 0.3 ? "Several steps missed on this concept" : "Most points lost on this concept";
+  },
+
   async rateExplanation({ modelAnswer, answer, sourceLabel }) {
     const length = wordCount(answer);
     const review = sourceLabel ? ` Review ${sourceLabel}.` : "";

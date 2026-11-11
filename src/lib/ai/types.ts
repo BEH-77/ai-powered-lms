@@ -63,4 +63,15 @@ export interface AiService {
     /** Where the student can re-read the material, e.g. "Lecture 6, slide 4". */
     sourceLabel: string | null;
   }): Promise<AnswerRating>;
+
+  /**
+   * FR-020: a short reason for the points a student lost on a concept in an
+   * assessment. Only the points are known, so the reason is the most likely
+   * issue for that concept, not a reading of the student's answer.
+   */
+  explainLostPoints(input: {
+    conceptName: string;
+    earned: number;
+    max: number;
+  }): Promise<string>;
 }

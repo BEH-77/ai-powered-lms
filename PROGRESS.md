@@ -29,7 +29,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 5 | #6 | WF-09 | Resource upload and concept mapping | FR-007, FR-008, FR-009, FR-010, FR-011 | done |
 | 6 | #7 | WF-10 | Question generation and review queue | FR-012, FR-013, FR-014, FR-015 | done |
 | 7 | #8 | WF-04 | Understanding check | FR-016, FR-017, FR-018 · NFR-04 | done |
-| 8 | #9 | WF-05 | Assessment import and breakdown | FR-019, FR-020, FR-021 · NFR-11 | todo |
+| 8 | #9 | WF-05 | Assessment import and breakdown | FR-019, FR-020, FR-021 · NFR-11 | done |
 | 9 | #10 | WF-06 | Guidance: hints, explanations, source links | FR-022, FR-023, FR-024, FR-025 (+ FR-012, FR-014 student side) | todo |
 | 10 | #11 | WF-06 | Adaptive difficulty | FR-026, FR-027, FR-028 | todo |
 | 11 | #12 | WF-03, WF-07 | Progress, study plan, practice log | FR-029, FR-030, FR-031, FR-032 (+ FR-011 student view) | todo |
@@ -201,3 +201,31 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
     under-rated. This is the main thing a real model would improve.
 - **Tooling:** `scripts/db-peek.ts` (read-only row viewer for development).
 - **Open question:** none.
+
+### Phase 8 (#9) — Assessment import and breakdown (WF-05) — done
+- **Built (instructor):** `/instructor/courses/[courseId]/assessments` (list + add) and
+  `…/assessments/[assessmentId]` in three steps: 1. import scores CSV, 2. map each
+  question to a concept (and set max points), 3. release results.
+- **Built (student):** `/student/assessments/[assessmentId]` — score, "Why you lost
+  points", and per concept: points lost / max, Strong-Okay-Weak, reason, section average.
+  Released results are listed on the course page.
+- **Schema:** `AssessmentScore`, `AssessmentFeedback` (migration `assessment_scores_feedback`).
+- **Scores CSV:** first row `email, Q1, Q2, …`; optional `max` row; commas or semicolons,
+  decimal commas accepted. Columns become questions (matched by label on re-import, so
+  the concept mapping is kept). Students outside the section, scores above the maximum
+  and bad rows are skipped and reported. Sample: `samples/scores-sample.csv`.
+- **Rules:** results reach students only after "Release results", which needs scores and a
+  concept for every question; after release, scores and mapping are locked. A student only
+  gets their own released result in their own section (tested). The section average and
+  the instructor's per-question average are hidden when fewer than 5 students have scores.
+- **AI (mock) reason:** only points are known, so the reason follows the share of points
+  earned: "All correct" → "Nearly all correct" → "One step mixed up" → "Likely issue:
+  <the concept's typical misconception>". Worded as "likely" on purpose.
+- **Seed:** 156 scores for the six past quizzes; Amine has 55% on CSC 2302 Quiz 2 (weak on
+  nested loops and recursion) and 60% on ACC 2301 Quiz 1 (revenue recognition).
+- **Decisions / shortcuts:**
+  - The row's last button is "Check understanding" for now; Phase 10 adds "Practice"
+    (FR-026) once adaptive practice exists.
+  - Releasing an assessment does not change mastery values (FR-028 only names practice).
+  - No "undo release" in v1.
+- **Open question:** should a released assessment also feed the mastery history?

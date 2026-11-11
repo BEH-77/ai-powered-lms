@@ -32,14 +32,16 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  accounts       Account[]
-  teaching       CourseInstructor[]
-  enrollments    Enrollment[]
-  masteryRecords MasteryRecord[]
-  notifications  Notification[]
-  uploads        Material[]
-  reviewed       Question[]
-  sessions       PracticeSession[]
+  accounts           Account[]
+  teaching           CourseInstructor[]
+  enrollments        Enrollment[]
+  masteryRecords     MasteryRecord[]
+  notifications      Notification[]
+  uploads            Material[]
+  reviewed           Question[]
+  sessions           PracticeSession[]
+  assessmentScores   AssessmentScore[]
+  assessmentFeedback AssessmentFeedback[]
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -156,6 +158,7 @@ model Concept {
   sources             ConceptSource[]
   questions           Question[]
   sessions            SessionConcept[]
+  assessmentFeedback  AssessmentFeedback[]
 
   @@unique([courseId, name])
 }
@@ -198,6 +201,7 @@ model Assessment {
   course    Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
   section   Section              @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   questions AssessmentQuestion[]
+  feedback  AssessmentFeedback[]
 
   @@index([sectionId, scheduledAt])
 }
@@ -211,10 +215,39 @@ model AssessmentQuestion {
   maxPoints    Float
   conceptId    String?
 
-  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
-  concept    Concept?   @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+  assessment Assessment        @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  concept    Concept?          @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+  scores     AssessmentScore[]
 
   @@unique([assessmentId, label])
+}
+
+/// Points one student earned on one assessment question (imported from CSV, FR-019).
+model AssessmentScore {
+  questionId String
+  studentId  String
+  points     Float
+
+  question AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  student  User               @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, studentId])
+  @@index([studentId])
+}
+
+/// Why a student lost points on a concept in an assessment (FR-020). Written
+/// when the instructor releases the results.
+model AssessmentFeedback {
+  assessmentId String
+  studentId    String
+  conceptId    String
+  reason       String
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  concept    Concept    @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+
+  @@id([assessmentId, studentId, conceptId])
 }
 
 // ─── Notifications (FR-033) ─────────────────────────────────────────────────

@@ -11,6 +11,7 @@ import { seedLearning } from "./seed/learning";
 import { seedMaterials } from "./seed/materials";
 import { seedPeople } from "./seed/people";
 import { seedQuestions } from "./seed/questions";
+import { seedScores } from "./seed/scores";
 
 async function main() {
   const people = await seedPeople();
@@ -18,6 +19,7 @@ async function main() {
   const materials = await seedMaterials(people);
   const questions = await seedQuestions(people);
   const activity = await seedActivity(people);
+  const scores = await seedScores(people);
 
   const [users, courses, enrollments, concepts, assessments] = await Promise.all([
     db.user.count(),
@@ -30,7 +32,7 @@ async function main() {
     `Seed complete: ${users} users, ${courses} courses, ${enrollments} enrollments, ` +
       `${concepts} concepts, ${learning.masteryRecords} seeded mastery records, ${assessments} assessments, ` +
       `${materials.files} demo material files, ${questions.total} questions (${questions.created} new), ` +
-      `${activity.checks} finished understanding checks.`
+      `${activity.checks} finished understanding checks, ${scores.scores} quiz scores.`
   );
 }
 

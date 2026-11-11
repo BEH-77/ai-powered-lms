@@ -89,5 +89,17 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "finished check shows ratings", path: "/student/check/seed-check-sara-ir-1", as: SARA, expect: "ok", contains: "Check complete" },
     { label: "another student's check is refused", path: "/student/check/seed-check-sara-ir-1", as: AMINE, expect: "denied", absent: ["Check complete", "Results so far"] },
     { label: "own check opens", path: "/student/check/seed-check-amine-dsa-1", as: AMINE, expect: "ok", contains: "Results so far" },
+
+    // ── Phase 8 · Assessment import and breakdown (WF-05) ──
+    { label: "instructor assessment list", path: `/instructor/courses/${csc2302}/assessments`, as: LEILA, expect: "ok", contains: "Add an assessment" },
+    { label: "instructor assessment detail", path: `/instructor/courses/${csc2302}/assessments/seed-quiz-csc-2302-quiz-2`, as: LEILA, expect: "ok", contains: "Map questions to concepts" },
+    { label: "assessment detail refused to another instructor", path: `/instructor/courses/${csc2302}/assessments/seed-quiz-csc-2302-quiz-2`, as: HASSAN, expect: "denied", absent: ["Map questions"] },
+    { label: "assessment detail refused through the wrong course", path: `/instructor/courses/${acc2301}/assessments/seed-quiz-csc-2302-quiz-2`, as: HASSAN, expect: "denied", absent: ["Map questions"] },
+    { label: "student sees own released result", path: "/student/assessments/seed-quiz-csc-2302-quiz-2", as: AMINE, expect: "ok", contains: "Why you lost points" },
+    { label: "released result shows 55% and the section average", path: "/student/assessments/seed-quiz-csc-2302-quiz-2", as: AMINE, expect: "ok", contains: "55%", absent: ["Hidden"] },
+    { label: "small section hides the section average (FR-021)", path: "/student/assessments/seed-quiz-acc-2301-quiz-1", as: AMINE, expect: "ok", contains: "Hidden" },
+    { label: "result of a section the student is not in is refused", path: "/student/assessments/seed-quiz-csc-2302-quiz-2", as: SARA, expect: "denied", absent: ["Why you lost points"] },
+    { label: "unreleased assessment is refused to students", path: "/student/assessments/seed-quiz-csc-2302-quiz-3", as: AMINE, expect: "denied", absent: ["Why you lost points"] },
+    { label: "course page lists released results", path: `/student/courses/${csc2302}`, as: AMINE, expect: "ok", contains: "Assessment results" },
   ];
 }
