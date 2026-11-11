@@ -1,6 +1,12 @@
-import { catalogCourse } from "@/lib/ai/catalog";
-import type { AiService, ProposedConcept } from "@/lib/ai/types";
-import { displayTitle } from "@/lib/materials";
+import { catalogConcept, catalogCourse } from "@/lib/ai/catalog";
+import type {
+  AiService,
+  ProposedConcept,
+  ProposedQuestion,
+  SourceRange,
+} from "@/lib/ai/types";
+import { hash } from "@/lib/hash";
+import { citation, displayTitle } from "@/lib/materials";
 
 // Simulated AI (AI_MODE=mock). Deterministic: the same input always gives
 // the same output, and nothing leaves the server.
@@ -19,7 +25,137 @@ function splitPages(pages: number, parts: number): [number, number][] {
   });
 }
 
+/** Puts the options in a fixed but varied order, so the right answer is not always first. */
+function orderOptions(prompt: string, options: { text: string; isCorrect: boolean }[]) {
+  const shift = hash(prompt) % options.length;
+  return [...options.slice(shift), ...options.slice(0, shift)];
+}
+
+/** Picks the page a question is tied to: spread over the concept's first source. */
+function sourceFor(sources: SourceRange[], index: number): ProposedQuestion["source"] {
+  if (sources.length === 0) return null;
+  const source = sources[index % sources.length];
+  const span = source.pageEnd - source.pageStart + 1;
+  return { materialId: source.materialId, page: source.pageStart + (index % span) };
+}
+
+function whereToLook(sources: SourceRange[], name: string): string {
+  return sources.length > 0
+    ? `Look again at ${citation(sources[0])}. Which sentence there defines ${name.toLowerCase()}?`
+    : `Start from the definition of ${name.toLowerCase()} in your course notes.`;
+}
+
 export const mockAi: AiService = {
+  async generateQuestions({ concept, sources }) {
+    const known = catalogConcept(concept.name);
+    const name = concept.name;
+    const lower = name.toLowerCase();
+    const definition = (known?.description ?? concept.description).trim();
+    const lookup = whereToLook(sources, name);
+    const drafts: Omit<ProposedQuestion, "source">[] = [];
+
+    if (known) {
+      const [point1, point2, point3] = known.keyPoints;
+      const [pitfall1, pitfall2] = known.pitfalls;
+      const q1 = `Which statement about ${lower} is correct?`;
+      drafts.push({
+        type: "MCQ",
+        difficulty: 1,
+        prompt: q1,
+        modelAnswer: point1,
+        explanation: `${point1} The other two statements are common mistakes.`,
+        options: orderOptions(q1, [
+          { text: point1, isCorrect: true },
+          { text: pitfall1, isCorrect: false },
+          { text: pitfall2, isCorrect: false },
+        ]),
+        hints: [known.hint, lookup],
+      });
+      drafts.push({
+        type: "SHORT",
+        difficulty: 1,
+        prompt: `In one or two sentences, define: ${lower}.`,
+        modelAnswer: definition,
+        explanation: definition,
+        options: [],
+        hints: [lookup, "Name the idea first, then say what it does or why it matters."],
+      });
+      const q3 = `Which of these statements about ${lower} is a common mistake?`;
+      drafts.push({
+        type: "MCQ",
+        difficulty: 2,
+        prompt: q3,
+        modelAnswer: pitfall1,
+        explanation: `"${pitfall1}" is the mistake. In fact: ${point1}`,
+        options: orderOptions(q3, [
+          { text: pitfall1, isCorrect: true },
+          { text: point2, isCorrect: false },
+          { text: point3, isCorrect: false },
+        ]),
+        hints: [known.hint, "Test each statement against a small example of your own."],
+      });
+      drafts.push({
+        type: "EXPLANATION",
+        difficulty: 2,
+        prompt: `In your own words, explain ${lower} and why it matters.`,
+        modelAnswer: `${definition} ${point1} ${point2}`,
+        explanation: `A strong answer covers: ${point1} ${point2}`,
+        options: [],
+        hints: [lookup, known.hint],
+      });
+      drafts.push({
+        type: known.challenge.type,
+        difficulty: 3,
+        prompt: known.challenge.prompt,
+        modelAnswer: known.challenge.modelAnswer,
+        explanation: known.challenge.modelAnswer,
+        options: [],
+        hints: [known.hint, lookup],
+      });
+      drafts.push({
+        type: "EXPLANATION",
+        difficulty: 3,
+        prompt: `A classmate claims: "${pitfall2}" Explain why this is wrong.`,
+        modelAnswer: `The claim is wrong. ${point2} ${point3} ${definition}`,
+        explanation: `The claim is a common mistake (${known.misconception.toLowerCase()}). ${point2} ${point3}`,
+        options: [],
+        hints: [known.hint, "State what is actually true, then show where the claim breaks."],
+      });
+    } else {
+      // A concept the simulated model has no notes on: template questions
+      // built from its name and description, for the instructor to edit.
+      const model = definition || `(Add what a correct answer about ${lower} must contain.)`;
+      drafts.push({
+        type: "SHORT",
+        difficulty: 1,
+        prompt: `In one or two sentences, define: ${lower}.`,
+        modelAnswer: model,
+        explanation: model,
+        options: [],
+        hints: [lookup, "Name the idea first, then say what it does or why it matters."],
+      });
+      drafts.push({
+        type: "EXPLANATION",
+        difficulty: 2,
+        prompt: `In your own words, explain ${lower} and give one example.`,
+        modelAnswer: model,
+        explanation: model,
+        options: [],
+        hints: [lookup, "Pick an example from the lecture and say why it fits."],
+      });
+      drafts.push({
+        type: "EXPLANATION",
+        difficulty: 3,
+        prompt: `Describe one common mistake students make with ${lower} and how to avoid it.`,
+        modelAnswer: model,
+        explanation: model,
+        options: [],
+        hints: [lookup, "Think of a case where applying the idea blindly gives a wrong result."],
+      });
+    }
+    return drafts.map((draft, index) => ({ ...draft, source: sourceFor(sources, index) }));
+  },
+
   async proposeConcepts({ courseCode, fileName, pageCount }) {
     const course = catalogCourse(courseCode);
     const title = displayTitle(fileName);

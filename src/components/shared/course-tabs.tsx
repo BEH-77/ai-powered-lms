@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { key: "setup", label: "Setup and roster", path: "" },
   { key: "materials", label: "Materials and concepts", path: "/materials" },
+  { key: "questions", label: "Question review", path: "/questions" },
 ] as const;
 
 export type CourseTab = (typeof TABS)[number]["key"];

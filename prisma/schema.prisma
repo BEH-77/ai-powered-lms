@@ -38,6 +38,7 @@ model User {
   masteryRecords MasteryRecord[]
   notifications  Notification[]
   uploads        Material[]
+  reviewed       Question[]
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -86,6 +87,7 @@ model Course {
   concepts    Concept[]
   assessments Assessment[]
   materials   Material[]
+  questions   Question[]
 }
 
 /// Which instructors may manage a course (NFR-08).
@@ -150,6 +152,7 @@ model Concept {
   masteryRecords      MasteryRecord[]
   assessmentQuestions AssessmentQuestion[]
   sources             ConceptSource[]
+  questions           Question[]
 
   @@unique([courseId, name])
 }
@@ -261,6 +264,7 @@ model Material {
   course     Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
   uploadedBy User?           @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   sources    ConceptSource[]
+  questions  Question[]
 
   @@index([courseId])
 }
@@ -278,4 +282,82 @@ model ConceptSource {
 
   @@unique([conceptId, materialId, pageStart])
   @@index([materialId])
+}
+
+// ─── Practice questions and hints (FR-012–FR-015, FR-022) ───────────────────
+
+enum QuestionType {
+  MCQ
+  SHORT
+  EXPLANATION
+  CODE
+}
+
+enum ReviewStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+}
+
+enum Origin {
+  AI
+  INSTRUCTOR
+}
+
+/// A practice question. Students only ever get APPROVED questions (FR-015).
+model Question {
+  id           String       @id @default(cuid())
+  courseId     String
+  conceptId    String
+  type         QuestionType
+  /// 1 (easiest) to 3 (hardest).
+  difficulty   Int
+  prompt       String
+  /// What a correct answer contains; for MCQ the correct option is flagged instead.
+  modelAnswer  String       @default("")
+  /// Shown to the student after an attempt (FR-023).
+  explanation  String       @default("")
+  /// Where in the course material the question comes from (FR-014).
+  materialId   String?
+  sourcePage   Int?
+  origin       Origin       @default(AI)
+  status       ReviewStatus @default(PROPOSED)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  course     Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  concept    Concept          @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  material   Material?        @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  reviewedBy User?            @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  options    QuestionOption[]
+  hints      Hint[]
+
+  @@index([courseId, status])
+  @@index([conceptId, status, difficulty])
+}
+
+model QuestionOption {
+  id         String  @id @default(cuid())
+  questionId String
+  position   Int
+  text       String
+  isCorrect  Boolean @default(false)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, position])
+}
+
+/// A guiding hint. Students only ever see APPROVED hints (FR-022).
+model Hint {
+  id         String       @id @default(cuid())
+  questionId String?
+  position   Int
+  text       String
+  status     ReviewStatus @default(PROPOSED)
+
+  question Question? @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
 }

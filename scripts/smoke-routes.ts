@@ -74,5 +74,13 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "student not enrolled cannot open the file", path: `/api/materials/${lecture.id}`, as: SARA, expect: "denied", absent: ["%PDF"] },
     { label: "other instructor cannot open the file", path: `/api/materials/${lecture.id}`, as: HASSAN, expect: "denied", absent: ["%PDF"] },
     { label: "signed-out visitor cannot open the file", path: `/api/materials/${lecture.id}`, as: "anonymous", expect: "redirect", to: "/sign-in" },
+
+    // ── Phase 6 · Question review queue (WF-10) ──
+    { label: "question review queue", path: `/instructor/courses/${csc2302}/questions`, as: LEILA, expect: "ok", contains: "Generated questions" },
+    { label: "queue shows a proposed question with its source", path: `/instructor/courses/${csc2302}/questions`, as: LEILA, expect: "ok", contains: "Source:" },
+    { label: "approved questions tab", path: `/instructor/courses/${csc2302}/questions?filter=APPROVED`, as: LEILA, expect: "ok", contains: "multiple choice" },
+    { label: "question edit form", path: `/instructor/courses/${csc2302}/questions?filter=APPROVED&edit=1`, as: LEILA, expect: "ok", contains: "Save and approve" },
+    { label: "question queue refused to another instructor", path: `/instructor/courses/${csc2302}/questions`, as: HASSAN, expect: "denied", absent: ["Generated questions"] },
+    { label: "home shows questions waiting for review", path: "/instructor", as: LEILA, expect: "ok", contains: "generated questions" },
   ];
 }

@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import type { Role } from "@/lib/roles";
@@ -18,6 +19,9 @@ export type CurrentUser = {
  * single lookup.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // Reading the session is per-request work (Auth.js also creates a random
+  // token while doing it), so it must never be part of a prerendered shell.
+  await connection();
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;

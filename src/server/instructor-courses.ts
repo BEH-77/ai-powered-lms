@@ -128,5 +128,19 @@ export async function getReviewQueue(courses: InstructorCourse[]): Promise<Revie
       href: `/instructor/courses/${proposedConcepts[0].courseId}/materials`,
     });
   }
+  const proposedQuestions = await db.question.groupBy({
+    by: ["courseId"],
+    where: { courseId: { in: courseIds }, status: "PROPOSED" },
+    _count: true,
+    orderBy: { _count: { id: "desc" } },
+  });
+  const questionCount = proposedQuestions.reduce((sum, row) => sum + row._count, 0);
+  if (questionCount > 0) {
+    items.unshift({
+      label: `${questionCount} generated question${questionCount === 1 ? "" : "s"}`,
+      count: questionCount,
+      href: `/instructor/courses/${proposedQuestions[0].courseId}/questions`,
+    });
+  }
   return { items, total: items.reduce((sum, item) => sum + item.count, 0) };
 }

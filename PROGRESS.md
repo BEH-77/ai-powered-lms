@@ -27,7 +27,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 3 | #4 | WF-08 | Instructor home | FR-004, FR-039 · NFR-08, NFR-11 | done |
 | 4 | #5 | WF-09 | Course setup, sections, roster import | FR-005, FR-006 | done |
 | 5 | #6 | WF-09 | Resource upload and concept mapping | FR-007, FR-008, FR-009, FR-010, FR-011 | done |
-| 6 | #7 | WF-10 | Question generation and review queue | FR-012, FR-013, FR-014, FR-015 | todo |
+| 6 | #7 | WF-10 | Question generation and review queue | FR-012, FR-013, FR-014, FR-015 | done |
 | 7 | #8 | WF-04 | Understanding check | FR-016, FR-017, FR-018 · NFR-04 | todo |
 | 8 | #9 | WF-05 | Assessment import and breakdown | FR-019, FR-020, FR-021 · NFR-11 | todo |
 | 9 | #10 | WF-06 | Guidance: hints, explanations, source links | FR-022, FR-023, FR-024, FR-025 (+ FR-012, FR-014 student side) | todo |
@@ -146,3 +146,33 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 - **Second look:** the demo PDFs are verified structurally by a unit test, not visually
   (no PDF renderer on this machine). The upload form itself (browser → Server Action) is
   only covered by the browser checklist; the storage and extraction logic is DB-tested.
+
+### Phase 6 (#7) — Question generation and review queue (WF-10) — done
+- **Built:** `/instructor/courses/[courseId]/questions` — "Generate" for a published
+  concept, queue with To review / Approved / Rejected tabs, detail panel (difficulty,
+  format, options or model answer, explanation, guiding hints, source link), and
+  Reject / Edit / Approve / Save and approve. Instructor home now counts generated
+  questions in "items need review".
+- **Schema:** `Question`, `QuestionOption`, `Hint` (migration `questions_hints`).
+- **AI (mock):** six questions per known concept — MCQ + short answer (difficulty 1),
+  MCQ + explanation (2), a written/code challenge + a "why is this claim wrong"
+  explanation (3) — each tied to a slide of the concept's source. Unknown concepts get
+  three template questions built from the concept's name and description.
+- **Seed:** 120 questions: 5 per concept approved, 1 per concept left "proposed" (20 in
+  the queue). Re-seeding never changes a review decision, options or hints.
+- **Rules:** students only ever get APPROVED questions; approving a question approves its
+  hints, rejecting withdraws them; an MCQ needs exactly one correct option to be approved.
+- **Fixes made in this phase (affect every page):**
+  - `getCurrentUser()` now awaits `connection()` first. Without it Next 16 logged
+    "unstable value crypto.getRandomValues() while prerendering" on every signed-in page
+    in dev (Auth.js creates a random token while reading the session). This predates
+    this build (Phase 1 code).
+  - Every signed-in page folder now has a one-line `loading.tsx`, so navigation shows a
+    placeholder at once; `tests/structure.test.ts` fails if a page is missing one
+    (`node scripts/add-loading-files.mjs` creates them).
+  - The dev server must be restarted after a schema change (`prisma generate`), because
+    it keeps the old database client in memory.
+- **Checks per phase now also include:** no errors in the dev server log after the smoke test.
+- **Decisions / shortcuts:** no instructor-written questions from scratch (edit a proposal
+  instead); code questions are plain text (no syntax highlighting, no execution).
+- **Open question:** none.
