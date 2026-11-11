@@ -35,7 +35,9 @@ async function run(check: Check, cookies: Record<string, string>): Promise<strin
   const headers: Record<string, string> = {};
   if (check.as !== "anonymous") headers.cookie = cookies[check.as];
   const response = await fetch(BASE + check.path, { headers, redirect: "manual" });
-  const body = await response.text();
+  // React separates adjacent text pieces with empty HTML comments; drop them
+  // so "5 / 8 weak" can be matched as one string.
+  const body = (await response.text()).replace(/<!-- -->/g, "").replace(/&amp;/g, "&");
 
   if (check.expect === "ok") {
     if (response.status !== 200) return `expected 200, got ${response.status}`;

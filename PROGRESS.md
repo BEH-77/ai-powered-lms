@@ -24,7 +24,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 0 | #1 | — | Setup: Next.js, Tailwind, shadcn/ui, Prisma | — | done (b3af951) |
 | 1 | #2 | WF-01 | Sign in and roles | FR-001, FR-002 | done (5d2d2b5) |
 | 2 | #3 | WF-02 | Student home | FR-003, FR-033 · NFR-07 | done |
-| 3 | #4 | WF-08 | Instructor home | FR-004, FR-039 · NFR-08, NFR-11 | todo |
+| 3 | #4 | WF-08 | Instructor home | FR-004, FR-039 · NFR-08, NFR-11 | done |
 | 4 | #5 | WF-09 | Course setup, sections, roster import | FR-005, FR-006 | todo |
 | 5 | #6 | WF-09 | Resource upload and concept mapping | FR-007, FR-008, FR-009, FR-010, FR-011 | todo |
 | 6 | #7 | WF-10 | Question generation and review queue | FR-012, FR-013, FR-014, FR-015 | todo |
@@ -86,4 +86,19 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
     part of every phase's checks.
   - Re-running the seed resets the two demo students' reminder opt-in to "on" and
     replaces the seeded mastery history (never anything a student did in the app).
+- **Open question:** none.
+
+### Phase 3 (#4) — Instructor home (WF-08) — done
+- **Built:** `/instructor` (My courses with sections and enrollment counts, Alerts, review
+  queue, term summary) and `/instructor/settings` (alert threshold per section).
+- **Schema:** `Section.weakAlertThreshold` (default 40) — migration `section_alert_threshold`.
+- **Rules:** `src/lib/alerts.ts` — alert when the Weak share is strictly above the
+  threshold; sections under 5 students never alert (the alert is itself a class statistic).
+- **Decisions / shortcuts:**
+  - "Items need review" only counts proposed concepts for now; later phases add
+    generated questions (6), draft grades (17), feedback drafts (19) and insights (12).
+  - The wireframe's "This week" card is labelled "This term" (it shows term totals).
+  - Course rows link to `/instructor/courses/[id]`, which is built in Phase 4.
+  - `src/components/layout/page-placeholder.tsx` is no longer used; left in place
+    (CLAUDE.md: ask before deleting files).
 - **Open question:** none.

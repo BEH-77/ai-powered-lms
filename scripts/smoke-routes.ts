@@ -47,5 +47,11 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "course overview", path: `/student/courses/${csc2302}`, as: AMINE, expect: "ok", contains: "Where you stand" },
     { label: "course not enrolled in is refused", path: `/student/courses/${ir1301}`, as: AMINE, expect: "denied", absent: ["Where you stand"] },
     { label: "student settings", path: "/student/settings", as: AMINE, expect: "ok", contains: "Assessment reminders" },
+
+    // ── Phase 3 · Instructor home (WF-08) ──
+    { label: "instructor home", path: "/instructor", as: LEILA, expect: "ok", contains: "My courses" },
+    { label: "instructor sees weak alerts", path: "/instructor", as: LEILA, expect: "ok", contains: "weak on Nested loops" },
+    { label: "co-instructor sees only own course", path: "/instructor", as: HASSAN, expect: "ok", contains: "Principles of Accounting", absent: ["Data Structures", "weak on"] },
+    { label: "instructor settings", path: "/instructor/settings", as: LEILA, expect: "ok", contains: "Weak-concept alerts" },
   ];
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { normalizeThreshold, weakAlerts } from "@/lib/alerts";
 import { daysUntil, dueLabel, fromLocalInput, greeting, inDays, toLocalInput } from "@/lib/dates";
 import { MIN_GROUP_SIZE, aggregatePercent, canShowAggregate } from "@/lib/privacy";
 import { clampMastery, countRatings, ratingFor } from "@/lib/rating";
@@ -87,5 +88,45 @@ describe("48-hour reminders (FR-033)", () => {
     assert.equal(dueForReminder(new Date("2026-11-12T08:00:00Z"), now), true);
     assert.equal(dueForReminder(new Date("2026-11-13T12:00:01Z"), now), false);
     assert.equal(dueForReminder(new Date("2026-11-11T11:59:00Z"), now), false);
+  });
+});
+
+describe("weak-concept alerts (FR-039)", () => {
+  const concepts = [
+    { conceptId: "a", conceptName: "Nested loops", weak: 5 },
+    { conceptId: "b", conceptName: "Recursion", weak: 3 },
+    { conceptId: "c", conceptName: "Binary trees", weak: 4 },
+  ];
+
+  it("alerts only when the weak share is above the threshold", () => {
+    const alerts = weakAlerts(8, 40, concepts);
+    assert.deepEqual(
+      alerts.map((a) => [a.conceptName, a.percent]),
+      [
+        ["Nested loops", 63],
+        ["Binary trees", 50],
+      ]
+    );
+  });
+
+  it("does not alert at exactly the threshold", () => {
+    assert.equal(weakAlerts(10, 40, [{ conceptId: "a", conceptName: "X", weak: 4 }]).length, 0);
+  });
+
+  it("follows a changed threshold", () => {
+    assert.equal(weakAlerts(8, 60, concepts).length, 1);
+    assert.equal(weakAlerts(8, 30, concepts).length, 3);
+  });
+
+  it("never alerts for sections under the privacy minimum", () => {
+    assert.deepEqual(weakAlerts(4, 40, [{ conceptId: "a", conceptName: "X", weak: 4 }]), []);
+  });
+
+  it("accepts only whole thresholds from 5 to 95", () => {
+    assert.equal(normalizeThreshold("40"), 40);
+    assert.equal(normalizeThreshold("4"), null);
+    assert.equal(normalizeThreshold("96"), null);
+    assert.equal(normalizeThreshold("12.5"), null);
+    assert.equal(normalizeThreshold("abc"), null);
   });
 });

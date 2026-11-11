@@ -99,9 +99,12 @@ model CourseInstructor {
 }
 
 model Section {
-  id       String @id @default(cuid())
-  courseId String
-  name     String
+  id                 String @id @default(cuid())
+  courseId           String
+  name               String
+  /// The instructor is alerted when more than this percentage of the section
+  /// is Weak on a concept (FR-039).
+  weakAlertThreshold Int    @default(40)
 
   course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
