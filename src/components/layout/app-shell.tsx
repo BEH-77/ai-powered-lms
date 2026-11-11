@@ -1,0 +1,65 @@
+import { Suspense, type ReactNode } from "react";
+import { CircleUserRound } from "lucide-react";
+import { AccessNotice } from "@/components/layout/access-notice";
+import { ShellFrame } from "@/components/layout/shell-frame";
+import { requireRole } from "@/lib/authz";
+import { ROLE_LABEL, type Role } from "@/lib/roles";
+
+/**
+ * Layout for all signed-in pages of one role. The frame (sidebar, top bar)
+ * renders immediately; everything that depends on the session streams in
+ * behind <Suspense>, as Next.js Cache Components requires.
+ */
+export function AppShell({ role, children }: { role: Role; children: ReactNode }) {
+  return (
+    <ShellFrame
+      role={role}
+      userSlot={
+        <Suspense fallback={<UserBadgeSkeleton />}>
+          <UserBadge role={role} />
+        </Suspense>
+      }
+      notice={
+        <Suspense fallback={null}>
+          <AccessNotice />
+        </Suspense>
+      }
+    >
+      <Suspense fallback={<ContentSkeleton />}>
+        <RoleGate role={role}>{children}</RoleGate>
+      </Suspense>
+    </ShellFrame>
+  );
+}
+
+/** Renders the page only for a signed-in user with this role (checked in the database). */
+async function RoleGate({ role, children }: { role: Role; children: ReactNode }) {
+  await requireRole(role);
+  return children;
+}
+
+async function UserBadge({ role }: { role: Role }) {
+  const user = await requireRole(role);
+  return (
+    <div className="flex items-center gap-2.5 text-sm">
+      <CircleUserRound className="size-5 text-muted-foreground" aria-hidden />
+      <div className="leading-tight">
+        <p className="max-w-40 truncate font-medium sm:max-w-none">{user.name}</p>
+        <p className="text-xs text-muted-foreground">{ROLE_LABEL[user.role]}</p>
+      </div>
+    </div>
+  );
+}
+
+function UserBadgeSkeleton() {
+  return <div className="h-9 w-32 animate-pulse rounded-md bg-muted" />;
+}
+
+function ContentSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading">
+      <div className="h-9 w-72 animate-pulse rounded-md bg-muted" />
+      <div className="h-5 w-96 max-w-full animate-pulse rounded-md bg-muted" />
+    </div>
+  );
+}

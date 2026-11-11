@@ -1,5 +1,6 @@
 // Schola data model.
-// Phase 0 only connects to PostgreSQL; models are added from Phase 1 (#2) onwards.
+// Phase 1 (#2): users and roles, Auth.js sign-in tables, and the course
+// structure (courses, instructors, sections, enrollments) used by the seed.
 
 generator client {
   provider = "prisma-client"
@@ -8,4 +9,109 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ─── Users and roles (FR-001, FR-002) ───────────────────────────────────────
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+}
+
+/// A person who may sign in. Only users that already exist here can sign in;
+/// their role comes from this record, never from the sign-in form.
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  role          Role
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts    Account[]
+  teaching    CourseInstructor[]
+  enrollments Enrollment[]
+}
+
+// ─── Auth.js tables ─────────────────────────────────────────────────────────
+
+/// Links a user to an external sign-in provider (e.g. university SSO later).
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+/// One-time sign-in links. Auth.js stores only a hash of the token.
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// ─── Courses (FR-004, FR-005) ───────────────────────────────────────────────
+
+model Course {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  title     String
+  term      String
+  createdAt DateTime @default(now())
+
+  instructors CourseInstructor[]
+  sections    Section[]
+}
+
+/// Which instructors may manage a course (NFR-08).
+model CourseInstructor {
+  courseId String
+  userId   String
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([userId])
+}
+
+model Section {
+  id       String @id @default(cuid())
+  courseId String
+  name     String
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrollments Enrollment[]
+
+  @@unique([courseId, name])
+}
+
+/// A student taking a section of a course.
+model Enrollment {
+  sectionId  String
+  userId     String
+  enrolledAt DateTime @default(now())
+
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([sectionId, userId])
+  @@index([userId])
 }
