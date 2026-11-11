@@ -26,7 +26,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 2 | #3 | WF-02 | Student home | FR-003, FR-033 · NFR-07 | done |
 | 3 | #4 | WF-08 | Instructor home | FR-004, FR-039 · NFR-08, NFR-11 | done |
 | 4 | #5 | WF-09 | Course setup, sections, roster import | FR-005, FR-006 | done |
-| 5 | #6 | WF-09 | Resource upload and concept mapping | FR-007, FR-008, FR-009, FR-010, FR-011 | todo |
+| 5 | #6 | WF-09 | Resource upload and concept mapping | FR-007, FR-008, FR-009, FR-010, FR-011 | done |
 | 6 | #7 | WF-10 | Question generation and review queue | FR-012, FR-013, FR-014, FR-015 | todo |
 | 7 | #8 | WF-04 | Understanding check | FR-016, FR-017, FR-018 · NFR-04 | todo |
 | 8 | #9 | WF-05 | Assessment import and breakdown | FR-019, FR-020, FR-021 · NFR-11 | todo |
@@ -118,3 +118,31 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   - A student can be in one section per course; a row that would move them is skipped.
   - No "remove student" or "rename/delete section" in v1 (not required by FR-005/006).
 - **Open question:** none.
+
+### Phase 5 (#6) — Resource upload and concept mapping (WF-09, second half) — done
+- **Built:** `/instructor/courses/[courseId]/materials` — drop zone / file picker for PDF,
+  PPTX, DOCX (up to 100 MB each, optional module or week), list of resources with status,
+  and "Extracted concepts": edit name / description / ★ emphasis, merge, remove, add,
+  "Publish list". `/api/materials/[materialId]` serves a file to instructors of the course
+  and enrolled students only; PDFs open in the browser so `#page=N` jumps to the slide.
+- **Schema:** `Material`, `ConceptSource` (migration `materials_concept_sources`).
+- **AI (mock):** `src/lib/ai/` — `getAi()` always returns the simulated AI. Concept
+  proposals: a file named like a known demo resource gets that resource's concepts and
+  slide ranges; otherwise course concepts named in the file name; otherwise three generic
+  proposals ("<topic>: core definitions / worked examples / common mistakes") to rename.
+- **Seed:** 11 demo lecture PDFs are generated (one page per slide) into
+  `uploads/seed/…` and linked to concepts with slide ranges.
+- **Config:** `next.config.ts` raises the Server Action and proxy body limits to 110 MB.
+  No new environment variable (`UPLOAD_DIR`, `MAX_UPLOAD_MB` were already in `.env.example`).
+- **Decisions / shortcuts:**
+  - The mock does not read file contents. Page counts are real for PDFs (simple scan) and
+    PPTX (slide entries); DOCX has no page count, so its concepts cite page 1.
+  - Extraction runs inside the upload request, so "Queued / Processing" are only ever
+    seen briefly; "Failed" is shown if extraction throws.
+  - Merge and remove are limited to *proposed* concepts (FR-010 says "before publishing");
+    published concepts can still be renamed and (un)emphasized.
+  - No "delete material" in v1 (not required).
+  - PPTX / DOCX files download instead of opening at a slide; only PDFs jump to the page.
+- **Second look:** the demo PDFs are verified structurally by a unit test, not visually
+  (no PDF renderer on this machine). The upload form itself (browser → Server Action) is
+  only covered by the browser checklist; the storage and extraction logic is DB-tested.

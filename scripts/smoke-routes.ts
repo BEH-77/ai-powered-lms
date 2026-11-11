@@ -31,6 +31,10 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     ["CSC 1401", "CSC 2302", "ACC 2301", "IR 1301"].map(course)
   );
   void csc1401;
+  const lecture = await db.material.findFirstOrThrow({
+    where: { courseId: csc2302, fileName: { startsWith: "Lecture 07" } },
+    select: { id: true },
+  });
 
   return [
     // ── Access (Phase 1) ──
@@ -60,5 +64,15 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "co-instructor opens own course", path: `/instructor/courses/${acc2301}`, as: HASSAN, expect: "ok", contains: "Sections and roster" },
     { label: "instructor refused on a course they do not teach", path: `/instructor/courses/${csc2302}`, as: HASSAN, expect: "denied", absent: ["amine.tazi@schola.test", "Import roster"] },
     { label: "student cannot open course setup", path: `/instructor/courses/${csc2302}`, as: AMINE, expect: "redirect", to: "/student" },
+
+    // ── Phase 5 · Materials and concepts (WF-09) ──
+    { label: "course materials", path: `/instructor/courses/${csc2302}/materials`, as: LEILA, expect: "ok", contains: "Extracted concepts" },
+    { label: "materials list a seeded lecture", path: `/instructor/courses/${csc2302}/materials`, as: LEILA, expect: "ok", contains: "Lecture 07 - Algorithm analysis.pdf" },
+    { label: "materials refused to another instructor", path: `/instructor/courses/${csc2302}/materials`, as: HASSAN, expect: "denied", absent: ["Extracted concepts"] },
+    { label: "instructor opens a course file", path: `/api/materials/${lecture.id}`, as: LEILA, expect: "ok", contains: "%PDF-1.4" },
+    { label: "enrolled student opens a course file", path: `/api/materials/${lecture.id}`, as: AMINE, expect: "ok", contains: "%PDF-1.4" },
+    { label: "student not enrolled cannot open the file", path: `/api/materials/${lecture.id}`, as: SARA, expect: "denied", absent: ["%PDF"] },
+    { label: "other instructor cannot open the file", path: `/api/materials/${lecture.id}`, as: HASSAN, expect: "denied", absent: ["%PDF"] },
+    { label: "signed-out visitor cannot open the file", path: `/api/materials/${lecture.id}`, as: "anonymous", expect: "redirect", to: "/sign-in" },
   ];
 }

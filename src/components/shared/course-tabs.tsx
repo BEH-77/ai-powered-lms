@@ -3,7 +3,10 @@ import { cn } from "@/lib/utils";
 
 // Tabs shown at the top of every instructor course page. Each phase adds
 // the tab for the screen it builds.
-const TABS = [{ key: "setup", label: "Setup and roster", path: "" }] as const;
+const TABS = [
+  { key: "setup", label: "Setup and roster", path: "" },
+  { key: "materials", label: "Materials and concepts", path: "/materials" },
+] as const;
 
 export type CourseTab = (typeof TABS)[number]["key"];
 

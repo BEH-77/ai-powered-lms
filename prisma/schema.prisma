@@ -37,6 +37,7 @@ model User {
   enrollments    Enrollment[]
   masteryRecords MasteryRecord[]
   notifications  Notification[]
+  uploads        Material[]
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -84,6 +85,7 @@ model Course {
   sections    Section[]
   concepts    Concept[]
   assessments Assessment[]
+  materials   Material[]
 }
 
 /// Which instructors may manage a course (NFR-08).
@@ -147,6 +149,7 @@ model Concept {
   course              Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
   masteryRecords      MasteryRecord[]
   assessmentQuestions AssessmentQuestion[]
+  sources             ConceptSource[]
 
   @@unique([courseId, name])
 }
@@ -227,4 +230,52 @@ model Notification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, kind, refId])
+}
+
+// ─── Course materials and where concepts appear in them (FR-007–FR-009) ─────
+
+enum MaterialStatus {
+  QUEUED
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+/// An uploaded teaching resource (PDF, PPTX or DOCX). The file itself lives
+/// in the upload folder; storagePath is relative to it.
+model Material {
+  id           String         @id @default(cuid())
+  courseId     String
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  storagePath  String
+  /// Optional module or week label, e.g. "Week 7" (FR-008).
+  module       String?
+  /// Pages or slides, when it could be determined.
+  pageCount    Int?
+  status       MaterialStatus @default(QUEUED)
+  uploadedById String?
+  createdAt    DateTime       @default(now())
+
+  course     Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  uploadedBy User?           @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  sources    ConceptSource[]
+
+  @@index([courseId])
+}
+
+/// "Concept X is covered on pages 4–9 of file Y" (FR-009, FR-014).
+model ConceptSource {
+  id         String @id @default(cuid())
+  conceptId  String
+  materialId String
+  pageStart  Int
+  pageEnd    Int
+
+  concept  Concept  @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  material Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([conceptId, materialId, pageStart])
+  @@index([materialId])
 }
