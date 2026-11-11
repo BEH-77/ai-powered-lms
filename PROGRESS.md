@@ -25,7 +25,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 1 | #2 | WF-01 | Sign in and roles | FR-001, FR-002 | done (5d2d2b5) |
 | 2 | #3 | WF-02 | Student home | FR-003, FR-033 · NFR-07 | done |
 | 3 | #4 | WF-08 | Instructor home | FR-004, FR-039 · NFR-08, NFR-11 | done |
-| 4 | #5 | WF-09 | Course setup, sections, roster import | FR-005, FR-006 | todo |
+| 4 | #5 | WF-09 | Course setup, sections, roster import | FR-005, FR-006 | done |
 | 5 | #6 | WF-09 | Resource upload and concept mapping | FR-007, FR-008, FR-009, FR-010, FR-011 | todo |
 | 6 | #7 | WF-10 | Question generation and review queue | FR-012, FR-013, FR-014, FR-015 | todo |
 | 7 | #8 | WF-04 | Understanding check | FR-016, FR-017, FR-018 · NFR-04 | todo |
@@ -101,4 +101,20 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   - Course rows link to `/instructor/courses/[id]`, which is built in Phase 4.
   - `src/components/layout/page-placeholder.tsx` is no longer used; left in place
     (CLAUDE.md: ask before deleting files).
+- **Open question:** none.
+
+### Phase 4 (#5) — Course setup, sections, roster import (WF-09, first half) — done
+- **Built:** `/instructor/courses` (list + create course with one or more sections) and
+  `/instructor/courses/[courseId]` (sections with their roster, add a section, import a
+  roster CSV). Course pages share a tab bar (`course-tabs.tsx`) that later phases extend.
+- **Roster CSV:** header row with `email`, `name` (or `first name` + `last name`) and an
+  optional `section`; commas or semicolons. New emails get a student account (that is what
+  lets them sign in); instructor emails, unknown sections, bad emails and duplicates are
+  skipped and reported with their line number. Re-importing the same file changes nothing.
+  Sample file: `samples/roster-sample.csv`.
+- **Tests:** `npm run test:db` added — database tests that create a throwaway course
+  (`ZZT …`) and users (`@zz-test.schola.test`) and delete them again.
+- **Decisions / shortcuts:**
+  - A student can be in one section per course; a row that would move them is skipped.
+  - No "remove student" or "rename/delete section" in v1 (not required by FR-005/006).
 - **Open question:** none.

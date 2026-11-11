@@ -31,7 +31,6 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     ["CSC 1401", "CSC 2302", "ACC 2301", "IR 1301"].map(course)
   );
   void csc1401;
-  void acc2301;
 
   return [
     // ── Access (Phase 1) ──
@@ -53,5 +52,13 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "instructor sees weak alerts", path: "/instructor", as: LEILA, expect: "ok", contains: "weak on Nested loops" },
     { label: "co-instructor sees only own course", path: "/instructor", as: HASSAN, expect: "ok", contains: "Principles of Accounting", absent: ["Data Structures", "weak on"] },
     { label: "instructor settings", path: "/instructor/settings", as: LEILA, expect: "ok", contains: "Weak-concept alerts" },
+
+    // ── Phase 4 · Course setup and roster (WF-09) ──
+    { label: "instructor course list", path: "/instructor/courses", as: LEILA, expect: "ok", contains: "Create a course" },
+    { label: "course setup", path: `/instructor/courses/${csc2302}`, as: LEILA, expect: "ok", contains: "Import roster (CSV)" },
+    { label: "course setup shows the roster", path: `/instructor/courses/${csc2302}`, as: LEILA, expect: "ok", contains: "amine.tazi@schola.test" },
+    { label: "co-instructor opens own course", path: `/instructor/courses/${acc2301}`, as: HASSAN, expect: "ok", contains: "Sections and roster" },
+    { label: "instructor refused on a course they do not teach", path: `/instructor/courses/${csc2302}`, as: HASSAN, expect: "denied", absent: ["amine.tazi@schola.test", "Import roster"] },
+    { label: "student cannot open course setup", path: `/instructor/courses/${csc2302}`, as: AMINE, expect: "redirect", to: "/student" },
   ];
 }

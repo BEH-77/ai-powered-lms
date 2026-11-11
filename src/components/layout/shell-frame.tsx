@@ -39,7 +39,7 @@ const NAV: Record<Role, NavItem[]> = {
   ],
   INSTRUCTOR: [
     { label: "Dashboard", icon: LayoutDashboard, href: "/instructor" },
-    { label: "My Courses", icon: BookOpen },
+    { label: "My Courses", icon: BookOpen, href: "/instructor/courses" },
     { label: "Assignments", icon: ClipboardList },
     { label: "Grade review", icon: ClipboardCheck },
     { label: "Class insights", icon: BarChart3 },
