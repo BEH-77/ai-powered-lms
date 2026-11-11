@@ -1,0 +1,11 @@
+// Schola data model.
+// Phase 0 only connects to PostgreSQL; models are added from Phase 1 (#2) onwards.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

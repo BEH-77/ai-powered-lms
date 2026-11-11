@@ -72,3 +72,4 @@ in the matching GitHub issue.
   `feature/wf-01-sign-in`, then open a pull request.
 - Reference the issue in commits and PRs, e.g. "Closes #2".
 - Ask before deleting files or running commands that change many files.
+- Before each command, explain in one plain-English sentence what it does, what it changes (files, database, packages) and whether it can be undone.
