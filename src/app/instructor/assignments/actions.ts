@@ -40,6 +40,7 @@ function readForm(formData: FormData): AssignmentInput | { error: string } {
       prompt: field(formData, `q-${id}-prompt`),
       points: field(formData, `q-${id}-points`),
       hints: field(formData, `q-${id}-hints`),
+      conceptId: field(formData, `q-${id}-concept`),
       remove: formData.get(`q-${id}-remove`) === "1",
     };
   });
@@ -50,6 +51,7 @@ function readForm(formData: FormData): AssignmentInput | { error: string } {
     prompt: field(formData, "new-prompt"),
     points: field(formData, "new-points"),
     hints: field(formData, "new-hints"),
+    conceptId: field(formData, "new-concept"),
   });
 
   return {

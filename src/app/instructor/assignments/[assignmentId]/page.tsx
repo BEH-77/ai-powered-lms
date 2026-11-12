@@ -163,6 +163,11 @@ export default async function AssignmentPage({
                 >
                   <Stack gap="sm">
                     <Text preserve>{question.prompt}</Text>
+                    {question.conceptName && (
+                      <Text tone="muted" size="xs">
+                        Concept tested: {question.conceptName}
+                      </Text>
+                    )}
                     {question.hints.map((hint, hintIndex) => (
                       <Text key={hintIndex} tone="muted" size="xs">
                         Approved hint {hintIndex + 1}: {hint}
@@ -292,9 +297,10 @@ export default async function AssignmentPage({
                   prefix={`q-${question.id}`}
                   title={`Question ${index + 1}`}
                   question={question}
+                  concepts={options.concepts}
                 />
               ))}
-              <QuestionFields prefix="new" title="Add a question" />
+              <QuestionFields prefix="new" title="Add a question" concepts={options.concepts} />
               <Text tone="muted" size="xs">
                 Saving keeps the question you added and gives you an empty block for the next one.
               </Text>
@@ -358,10 +364,13 @@ function QuestionFields({
   prefix,
   title,
   question,
+  concepts,
 }: {
   prefix: string;
   title: string;
   question?: Question;
+  /** The published concepts of the course a question can test. */
+  concepts: { id: string; name: string }[];
 }) {
   return (
     <Panel
@@ -416,6 +425,25 @@ function QuestionFields({
             defaultValue={question?.prompt ?? ""}
             placeholder={question ? undefined : "Write the question students will answer."}
           />
+        </Field>
+        {/* FR-056: lets class insights show the concepts on which marks were lost. */}
+        <Field
+          label="Concept tested (optional)"
+          htmlFor={`${prefix}-concept`}
+          hint="Used for the class statistics once grades are approved."
+        >
+          <Select
+            id={`${prefix}-concept`}
+            name={`${prefix}-concept`}
+            defaultValue={question?.conceptId ?? ""}
+          >
+            <option value="">No concept</option>
+            {concepts.map((concept) => (
+              <option key={concept.id} value={concept.id}>
+                {concept.name}
+              </option>
+            ))}
+          </Select>
         </Field>
         {/* FR-022: the only hints students get on graded work are the ones written here. */}
         <Field

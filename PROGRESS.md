@@ -758,3 +758,40 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   insights (FR-056) — done as a follow-up right after this phase, see below.
 - **Open question:** should an instructor be able to correct a grade after release (with
   the student seeing that it changed)? Not in v1.
+
+### Follow-up to Phases 12 and 18 — assignment statistics in class insights (FR-056) — done
+FR-056 asks for *assignment-level* statistics on the concepts on which students lost marks.
+Since Phase 12 this only worked for imported assessments; the to-do is now closed.
+- **Built:**
+  - Assignment draft (WF-13): every question has "Concept tested (optional)" — one of the
+    course's published concepts. The published assignment shows "Concept tested: …". A
+    tested concept is also associated with the assignment (FR-044) automatically.
+  - Class insights (WF-11): "Based on" also lists the assignments that have at least one
+    approved correction ("… · assignment, approved grades"). Choosing one shows, per
+    concept, the students under 60% of the concept's points and the average share of the
+    points lost, and per question the average share of the points earned.
+- **Schema:** `AssignmentQuestion.conceptId` (optional) — migration
+  `assignment_question_concept`.
+- **Rules:**
+  - Only corrections an instructor approved count (released or not), with the
+    instructor's final points. AI drafts are not grades and are left out.
+  - NFR-11: a concept's percentages are hidden while fewer than five students have an
+    approved correction (tested with two).
+  - NFR-08: an assignment of another course is ignored (the view falls back to mastery).
+- **Seed (changed):** the questions of the four demo assignments name their concept, and
+  "Problem Set 3" now has **five approved corrections** (Amine released; Yasmine, Karim,
+  Youssef and Imane approved as drafted and ready to release) **and two drafts** (Hamza,
+  Mehdi) — five approved corrections are what the statistics need. So the demo shows:
+  Grade review "5 of 7 approved", WF-16 "4 approved items ready · 2 drafts remain
+  private", instructor home "2 draft corrections" and "4 approved grades to release", and
+  class insights for Problem Set 3: Nested loops 2 of 5 students weak, 28% of its points
+  lost; Recursion 0 of 5, 19% lost. (The numbers in the Phase 17 and 18 notes above
+  describe the seed as it was then.)
+- **Limits:** the concept of a question is chosen while the assignment is a draft, like
+  everything else about a question; a published assignment without it shows no statistics
+  by concept. The trend across assessments (FR-061) and the CSV export still cover
+  imported assessments only.
+- **Checks:** type check, lint, 188 unit tests, 106 database tests (2 new), build, smoke
+  test 183 / 183 (6 new) against a freshly started production server of this build, no
+  errors in its log. Not looked at in a browser (the new field uses the same shared
+  `Field` / `Select` as "Question type"; the smoke test checks both pages' content).

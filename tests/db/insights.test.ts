@@ -136,6 +136,48 @@ describe("class insights (FR-034 – FR-038, FR-042, FR-056, FR-061)", () => {
     assert.equal(overview.questions.every((q) => q.percentCorrect !== null && q.meanAttempts === null), true);
   });
 
+  it("shows where marks were lost in one assignment, from approved grades only (FR-056)", async () => {
+    const filters = await insightFilters(dsaId);
+    assert.deepEqual(
+      filters.assignments.map((a) => [a.title, a.sectionName]),
+      [["Problem Set 3", "Section A"]]
+    );
+    // An assignment without an approved correction is not offered.
+    assert.deepEqual((await insightFilters(accId)).assignments, []);
+
+    const overview = await getClassOverview(dsaId, {
+      assignmentId: "seed-assignment-dsa-problem-set-3",
+    });
+    assert.deepEqual(
+      [overview.basis, overview.work, overview.scopeLabel, overview.hidden],
+      ["ASSESSMENT", "assignment", "Problem Set 3 · Section A", false]
+    );
+    // Five corrections are approved in the demo data; the two AI drafts do not count.
+    assert.deepEqual(
+      overview.weak.map((r) => [r.conceptName, r.weak, r.students, r.percentWeak, r.percentLost]),
+      [
+        ["Nested loops", 2, 5, 40, 28],
+        ["Recursion", 0, 5, 0, 19],
+      ]
+    );
+    assert.deepEqual(
+      overview.questions.map((q) => [q.label, q.conceptName, q.students, q.percentCorrect]),
+      [
+        ["Question 1", "Nested loops", 5, 72],
+        ["Question 2", "Recursion", 5, 74],
+        ["Question 3", "Recursion", 5, 85],
+      ]
+    );
+    // Through another course the assignment is ignored: the view shows current mastery.
+    const other = await getClassOverview(accId, {
+      assignmentId: "seed-assignment-dsa-problem-set-3",
+    });
+    assert.deepEqual([other.basis, other.work], ["MASTERY", null]);
+    // The imported assessments still work as before.
+    const quiz = await getClassOverview(dsaId, { assessmentId: "seed-quiz-csc-2302-quiz-2" });
+    assert.deepEqual([quiz.basis, quiz.work], ["ASSESSMENT", "assessment"]);
+  });
+
   it("lists proposed insights with counts, anonymized excerpts and their questions (FR-036, FR-038)", async () => {
     const insights = await listInsights(dsaId);
     assert.equal(insights.length >= 2, true);

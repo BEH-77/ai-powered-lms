@@ -35,6 +35,8 @@ import { annotateInsightAction, generateInsightsAction, reviewInsightAction } fr
 export const metadata: Metadata = { title: "Class insights · Schola" };
 
 const QUESTIONS_SHOWN = 8;
+/** Marks an assignment in the "Based on" filter, next to the assessment ids. */
+const ASSIGNMENT_PREFIX = "assignment:";
 
 const STATUS: Record<InsightView["status"], { label: string; tone: PillTone }> = {
   PROPOSED: { label: "Proposed", tone: "blue" },
@@ -69,13 +71,21 @@ export default async function InsightsPage({
     );
   }
 
-  const scope = { sectionId: param(query.section), assessmentId: param(query.assessment) };
+  // "Based on" carries an assessment id, or "assignment:<id>" for an assignment (FR-056).
+  const basedOn = param(query.assessment) ?? "";
+  const scope = {
+    sectionId: param(query.section),
+    ...(basedOn.startsWith(ASSIGNMENT_PREFIX)
+      ? { assignmentId: basedOn.slice(ASSIGNMENT_PREFIX.length) }
+      : { assessmentId: basedOn || undefined }),
+  };
   const [filters, overview, insights] = await Promise.all([
     insightFilters(course.id),
     getClassOverview(course.id, scope),
     listInsights(course.id),
   ]);
-  const assessmentId = overview.basis === "ASSESSMENT" ? (scope.assessmentId ?? "") : "";
+  const assessmentId = overview.basis === "ASSESSMENT" ? basedOn : "";
+  const work = overview.work ?? "assessment";
   const sectionId = filters.sections.some((s) => s.id === scope.sectionId)
     ? (scope.sectionId ?? "")
     : "";
@@ -135,6 +145,11 @@ export default async function InsightsPage({
                 {a.title} · {a.sectionName} · {shortDate(a.scheduledAt)}
               </option>
             ))}
+            {filters.assignments.map((a) => (
+              <option key={a.id} value={`${ASSIGNMENT_PREFIX}${a.id}`}>
+                {a.title} · {a.sectionName} · assignment, approved grades
+              </option>
+            ))}
           </select>
         </Field>
         <button type="submit" className={cn(buttonVariants({ variant: "default" }), BUTTON_SIZE)}>
@@ -146,7 +161,7 @@ export default async function InsightsPage({
         <Card
           title={
             overview.basis === "ASSESSMENT"
-              ? "% of students weak in this assessment"
+              ? `% of students weak in this ${work}`
               : "% of section rated weak"
           }
         >
@@ -154,7 +169,9 @@ export default async function InsightsPage({
             {overview.scopeLabel} · {overview.groupSize} student
             {overview.groupSize === 1 ? "" : "s"}
             {overview.basis === "ASSESSMENT"
-              ? " · weak = under 60% of a concept’s points"
+              ? ` · weak = under 60% of a concept’s points${
+                  overview.work === "assignment" ? " · approved grades only" : ""
+                }`
               : " · by current mastery"}
           </p>
           {overview.hidden ? (
@@ -162,7 +179,9 @@ export default async function InsightsPage({
           ) : overview.weak.length === 0 ? (
             <EmptyState title="Nothing to show yet">
               {overview.basis === "ASSESSMENT"
-                ? "Map this assessment’s questions to concepts to see results by concept."
+                ? overview.work === "assignment"
+                  ? "No question of this assignment names the concept it tests, or no correction is approved yet."
+                  : "Map this assessment’s questions to concepts to see results by concept."
                 : "Publish the concept list of this course first."}
             </EmptyState>
           ) : (
@@ -192,7 +211,7 @@ export default async function InsightsPage({
                     {row.percentWeak === null
                       ? `${row.students} student${row.students === 1 ? "" : "s"} with a result`
                       : `${row.weak} of ${row.students} students`}
-                    {/* FR-056: where marks were lost in this assessment. */}
+                    {/* FR-056: where marks were lost in this assessment or assignment. */}
                     {row.percentLost !== null && ` · ${row.percentLost}% of the points lost on average`}
                   </p>
                 </li>

@@ -177,6 +177,7 @@ model Concept {
   insights            Insight[]
   assigned            AssignedPractice[]
   assignments         AssignmentConcept[]
+  assignmentQuestions AssignmentQuestion[]
 
   @@unique([courseId, name])
 }
@@ -644,8 +645,11 @@ model AssignmentQuestion {
   type         AssignmentQuestionType @default(WRITTEN)
   prompt       String
   maxPoints    Float
+  /// The concept this question tests, for the class statistics (FR-056). Optional.
+  conceptId    String?
 
   assignment Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  concept    Concept?           @relation(fields: [conceptId], references: [id], onDelete: SetNull)
   hints      Hint[]
   answers    SubmissionAnswer[]
   gradeItems GradeItem[]

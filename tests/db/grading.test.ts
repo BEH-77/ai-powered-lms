@@ -15,6 +15,7 @@ import {
   saveCorrection,
   summarizeAnswer,
 } from "@/server/grading";
+import { getClassOverview } from "@/server/insights";
 import { getInstructorCourses, getReviewQueue } from "@/server/instructor-courses";
 import { getStudentAssignment, saveSubmission, studentAssignments } from "@/server/submissions";
 import {
@@ -70,7 +71,13 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
       dueAt,
       sectionId: irSection,
       questions: [
-        { id: null, type: "WRITTEN", prompt: "Compare realism and liberal institutionalism.", points: "15" },
+        {
+          id: null,
+          type: "WRITTEN",
+          prompt: "Compare realism and liberal institutionalism.",
+          points: "15",
+          conceptId: realismId,
+        },
         { id: null, type: "SHORT", prompt: "Name one institution.", points: "5" },
       ],
       materialIds: [],
@@ -501,6 +508,16 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
       releasedAt.getTime()
     );
     assert.equal((await getStudentAssignment(linaId, a.id, a.late))!.grade?.score, 7);
+
+    // FR-056 with NFR-11: two approved corrections are too few for class statistics.
+    const stats = await getClassOverview(irId, { assignmentId: a.id });
+    assert.equal(stats.work, "assignment");
+    assert.deepEqual(
+      stats.weak.map((r) => [r.conceptName, r.students, r.percentWeak, r.percentLost]),
+      [["Realism", 2, null, null]]
+    );
+    assert.equal(stats.questions.length, 2);
+    assert.equal(stats.questions.every((q) => q.percentCorrect === null), true);
   });
 
   it("the database refuses a release on a grade that is not approved (NFR-17)", async () => {
@@ -620,7 +637,7 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
   it("has the seeded corrections and counts them in the review queue", async () => {
     const problemSet = await db.assignment.findFirstOrThrow({ where: { title: "Problem Set 3" } });
     const view = (await getGradingView(leilaId, problemSet.id))!;
-    assert.deepEqual(view.counts, { submitted: 7, uncorrected: 0, drafts: 5, approved: 2 });
+    assert.deepEqual(view.counts, { submitted: 7, uncorrected: 0, drafts: 2, approved: 5 });
     assert.equal(view.assignment.maxPoints, 20);
     assert.equal(view.blocked, null);
     // The first one opened is a draft waiting for review.
@@ -641,38 +658,43 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
     const row = overview.find((r) => r.id === problemSet.id)!;
     assert.deepEqual(
       [row.closed, row.rubricApproved, row.submitted, row.corrected, row.approved],
-      [true, true, 7, 7, 2]
+      [true, true, 7, 7, 5]
     );
     assert.equal(overview.find((r) => r.title === "Response Paper 2")?.closed, false);
 
     const drafts = await countDraftGrades(courses.map((c) => c.id));
-    assert.equal(drafts >= 5, true);
+    assert.equal(drafts >= 2, true);
     const queue = await getReviewQueue(courses);
     assert.equal(queue.items[0].href, "/instructor/grading");
     assert.match(queue.items[0].label, /draft corrections$/);
     const hassanCourseIds = (await getInstructorCourses(hassanId)).map((c) => c.id);
 
-    // Phase 18: Amine's approved grade is released, Yasmine's still waits for its release.
+    // Amine's approved grade is released; Yasmine's and three more wait for their release.
     assert.deepEqual([amine.stage, yasmine.stage], ["RELEASED", "APPROVED"]);
-    assert.deepEqual(view.release, { ready: 1, released: 1 });
+    assert.deepEqual(view.release, { ready: 4, released: 1 });
     assert.equal(row.released, 1);
     const release = (await getReleaseView(leilaId, problemSet.id))!;
     assert.deepEqual(release.counts, {
       received: 7,
       drafted: 7,
-      approved: 2,
-      awaiting: 5,
-      drafts: 5,
+      approved: 5,
+      awaiting: 2,
+      drafts: 2,
       undrafted: 0,
-      ready: 1,
+      ready: 4,
       released: 1,
     });
     assert.deepEqual(
       release.ready.map((r) => [r.studentName, r.finalScore]),
-      [["Yasmine Alaoui", 20]]
+      [
+        ["Imane Lahlou", 11],
+        ["Karim Fassi", 17.5],
+        ["Yasmine Alaoui", 20],
+        ["Youssef El Amrani", 18],
+      ]
     );
     // (This file's own test assignments in IR 1301 may add to the count while it runs.)
-    assert.equal(await countGradesToRelease([problemSet.courseId]), 1);
+    assert.equal(await countGradesToRelease([problemSet.courseId]), 4);
     assert.equal((await countGradesToRelease(courses.map((c) => c.id))) >= 1, true);
     assert.equal(queue.items.some((item) => /approved grades? to release$/.test(item.label)), true);
     assert.equal(await countGradesToRelease(hassanCourseIds), 0);

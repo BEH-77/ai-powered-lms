@@ -240,7 +240,7 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
 
     // ── Phase 17 · Draft AI grading and review (WF-15) ──
     { label: "grade review page", path: "/instructor/grading", as: LEILA, expect: "ok", contains: "Evidence-backed grading, instructor-controlled" },
-    { label: "grade review lists how far each assignment is", path: "/instructor/grading", as: LEILA, expect: "ok", contains: "2 of 7 approved" },
+    { label: "grade review lists how far each assignment is", path: "/instructor/grading", as: LEILA, expect: "ok", contains: "5 of 7 approved" },
     { label: "review screen opens a draft correction (FR-049)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Student response with highlighted evidence" },
     { label: "draft shows the excerpt's rationale (FR-050)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "AI rationale:" },
     { label: "an answer can be summarized (FR-051)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Summarize this answer" },
@@ -249,7 +249,7 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "approved correction shows the final score and can be reopened", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Final score • 12.5 / 20" },
     { label: "approved correction is locked until reopened", path: `/instructor/grading/${problemSet}?s=${yasmineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Reopen correction", absent: ["Approve correction"] },
     { label: "no drafts before the deadline (FR-049)", path: `/instructor/grading/${paper}`, as: LEILA, expect: "ok", contains: "Draft corrections are made after the submission deadline.", absent: ["Approve correction"] },
-    { label: "instructor home counts draft corrections to review", path: "/instructor", as: LEILA, expect: "ok", contains: "5 draft corrections" },
+    { label: "instructor home counts draft corrections to review", path: "/instructor", as: LEILA, expect: "ok", contains: "2 draft corrections" },
     { label: "co-instructor sees no grading of courses not taught (NFR-08)", path: "/instructor/grading", as: HASSAN, expect: "ok", contains: "Grade review", absent: ["Problem Set 3", "Response Paper 2"] },
     { label: "co-instructor cannot open corrections of a course not taught (NFR-08)", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: HASSAN, expect: "denied", absent: ["Amine Tazi", "AI score"] },
     { label: "student cannot open grade review (NFR-07)", path: `/instructor/grading/${problemSet}`, as: AMINE, expect: "redirect", to: "/student" },
@@ -258,19 +258,27 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
 
     // ── Phase 18 · Grade approval and release (WF-16) ──
     { label: "release page", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "Assignment grading status" },
-    { label: "release page counts what is ready (FR-055)", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "1 approved item ready" },
-    { label: "release page says drafts stay private (FR-054)", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "5 drafts remain private" },
+    { label: "release page counts what is ready (FR-055)", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "4 approved items ready" },
+    { label: "release page says drafts stay private (FR-054)", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "2 drafts remain private" },
     { label: "release page lists the approved correction and offers the release", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "Release approved items", absent: ["Hamza Bennani"] },
     { label: "release page shows what is already released", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "1 already released" },
-    { label: "review screen links to the release (FR-055)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Release grades (1 ready)" },
+    { label: "review screen links to the release (FR-055)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Release grades (4 ready)" },
     { label: "a released grade is final for the instructor", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "A released grade is final.", absent: ["Reopen correction", "Approve correction"] },
     { label: "nothing to release before any approval", path: `/instructor/grading/${paper}/release`, as: LEILA, expect: "ok", contains: "0 approved items ready" },
-    { label: "instructor home counts approved grades to release", path: "/instructor", as: LEILA, expect: "ok", contains: "1 approved grade to release" },
+    { label: "instructor home counts approved grades to release", path: "/instructor", as: LEILA, expect: "ok", contains: "4 approved grades to release" },
     { label: "student sees the released final score (FR-055)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "Your grade: 12.5 / 20" },
     { label: "student sees the instructor's feedback, not the AI draft (FR-053, FR-054)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "Feedback from your instructor", absent: ["AI score", "AI rationale", "13.5", "typical error"] },
     { label: "student's list marks the assignment as graded", path: "/student/assignments", as: AMINE, expect: "ok", contains: "Graded" },
     { label: "co-instructor cannot open the release of a course not taught (NFR-08)", path: `/instructor/grading/${problemSet}/release`, as: HASSAN, expect: "denied", absent: ["Yasmine Alaoui", "approved item"] },
     { label: "student cannot open the release page (NFR-07)", path: `/instructor/grading/${problemSet}/release`, as: AMINE, expect: "redirect", to: "/student" },
     { label: "signed-out visitor cannot open the release page", path: `/instructor/grading/${problemSet}/release`, as: "anonymous", expect: "redirect", to: "/sign-in" },
+
+    // ── FR-056 follow-up · assignment statistics in class insights ──
+    { label: "class insights offer a graded assignment as basis (FR-056)", path: `/instructor/insights?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Problem Set 3 · Section A · assignment, approved grades" },
+    { label: "class insights show the concepts on which marks were lost in an assignment (FR-056)", path: `/instructor/insights?course=${csc2302}&assessment=assignment:${problemSet}`, as: LEILA, expect: "ok", contains: "28% of the points lost on average" },
+    { label: "assignment statistics count approved grades only", path: `/instructor/insights?course=${csc2302}&assessment=assignment:${problemSet}`, as: LEILA, expect: "ok", contains: "2 of 5 students" },
+    { label: "an assignment of another course is ignored in class insights (NFR-08)", path: `/instructor/insights?course=${acc2301}&assessment=assignment:${problemSet}`, as: HASSAN, expect: "ok", contains: "Class performance insights", absent: ["Problem Set 3", "of the points lost"] },
+    { label: "assignment page shows the concept a question tests (FR-056)", path: `/instructor/assignments/${problemSet}`, as: LEILA, expect: "ok", contains: "Concept tested: Nested loops" },
+    { label: "assignment draft offers the concept tested per question (FR-056)", path: `/instructor/assignments/${labDraft}`, as: LEILA, expect: "ok", contains: "Concept tested (optional)" },
   ];
 }

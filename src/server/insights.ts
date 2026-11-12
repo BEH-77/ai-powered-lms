@@ -21,10 +21,15 @@ export type Result = { ok: true; message: string } | { ok: false; error: string 
 
 // ─── Filters (FR-034) ───────────────────────────────────────────────────────
 
-export type InsightScope = { sectionId?: string; assessmentId?: string };
+export type InsightScope = {
+  sectionId?: string;
+  assessmentId?: string;
+  /** FR-056: an assignment whose approved grades the view is based on. */
+  assignmentId?: string;
+};
 
 export async function insightFilters(courseId: string) {
-  const [sections, assessments] = await Promise.all([
+  const [sections, assessments, assignments] = await Promise.all([
     db.section.findMany({
       where: { courseId },
       orderBy: { name: "asc" },
@@ -35,6 +40,17 @@ export async function insightFilters(courseId: string) {
       orderBy: { scheduledAt: "asc" },
       select: { id: true, title: true, scheduledAt: true, section: { select: { name: true } } },
     }),
+    // FR-056: assignments with at least one correction an instructor approved.
+    db.assignment.findMany({
+      where: {
+        courseId,
+        status: "PUBLISHED",
+        dueAt: { not: null },
+        submissions: { some: { grade: { status: "APPROVED" } } },
+      },
+      orderBy: { dueAt: "asc" },
+      select: { id: true, title: true, dueAt: true, section: { select: { name: true } } },
+    }),
   ]);
   return {
     sections: sections.map((s) => ({ id: s.id, name: s.name, size: s._count.enrollments })),
@@ -44,12 +60,69 @@ export async function insightFilters(courseId: string) {
       scheduledAt: a.scheduledAt,
       sectionName: a.section.name,
     })),
+    assignments: assignments.map((a) => ({
+      id: a.id,
+      title: a.title,
+      dueAt: a.dueAt!,
+      sectionName: a.section.name,
+    })),
+  };
+}
+
+/**
+ * FR-056: an assignment in the shape of an assessment — its questions with the
+ * concept each one tests and, as scores, the final points of the corrections
+ * an instructor approved. AI drafts are not grades and are left out.
+ */
+async function gradedAssignment(courseId: string, assignmentId: string) {
+  const assignment = await db.assignment.findFirst({
+    where: { id: assignmentId, courseId, status: "PUBLISHED" },
+    select: {
+      id: true,
+      title: true,
+      sectionId: true,
+      section: { select: { name: true } },
+      questions: {
+        orderBy: { position: "asc" },
+        select: {
+          id: true,
+          maxPoints: true,
+          conceptId: true,
+          concept: { select: { name: true } },
+          gradeItems: {
+            where: { grade: { status: "APPROVED" } },
+            select: {
+              finalPoints: true,
+              grade: { select: { submission: { select: { studentId: true } } } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!assignment) return null;
+  return {
+    id: assignment.id,
+    title: assignment.title,
+    sectionId: assignment.sectionId,
+    section: assignment.section,
+    questions: assignment.questions.map((q, index) => ({
+      id: q.id,
+      label: `Question ${index + 1}`,
+      maxPoints: q.maxPoints,
+      conceptId: q.conceptId,
+      concept: q.concept,
+      scores: q.gradeItems.map((item) => ({
+        studentId: item.grade.submission.studentId,
+        points: item.finalPoints ?? 0,
+      })),
+    })),
   };
 }
 
 /** The students a view is about. Ids of another course are ignored. */
 async function resolveScope(courseId: string, scope: InsightScope) {
-  const assessment = scope.assessmentId
+  const imported = scope.assessmentId
     ? await db.assessment.findFirst({
         where: { id: scope.assessmentId, courseId },
         select: {
@@ -71,6 +144,10 @@ async function resolveScope(courseId: string, scope: InsightScope) {
         },
       })
     : null;
+  const graded =
+    !imported && scope.assignmentId ? await gradedAssignment(courseId, scope.assignmentId) : null;
+  const assessment = imported ?? graded;
+  const work = imported ? ("assessment" as const) : graded ? ("assignment" as const) : null;
   const section = assessment
     ? { id: assessment.sectionId, name: assessment.section.name }
     : scope.sectionId
@@ -80,7 +157,7 @@ async function resolveScope(courseId: string, scope: InsightScope) {
         })
       : null;
   const studentIds = await studentIdsOf(section ? { sectionId: section.id } : { courseId });
-  return { assessment, section, studentIds };
+  return { assessment, work, section, studentIds };
 }
 
 // ─── Overview (FR-034, FR-035, FR-056) ──────────────────────────────────────
@@ -113,6 +190,8 @@ export type QuestionRow = {
 export type ClassOverview = {
   /** What the percentages are based on. */
   basis: "MASTERY" | "ASSESSMENT";
+  /** With the ASSESSMENT basis: imported scores, or the approved grades of an assignment (FR-056). */
+  work: "assessment" | "assignment" | null;
   scopeLabel: string;
   groupSize: number;
   /** True when the group is under five students: no statistics are shown. */
@@ -189,7 +268,7 @@ export async function getClassOverview(
   courseId: string,
   scope: InsightScope = {}
 ): Promise<ClassOverview> {
-  const { assessment, section, studentIds } = await resolveScope(courseId, scope);
+  const { assessment, work, section, studentIds } = await resolveScope(courseId, scope);
   const groupSize = studentIds.length;
   const hidden = !canShowAggregate(groupSize);
 
@@ -207,6 +286,7 @@ export async function getClassOverview(
     );
     return {
       basis: "ASSESSMENT",
+      work,
       scopeLabel: `${assessment.title} · ${assessment.section.name}`,
       groupSize,
       hidden,
@@ -252,6 +332,7 @@ export async function getClassOverview(
   const stats = await weakByConcept(courseId, studentIds);
   return {
     basis: "MASTERY",
+    work: null,
     scopeLabel: section ? section.name : "All sections",
     groupSize,
     hidden,

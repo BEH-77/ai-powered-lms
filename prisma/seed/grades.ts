@@ -1,7 +1,8 @@
-// Demo corrections (FR-049 – FR-053) for the closed "Problem Set 3": a draft
-// for every submission, made by the same grader the app uses. Two are already
-// approved — one exactly as drafted, one with the instructor's own score and
-// comment next to the AI's — and five wait for review.
+// Demo corrections (FR-049 – FR-055) for the closed "Problem Set 3": a draft
+// for every submission, made by the same grader the app uses. Five are already
+// approved — four exactly as drafted, one with the instructor's own score and
+// comment next to the AI's — and two wait for review. Five approved corrections
+// are what the class statistics of an assignment need (NFR-11, FR-056).
 import { catalogConcept } from "../../src/lib/ai/catalog";
 import { proposeRubric } from "../../src/lib/ai/criteria";
 import { draftCorrection } from "../../src/lib/ai/grading";
@@ -17,6 +18,9 @@ const GRADED = "dsa-problem-set-3";
 const APPROVED: Record<string, { question: number; points: number; comment: string }[]> = {
   // Approved as drafted.
   "yasmine.alaoui@schola.test": [],
+  "karim.fassi@schola.test": [],
+  "youssef.elamrani@schola.test": [],
+  "imane.lahlou@schola.test": [],
   // The instructor was stricter than the AI on question 2.
   "amine.tazi@schola.test": [
     {

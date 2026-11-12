@@ -174,6 +174,51 @@ describe("assignment creation and setup (FR-043, FR-044)", () => {
     );
   });
 
+  it("keeps the concept a question tests and links it to the assignment (FR-056)", async () => {
+    const id = await draft();
+    const saved = await saveAssignment(
+      irId,
+      id,
+      input({
+        questions: [
+          { id: null, type: "WRITTEN", prompt: "Explain institutions.", points: "10", conceptId: institutionsId },
+        ],
+        conceptIds: [realismId],
+      })
+    );
+    assert.equal(saved.ok, true);
+    let assignment = (await getAssignmentAdmin(leilaId, id))!;
+    assert.deepEqual(
+      assignment.questions.map((q) => [q.conceptId, q.conceptName]),
+      [[institutionsId, "Liberal institutionalism"]]
+    );
+    // The tested concept is associated with the assignment even when it was not ticked.
+    assert.deepEqual([...assignment.conceptIds].sort(), [realismId, institutionsId].sort());
+
+    // "No concept" clears it again.
+    const question = assignment.questions[0];
+    await saveAssignment(
+      irId,
+      id,
+      input({
+        questions: [{ id: question.id, type: "WRITTEN", prompt: question.prompt, points: "10", conceptId: "" }],
+      })
+    );
+    assignment = (await getAssignmentAdmin(leilaId, id))!;
+    assert.deepEqual([assignment.questions[0].conceptId, assignment.questions[0].conceptName], [null, null]);
+
+    // A concept of another course is refused, and nothing changes.
+    const foreign = await saveAssignment(
+      irId,
+      id,
+      input({
+        questions: [{ id: question.id, type: "WRITTEN", prompt: "Changed", points: "10", conceptId: otherConceptId }],
+      })
+    );
+    assert.equal(!foreign.ok && /concepts of this course/.test(foreign.error), true);
+    assert.equal((await getAssignmentAdmin(leilaId, id))!.questions[0].prompt, "Explain institutions.");
+  });
+
   it("only accepts a section, resources and concepts of its own course (NFR-08)", async () => {
     const id = await draft();
     const section = await saveAssignment(irId, id, input({ sectionId: introSectionB }));

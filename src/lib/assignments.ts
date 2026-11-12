@@ -37,6 +37,8 @@ export type QuestionInput = {
   points: string;
   /** Guiding hints, one per line (FR-022). */
   hints?: string;
+  /** The concept the question tests, for the class statistics (FR-056); empty for none. */
+  conceptId?: string;
   remove?: boolean;
 };
 
@@ -46,6 +48,7 @@ export type CleanQuestion = {
   prompt: string;
   maxPoints: number;
   hints: string[];
+  conceptId: string | null;
 };
 
 /** The hints an instructor typed, one per line; empty lines and list marks are dropped. */
@@ -92,7 +95,14 @@ export function cleanQuestions(
     if (hints.some((hint) => hint.length > MAX_HINT)) {
       return { ok: false, error: `Keep each hint of question ${number} under ${MAX_HINT} characters.` };
     }
-    questions.push({ id: input.id, type: input.type, prompt, maxPoints, hints });
+    questions.push({
+      id: input.id,
+      type: input.type,
+      prompt,
+      maxPoints,
+      hints,
+      conceptId: (input.conceptId ?? "").trim() || null,
+    });
   }
   if (questions.length > MAX_QUESTIONS) {
     return { ok: false, error: `An assignment can have at most ${MAX_QUESTIONS} questions.` };

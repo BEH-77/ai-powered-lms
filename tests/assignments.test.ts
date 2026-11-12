@@ -53,13 +53,14 @@ describe("assignment drafts (FR-043)", () => {
   it("keeps the questions in order and trims them", () => {
     const result = cleanQuestions([
       question({ id: "a", prompt: "  First?  ", points: "5" }),
-      question({ id: "b", type: "CODE", prompt: "Second?", points: "2,5" }),
+      // FR-056: a question can name the concept it tests.
+      question({ id: "b", type: "CODE", prompt: "Second?", points: "2,5", conceptId: " c1 " }),
     ]);
     assert.deepEqual(result, {
       ok: true,
       questions: [
-        { id: "a", type: "WRITTEN", prompt: "First?", maxPoints: 5, hints: [] },
-        { id: "b", type: "CODE", prompt: "Second?", maxPoints: 2.5, hints: [] },
+        { id: "a", type: "WRITTEN", prompt: "First?", maxPoints: 5, hints: [], conceptId: null },
+        { id: "b", type: "CODE", prompt: "Second?", maxPoints: 2.5, hints: [], conceptId: "c1" },
       ],
     });
   });
@@ -96,7 +97,14 @@ describe("assignment drafts (FR-043)", () => {
     assert.deepEqual(result, {
       ok: true,
       questions: [
-        { id: null, type: "WRITTEN", prompt: "New one?", maxPoints: DEFAULT_POINTS, hints: [] },
+        {
+          id: null,
+          type: "WRITTEN",
+          prompt: "New one?",
+          maxPoints: DEFAULT_POINTS,
+          hints: [],
+          conceptId: null,
+        },
       ],
     });
   });

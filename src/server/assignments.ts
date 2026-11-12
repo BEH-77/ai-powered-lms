@@ -115,6 +115,8 @@ export async function getAssignmentAdmin(instructorId: string, assignmentId: str
           type: true,
           prompt: true,
           maxPoints: true,
+          conceptId: true,
+          concept: { select: { name: true } },
           hints: {
             where: { status: "APPROVED" },
             orderBy: { position: "asc" },
@@ -145,6 +147,8 @@ export async function getAssignmentAdmin(instructorId: string, assignmentId: str
     questions: assignment.questions.map((q) => ({
       ...q,
       type: q.type as QuestionType,
+      /** The concept the question tests (FR-056), or null. */
+      conceptName: q.concept?.name ?? null,
       hints: q.hints.map((hint) => hint.text),
     })),
     materialIds: assignment.materials.map((m) => m.materialId),
@@ -237,7 +241,9 @@ export async function saveAssignment(
 
   // FR-044: only resources and published concepts of this course.
   const materialIds = [...new Set(input.materialIds)];
-  const conceptIds = [...new Set(input.conceptIds)];
+  // A concept a question tests (FR-056) is associated with the assignment as well.
+  const tested = cleaned.questions.flatMap((q) => (q.conceptId ? [q.conceptId] : []));
+  const conceptIds = [...new Set([...input.conceptIds, ...tested])];
   const [materials, concepts] = await Promise.all([
     db.material.count({ where: { id: { in: materialIds }, courseId, status: "PROCESSED" } }),
     db.concept.count({ where: { id: { in: conceptIds }, courseId, status: "PUBLISHED" } }),
@@ -262,7 +268,13 @@ export async function saveAssignment(
     });
     await tx.assignmentQuestion.deleteMany({ where: { assignmentId, id: { notIn: kept } } });
     for (const [position, q] of cleaned.questions.entries()) {
-      const data = { position, type: q.type, prompt: q.prompt, maxPoints: q.maxPoints };
+      const data = {
+        position,
+        type: q.type,
+        prompt: q.prompt,
+        maxPoints: q.maxPoints,
+        conceptId: q.conceptId,
+      };
       const question = q.id
         ? await tx.assignmentQuestion.update({ where: { id: q.id }, data, select: { id: true } })
         : await tx.assignmentQuestion.create({ data: { assignmentId, ...data }, select: { id: true } });

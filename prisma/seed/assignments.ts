@@ -24,6 +24,8 @@ type SeedAssignment = {
     maxPoints: number;
     /** Guiding hints the instructor approved for graded work (FR-022). */
     hints?: string[];
+    /** The concept the question tests, for the class statistics (FR-056). */
+    concept?: string;
   }[];
   materials: string[];
   concepts: string[];
@@ -46,6 +48,7 @@ export const ASSIGNMENTS: SeedAssignment[] = [
         prompt:
           "Realists and liberal institutionalists disagree about why states cooperate. Explain both positions and say which one better explains one example of cooperation discussed in class.",
         maxPoints: 20,
+        concept: "Realism",
         hints: ["Start with one sentence for each theory: what does it say makes cooperation possible or hard?", "Choose your example first, then ask what each theory would predict about it."],
       },
     ],
@@ -68,6 +71,7 @@ export const ASSIGNMENTS: SeedAssignment[] = [
         prompt:
           "A loop runs n times and, inside it, a second loop runs n times. State the time complexity of the whole fragment in big-O notation and give the reason in one sentence.",
         maxPoints: 5,
+        concept: "Nested loops",
         hints: ["Count how many times the innermost statement runs when n is 3, then when n is 4."],
       },
       {
@@ -75,6 +79,7 @@ export const ASSIGNMENTS: SeedAssignment[] = [
         prompt:
           "Explain what a base case is in a recursive function and what happens when it is missing. Use the factorial function as your example.",
         maxPoints: 5,
+        concept: "Recursion",
         hints: ["What does the function return when it gets the smallest possible input?"],
       },
       {
@@ -82,6 +87,7 @@ export const ASSIGNMENTS: SeedAssignment[] = [
         prompt:
           "Write a recursive function sum_list(values) that returns the sum of a list of numbers without using a loop. State its time complexity.",
         maxPoints: 10,
+        concept: "Recursion",
         hints: ["Write down what the function should return for an empty list before anything else.", "How can the sum of a list be described using the sum of a shorter list?"],
       },
     ],
@@ -104,6 +110,7 @@ export const ASSIGNMENTS: SeedAssignment[] = [
         prompt:
           "The café sells a 1,200 MAD gift card in December that is used in January. When is the revenue recognized, and why?",
         maxPoints: 10,
+        concept: "Revenue recognition",
         hints: ["Ask when the cafe actually delivers what the customer paid for."],
       },
       {
@@ -111,6 +118,7 @@ export const ASSIGNMENTS: SeedAssignment[] = [
         prompt:
           "The café pays 6,000 MAD rent in advance for three months. Give the adjusting entry at the end of the first month.",
         maxPoints: 10,
+        concept: "Adjusting entries",
       },
     ],
     materials: ["Cafe case study.pdf", "Chapter 3 - Accrual accounting.pdf"],
@@ -131,6 +139,7 @@ export const ASSIGNMENTS: SeedAssignment[] = [
         prompt:
           "Write a program that reads ten grades into an array and prints the highest, the lowest and the average.",
         maxPoints: 10,
+        concept: "Arrays",
       },
     ],
     materials: ["Lab sheet 4 - Arrays.pdf"],
@@ -173,8 +182,13 @@ export async function seedAssignments(people: SeedPeople) {
 
     for (const [position, question] of item.questions.entries()) {
       const questionId = assignmentQuestionId(item.key, position);
-      const { hints = [], ...fields } = question;
-      const row = { assignmentId: id, position, ...fields };
+      const { hints = [], concept, ...fields } = question;
+      const row = {
+        assignmentId: id,
+        position,
+        ...fields,
+        conceptId: concept ? conceptId(item.code, concept) : null,
+      };
       await db.assignmentQuestion.upsert({
         where: { id: questionId },
         update: row,
