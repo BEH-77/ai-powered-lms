@@ -2,6 +2,7 @@ import { weakAlerts, type WeakAlert } from "@/lib/alerts";
 import { db } from "@/lib/db";
 import { canShowAggregate } from "@/lib/privacy";
 import { weakByConcept } from "@/server/class-stats";
+import { countProposedInsights } from "@/server/insights";
 
 // What an instructor sees about their own courses (WF-08). Every query
 // starts from CourseInstructor, so other instructors' courses never appear
@@ -140,6 +141,15 @@ export async function getReviewQueue(courses: InstructorCourse[]): Promise<Revie
       label: `${questionCount} generated question${questionCount === 1 ? "" : "s"}`,
       count: questionCount,
       href: `/instructor/courses/${proposedQuestions[0].courseId}/questions`,
+    });
+  }
+  const proposedInsights = await countProposedInsights(courseIds);
+  const insightCount = proposedInsights.reduce((sum, row) => sum + row._count, 0);
+  if (insightCount > 0) {
+    items.push({
+      label: `${insightCount} proposed insight${insightCount === 1 ? "" : "s"}`,
+      count: insightCount,
+      href: `/instructor/insights?course=${proposedInsights[0].courseId}`,
     });
   }
   return { items, total: items.reduce((sum, item) => sum + item.count, 0) };

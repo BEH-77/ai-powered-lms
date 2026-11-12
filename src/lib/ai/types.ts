@@ -109,6 +109,16 @@ export interface AiService {
   }): Promise<Guidance>;
 
   /**
+   * FR-036: words the recurring misconception behind a set of incorrect
+   * answers on one concept, as one sentence. The counts and the evidence
+   * excerpts are not the AI's: they are taken from the responses directly.
+   */
+  nameMisconception(input: {
+    conceptName: string;
+    incorrectAnswers: string[];
+  }): Promise<string>;
+
+  /**
    * FR-020: a short reason for the points a student lost on a concept in an
    * assessment. Only the points are known, so the reason is the most likely
    * issue for that concept, not a reading of the student's answer.

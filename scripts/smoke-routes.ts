@@ -30,7 +30,10 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
   const [csc1401, csc2302, acc2301, ir1301] = await Promise.all(
     ["CSC 1401", "CSC 2302", "ACC 2301", "IR 1301"].map(course)
   );
-  void csc1401;
+  const sectionB = await db.section.findFirstOrThrow({
+    where: { courseId: csc1401, name: "Section B" },
+    select: { id: true },
+  });
   const lecture = await db.material.findFirstOrThrow({
     where: { courseId: csc2302, fileName: { startsWith: "Lecture 07" } },
     select: { id: true },
@@ -132,5 +135,20 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "the export contains the student's own sessions only", path: "/student/progress/export", as: AMINE, expect: "ok", contains: "Nested loops", absent: ["Security dilemma", "Sara"] },
     { label: "instructor cannot export a practice history", path: "/student/progress/export", as: LEILA, expect: "redirect", to: "/instructor" },
     { label: "signed-out visitor cannot export a practice history", path: "/student/progress/export", as: "anonymous", expect: "redirect", to: "/sign-in" },
+
+    // ── Phase 12 · Class insights (WF-11) ──
+    { label: "class insights page", path: `/instructor/insights?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Class performance insights" },
+    { label: "insights show the share rated weak by concept (FR-034)", path: `/instructor/insights?course=${csc2302}`, as: LEILA, expect: "ok", contains: "% of section rated weak" },
+    { label: "insights show question statistics (FR-035)", path: `/instructor/insights?course=${csc2302}`, as: LEILA, expect: "ok", contains: "attempts per student" },
+    { label: "insights list a misconception with its evidence (FR-036, FR-038)", path: `/instructor/insights?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Review evidence" },
+    { label: "accepted insight is compared across assessments (FR-061)", path: `/instructor/insights?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Across assessments" },
+    { label: "insights never name a student", path: `/instructor/insights?course=${csc2302}`, as: LEILA, expect: "ok", contains: "anonymized excerpt", absent: ["Amine", "amine.tazi", "@schola.test"] },
+    { label: "assessment filter shows where marks were lost (FR-056)", path: `/instructor/insights?course=${csc2302}&assessment=seed-quiz-csc-2302-quiz-2`, as: LEILA, expect: "ok", contains: "of the points lost on average" },
+    { label: "a section under five students shows no statistics (NFR-11)", path: `/instructor/insights?course=${csc1401}&section=${sectionB.id}`, as: LEILA, expect: "ok", contains: "Hidden to protect privacy", absent: ["% correct"] },
+    { label: "co-instructor only gets own course in class insights", path: `/instructor/insights?course=${csc2302}`, as: HASSAN, expect: "ok", contains: "Principles of Accounting", absent: ["Nested loops", "Data Structures", "Review evidence"] },
+    { label: "student cannot open class insights", path: "/instructor/insights", as: AMINE, expect: "redirect", to: "/student" },
+    { label: "course statistics export as CSV (FR-042)", path: `/instructor/insights/export?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Concept statistics", absent: ["@schola.test"] },
+    { label: "CSV export is refused for a course not taught", path: `/instructor/insights/export?course=${csc2302}`, as: HASSAN, expect: "denied", absent: ["Concept statistics"] },
+    { label: "home counts insights waiting for review", path: "/instructor", as: LEILA, expect: "ok", contains: "proposed insights" },
   ];
 }

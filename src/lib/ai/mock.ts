@@ -96,6 +96,15 @@ export const mockAi: AiService = {
     };
   },
 
+  async nameMisconception({ conceptName, incorrectAnswers }) {
+    const known = catalogConcept(conceptName);
+    if (known) {
+      const text = known.misconception;
+      return `Recurring gap in ${conceptName}: ${text.charAt(0).toLowerCase()}${text.slice(1)}.`;
+    }
+    return `Recurring gap in ${conceptName}: ${incorrectAnswers.length} incorrect answers point at the same difficulty.`;
+  },
+
   async rateAnswer({ type, modelAnswer, answer, sourceLabel }) {
     if (type === "EXPLANATION") return mockAi.rateExplanation({ modelAnswer, answer, sourceLabel });
     let score: number;

@@ -33,7 +33,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 9 | #10 | WF-06 | Guidance: hints, explanations, source links | FR-022, FR-023, FR-024, FR-025 (+ FR-012, FR-014 student side) | done |
 | 10 | #11 | WF-06 | Adaptive difficulty | FR-026, FR-027, FR-028 | done |
 | 11 | #12 | WF-03, WF-07 | Progress, study plan, practice log | FR-029, FR-030, FR-031, FR-032 (+ FR-011 student view) | done |
-| 12 | #13 | WF-11 | Class insights | FR-034, FR-035, FR-036, FR-037, FR-038, FR-042, FR-056, FR-061 · NFR-11, NFR-16 | todo |
+| 12 | #13 | WF-11 | Class insights | FR-034, FR-035, FR-036, FR-037, FR-038, FR-042, FR-056, FR-061 · NFR-11, NFR-16 | done |
 | 13 | #14 | WF-12 | Student profile and hint history | FR-040, FR-041, FR-059 · NFR-08 | todo |
 | 14 | #15 | WF-13 | Assignment creation | FR-043, FR-044 | todo |
 | 15 | #16 | WF-14 | Grading criteria chat | FR-045, FR-046, FR-047 · NFR-13 | todo |
@@ -335,4 +335,68 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 - **Checks:** type check, lint, 111 unit tests, 46 database tests, build, smoke test
   74 / 74 with no errors in the server log. Looked at in a browser as Sara: chart with
   tooltip, concept progress, practice log, check comparison, study plan.
+- **Open question:** none.
+
+### Phase 12 (#13) — Class insights (WF-11) — done
+- **Checks:** type check, lint, 122 unit tests, 57 database tests, build, smoke test
+  87 / 87 (13 new checks) against a production server of this build, no errors in its log.
+  Looked at in a browser as Dr. Benali (signed in through the email link): filters,
+  weak-share bars, question evidence with common incorrect answers, "Review evidence"
+  excerpts without names, Dismiss → Reopen, the assessment view, the hidden statistics of
+  ACC 2301 (4 students); no console errors. "Export CSV" was not downloaded in the
+  browser (the smoke test checks its content).
+- **Seen in the browser, left as is:** the mock's multiple-choice questions ask "which
+  statement is a common mistake?", so a student's *incorrect* choice there is a true
+  statement (for example "A single loop over n elements is O(n)"). It is listed correctly
+  as an incorrect answer to that question, but read alone in an insight's summary line it
+  can look odd. Each excerpt shows the question it answers. Real questions will vary.
+- **Fix made in this phase (Phase 8 code):** the student's assessment breakdown read the
+  questions without an order, so its concept rows could come back in any order (a database
+  test caught it on the final run). `getStudentBreakdown` now orders by question position.
+  Database tests and the smoke test were re-run after the fix.
+- **Server use:** to save memory, the server is started only for a smoke test or a
+  browser look and stopped right after (user's instruction, 2026-11-12).
+- **Built:** `/instructor/insights` ("Class insights" in the instructor menu is now live):
+  - Filters: course, section, and "based on" current mastery or one assessment (FR-034).
+  - "% of section rated weak" per concept. With an assessment chosen: students under 60%
+    of a concept's points, plus the average share of points lost per concept (FR-056).
+  - "Question evidence": per practice / check question the share of students who got it
+    right, the mean attempts per student and the most common incorrect answers (FR-035);
+    with an assessment chosen, the average share of points per imported question.
+  - "Recurring gaps": proposed misconceptions with "n of m students affected", the most
+    common incorrect answer and up to three anonymized excerpts, each with the question
+    it answers, behind "Review evidence" on the same page — one action (FR-036, FR-038,
+    NFR-16). Accept / Dismiss / Reopen and a free note (FR-037). An accepted insight shows
+    the share of students weak on its concept in each successive assessment (FR-061).
+  - "Export CSV" (`/instructor/insights/export?course=…`): concept and question statistics
+    of the course, without any student data (FR-042).
+  - Instructor home: proposed insights count in "items need review".
+- **Schema:** `Insight`, `InsightEvidence`, enum `InsightStatus` (migration `class_insights`).
+  An insight stores the counts at the time it was generated; evidence rows never store who
+  wrote the excerpt.
+- **Rules** (`src/lib/insights.ts`):
+  - A misconception is proposed for a concept when at least 5 students answered, at least
+    3 answered incorrectly and they are at least 30% of those who answered.
+  - Counts and excerpts come straight from the stored answers; the AI (mock:
+    `nameMisconception`) only words the title. Excerpts: written answers before chosen
+    options, one per student, emails and roster names replaced, at most 220 characters.
+  - Privacy (NFR-11): every percentage, mean and "common incorrect answer" is hidden when
+    the group — or the students who answered a question — is under five. The CSV writes
+    "hidden (fewer than 5 students)" instead.
+  - "Find recurring gaps" replaces open proposals and never touches accepted or dismissed
+    insights; a proposal the answers no longer support is withdrawn.
+- **Seed:** `prisma/seed/class-practice.ts` — one short practice session per concept for
+  every student except Amine and Sara (125 sessions, 642 answers, typical mistakes of each
+  concept, evaluated like in the app; no mastery records) and 11 insights proposed from
+  them. "Nested loops" in CSC 2302 is accepted with a note. ACC 2301 (4 students) has none.
+- **Decisions / shortcuts:**
+  - Insights are per course (all sections together); the section filter only changes the
+    two statistics cards.
+  - FR-056 says "assignment-level": until assignments exist (Phases 14–18) the per-concept
+    "points lost" view works on imported assessments. **To do after Phase 18:** add
+    released assignments to the "based on" filter.
+  - "Assign practice" from the wireframe belongs to FR-041 and comes with Phase 13.
+  - No "Class insights" tab on the course pages; the page is reached from the menu.
+  - With an assessment chosen, "% correct" means the average share of the points, because
+    imported scores have no right/wrong per answer.
 - **Open question:** none.

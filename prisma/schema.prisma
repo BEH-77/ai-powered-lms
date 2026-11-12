@@ -43,6 +43,7 @@ model User {
   assessmentScores   AssessmentScore[]
   assessmentFeedback AssessmentFeedback[]
   hintUsages         HintUsage[]
+  reviewedInsights   Insight[]
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -93,6 +94,7 @@ model Course {
   materials   Material[]
   questions   Question[]
   sessions    PracticeSession[]
+  insights    Insight[]
 }
 
 /// Which instructors may manage a course (NFR-08).
@@ -160,6 +162,7 @@ model Concept {
   questions           Question[]
   sessions            SessionConcept[]
   assessmentFeedback  AssessmentFeedback[]
+  insights            Insight[]
 
   @@unique([courseId, name])
 }
@@ -371,6 +374,7 @@ model Question {
   hints      Hint[]
   attempts   Attempt[]
   checkSlots SessionConcept[]
+  evidenceIn InsightEvidence[]
 
   @@index([courseId, status])
   @@index([conceptId, status, difficulty])
@@ -484,4 +488,57 @@ model Attempt {
 
   @@index([sessionId, createdAt])
   @@index([questionId])
+}
+
+// ─── Class insights (FR-036–FR-038, FR-061) ─────────────────────────────────
+
+enum InsightStatus {
+  PROPOSED
+  ACCEPTED
+  DISMISSED
+}
+
+/// A recurring misconception proposed by the AI for one concept of a course.
+/// It stays a proposal until an instructor accepts or dismisses it (FR-037).
+/// `affected` and `answered` are the counts at the time it was (re)generated.
+model Insight {
+  id           String        @id @default(cuid())
+  courseId     String
+  conceptId    String
+  title        String
+  /// What the students typically answer, e.g. the most common incorrect response.
+  detail       String
+  /// Students with at least one incorrect response on the concept.
+  affected     Int
+  /// Students with any response on the concept.
+  answered     Int
+  status       InsightStatus @default(PROPOSED)
+  /// The instructor's annotation (FR-037).
+  note         String        @default("")
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  course     Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  concept    Concept           @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  reviewedBy User?             @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  evidence   InsightEvidence[]
+
+  @@unique([courseId, conceptId])
+}
+
+/// An anonymized excerpt of a student response behind an insight, with the
+/// question it answers (FR-036, FR-038). It never stores who wrote it.
+model InsightEvidence {
+  id         String  @id @default(cuid())
+  insightId  String
+  position   Int
+  excerpt    String
+  questionId String?
+
+  insight  Insight   @relation(fields: [insightId], references: [id], onDelete: Cascade)
+  question Question? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@unique([insightId, position])
 }

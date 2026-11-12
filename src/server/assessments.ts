@@ -378,6 +378,9 @@ export async function getStudentBreakdown(studentId: string, assessmentId: strin
       course: { select: { id: true, title: true } },
       feedback: { where: { studentId }, select: { conceptId: true, reason: true } },
       questions: {
+        // Concepts are listed in the order of the questions; without this the
+        // database may return them in any order.
+        orderBy: { position: "asc" },
         select: {
           id: true,
           maxPoints: true,
