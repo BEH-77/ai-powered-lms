@@ -23,6 +23,43 @@ type SeedCheck = {
 };
 
 export const CHECKS: SeedCheck[] = [
+  // Two earlier checks, so the progress page can compare "before" and "after" (FR-031).
+  {
+    key: "sara-ir-0",
+    email: "sara.idrissi@schola.test",
+    code: "IR 1301",
+    day: -16,
+    answers: [
+      {
+        concept: "Realism",
+        text: "Realism is about states and how they want power, because every state looks after itself first.",
+      },
+      {
+        concept: "Liberal institutionalism",
+        text: "It says that countries should be liberal and follow the rules that other countries make.",
+      },
+      {
+        concept: "Security dilemma",
+        text: "It is a dilemma about security between countries that do not like each other very much.",
+      },
+    ],
+  },
+  {
+    key: "amine-dsa-0",
+    email: "amine.tazi@schola.test",
+    code: "CSC 2302",
+    day: -17,
+    answers: [
+      {
+        concept: "Time complexity",
+        text: "Time complexity is how long a program takes to run on my computer, measured in seconds.",
+      },
+      {
+        concept: "Nested loops",
+        text: "Nested loops are loops inside loops and they are slower than normal loops.",
+      },
+    ],
+  },
   {
     key: "sara-ir-1",
     email: "sara.idrissi@schola.test",

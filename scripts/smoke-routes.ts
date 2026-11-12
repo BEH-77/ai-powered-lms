@@ -117,5 +117,20 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "course overview offers practice per concept (FR-026)", path: `/student/courses/${csc2302}`, as: AMINE, expect: "ok", contains: 'name="conceptId"' },
     { label: "assessment breakdown offers practice on weak concepts (FR-026)", path: "/student/assessments/seed-quiz-csc-2302-quiz-2", as: AMINE, expect: "ok", contains: 'name="conceptId"' },
     { label: "practice home shows current mastery ratings", path: "/student/practice", as: AMINE, expect: "ok", contains: "Weak" },
+
+    // ── Phase 11 · Progress, study plan and practice log (WF-03, WF-07) ──
+    { label: "course overview shows the study plan (FR-030)", path: `/student/courses/${csc2302}`, as: AMINE, expect: "ok", contains: "Your study plan" },
+    { label: "study plan starts with the weakest emphasized concept", path: `/student/courses/${csc2302}`, as: AMINE, expect: "ok", contains: "emphasized by your instructor" },
+    { label: "study plan ends with a re-check", path: `/student/courses/${csc2302}`, as: AMINE, expect: "ok", contains: "Recheck understanding" },
+    { label: "progress page shows weekly mastery (FR-029)", path: `/student/progress?course=${csc2302}`, as: AMINE, expect: "ok", contains: "Mastery by concept" },
+    { label: "progress highlights concepts that left Weak (FR-029)", path: `/student/progress?course=${csc2302}`, as: AMINE, expect: "ok", contains: "improved from Weak" },
+    { label: "progress lists past measurements", path: `/student/progress?course=${csc2302}`, as: AMINE, expect: "ok", contains: "Past measurements" },
+    { label: "progress compares repeated checks (FR-031)", path: `/student/progress?course=${csc2302}`, as: AMINE, expect: "ok", contains: "Checks: before and after" },
+    { label: "practice log lists own sessions only", path: "/student/progress", as: AMINE, expect: "ok", contains: "Nested loops", absent: ["Security dilemma", "Realism"] },
+    { label: "progress ignores a course the student is not in", path: `/student/progress?course=${ir1301}`, as: AMINE, expect: "ok", contains: "Mastery by concept", absent: ["Realism", "International Relations"] },
+    { label: "practice history exports as a PDF (FR-032)", path: "/student/progress/export", as: AMINE, expect: "ok", contains: "%PDF-1.4" },
+    { label: "the export contains the student's own sessions only", path: "/student/progress/export", as: AMINE, expect: "ok", contains: "Nested loops", absent: ["Security dilemma", "Sara"] },
+    { label: "instructor cannot export a practice history", path: "/student/progress/export", as: LEILA, expect: "redirect", to: "/instructor" },
+    { label: "signed-out visitor cannot export a practice history", path: "/student/progress/export", as: "anonymous", expect: "redirect", to: "/sign-in" },
   ];
 }

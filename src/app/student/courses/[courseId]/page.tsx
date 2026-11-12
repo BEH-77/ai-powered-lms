@@ -9,17 +9,20 @@ import {
   PageHeader,
   Pill,
   RatingBadge,
+  Row,
   RowLink,
 } from "@/components/shared/ui";
 import { requireEnrollment } from "@/lib/authz";
 import { dateTime, dueLabel, shortDate } from "@/lib/dates";
+import { materialHref } from "@/lib/materials";
 import { ratingFor } from "@/lib/rating";
 import { releasedAssessmentsFor } from "@/server/assessments";
+import { getStudyPlan } from "@/server/progress";
 import { getStudentCourses } from "@/server/student-courses";
 
 export const metadata: Metadata = { title: "Course overview · Schola" };
 
-// WF-03 · Course overview. The study plan and re-check arrive in Phase 11 (#12).
+// WF-03 · Course overview and study plan (FR-011, FR-026, FR-030).
 export default async function StudentCoursePage({
   params,
 }: {
@@ -34,6 +37,9 @@ export default async function StudentCoursePage({
   ]);
   const course = courses.find((c) => c.courseId === courseId)!;
   const comingUp = upcoming.filter((item) => item.courseId === courseId);
+  const plan = await getStudyPlan(course.concepts, comingUp, now);
+  const checkPage = `/student/courses/${courseId}/check`;
+  const recheck = plan.find((step) => step.kind === "RECHECK");
 
   return (
     <>
@@ -95,6 +101,73 @@ export default async function StudentCoursePage({
         </Card>
 
         <div className="space-y-4">
+        <Card title="Your study plan">
+          {plan.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {course.concepts.length === 0
+                ? "Your plan appears once the concept list is published."
+                : "Nothing to catch up on: you are Strong on every concept."}
+            </p>
+          ) : (
+            <>
+              <ol className="space-y-2">
+                {plan.map((step, index) => (
+                  <li key={index}>
+                    <Row className="items-center">
+                      <div className="min-w-0 flex-1">
+                        <p>
+                          <span className="mr-2 text-muted-foreground">{index + 1}</span>
+                          <span className="font-semibold">
+                            {step.kind === "PRACTICE"
+                              ? step.concept.name
+                              : step.kind === "REVIEW"
+                                ? `Review ${step.source.label}`
+                                : "Recheck understanding"}
+                          </span>
+                          {step.kind !== "RECHECK" && (
+                            <span className="text-muted-foreground"> • {step.minutes} min</span>
+                          )}
+                        </p>
+                        {step.kind === "PRACTICE" && (
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {step.concept.reasons.join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                      {step.kind === "PRACTICE" && (
+                        <PracticeButton courseId={courseId} conceptId={step.concept.id} />
+                      )}
+                      {step.kind === "REVIEW" && (
+                        <a
+                          href={materialHref(step.source.materialId, step.source.page)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-primary underline-offset-4 hover:underline"
+                        >
+                          Open
+                          <span className="sr-only"> {step.source.label} in a new tab</span>
+                        </a>
+                      )}
+                    </Row>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Ordered by how weak you are on a concept, whether your instructor emphasizes it
+                (★) and how soon it is assessed.
+              </p>
+              {recheck && recheck.kind === "RECHECK" && (
+                <LinkButton
+                  href={`${checkPage}?${recheck.conceptIds.map((id) => `concept=${id}`).join("&")}`}
+                  className="mt-4 min-w-36"
+                >
+                  Re-check
+                </LinkButton>
+              )}
+            </>
+          )}
+        </Card>
+
         <Card title="Assessment results">
           {results.length === 0 ? (
             <p className="text-sm text-muted-foreground">No results released yet.</p>

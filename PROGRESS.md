@@ -32,7 +32,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 8 | #9 | WF-05 | Assessment import and breakdown | FR-019, FR-020, FR-021 · NFR-11 | done |
 | 9 | #10 | WF-06 | Guidance: hints, explanations, source links | FR-022, FR-023, FR-024, FR-025 (+ FR-012, FR-014 student side) | done |
 | 10 | #11 | WF-06 | Adaptive difficulty | FR-026, FR-027, FR-028 | done |
-| 11 | #12 | WF-03, WF-07 | Progress, study plan, practice log | FR-029, FR-030, FR-031, FR-032 (+ FR-011 student view) | todo |
+| 11 | #12 | WF-03, WF-07 | Progress, study plan, practice log | FR-029, FR-030, FR-031, FR-032 (+ FR-011 student view) | done |
 | 12 | #13 | WF-11 | Class insights | FR-034, FR-035, FR-036, FR-037, FR-038, FR-042, FR-056, FR-061 · NFR-11, NFR-16 | todo |
 | 13 | #14 | WF-12 | Student profile and hint history | FR-040, FR-041, FR-059 · NFR-08 | todo |
 | 14 | #15 | WF-13 | Assignment creation | FR-043, FR-044 | todo |
@@ -298,4 +298,41 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   test: 61 / 61 against a production server of this build, no errors in its log.
   The new buttons were not clicked in a browser in this phase (they reuse the Phase 9
   start-practice form, which was).
+- **Open question:** none.
+
+### Phase 11 (#12) — Progress, study plan, practice log (WF-03, WF-07) — done
+- **Built:**
+  - Course overview (WF-03): "Your study plan" — numbered steps (practise the top three
+    concepts, re-read the source of the first one, "Recheck understanding") with the
+    reason for each concept and a "Re-check" button that opens an understanding check with
+    the plan's concepts pre-selected (FR-030). The ★ emphasis marks were already there (FR-011).
+  - `/student/progress` (WF-07), per course: "Mastery by concept" (average mastery at the
+    end of each of the last six weeks, as a bar chart with a table view), "Concept
+    progress" (first → latest value, past measurements with date and source, concepts that
+    left Weak highlighted — FR-029), "Practice log" with "Export PDF" (FR-032) and "Checks:
+    before and after" (previous and latest check rating per concept, "Repeat the check" —
+    FR-031). "Progress" in the student menu is now live.
+  - `/student/progress/export` — the signed-in student's whole practice history as a PDF:
+    every session with its date, concepts, each answer with its result, and the hints used.
+- **Schema:** no change.
+- **Rules:**
+  - Study plan priority (`src/lib/study-plan.ts`) = weakness (100 − mastery; 50 when not
+    rated) + 15 when the instructor emphasizes the concept + up to 30 for an assessment in
+    the next 14 days (30 = today, 0 from 14 days on). Strong concepts are left out.
+    20 minutes for a Weak concept, 15 otherwise (fixed estimates, not measured).
+  - "Improved from Weak" = an earlier measurement was Weak and the current one is Okay
+    ("improved from Weak") or Strong ("gap closed").
+  - Check comparison = the two most recent check ratings of a concept.
+- **Seed:** an earlier understanding check for Sara (IR 1301) and Amine (CSC 2302), 16–17
+  days ago, so "before and after" has two ratings to compare.
+- **Decisions / shortcuts:**
+  - The chart shows one number per week (the average over the course's concepts); the
+    per-concept values are in "Concept progress".
+  - The practice log on the page shows the eight most recent sessions of all courses; the
+    PDF contains everything. No date filter in v1.
+  - The PDF is text only (the hand-written writer from Phase 5), checked by tests on its
+    content and structure and by the smoke test, not in a PDF viewer.
+- **Checks:** type check, lint, 111 unit tests, 46 database tests, build, smoke test
+  74 / 74 with no errors in the server log. Looked at in a browser as Sara: chart with
+  tooltip, concept progress, practice log, check comparison, study plan.
 - **Open question:** none.
