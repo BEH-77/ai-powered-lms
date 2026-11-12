@@ -3,13 +3,18 @@ import { describe, it } from "node:test";
 import { catalogConcept } from "@/lib/ai/catalog";
 import { asksForSolution, codeTokens, helpIntent } from "@/lib/ai/guidance";
 import { mockAi } from "@/lib/ai/mock";
+import { masteryAfterPractice } from "@/lib/mastery-rules";
 import {
+  DOWN_AFTER,
   MAX_TRIES,
   PRACTICE_LENGTH,
+  UP_AFTER,
   checkWrittenAnswer,
   evaluateAnswer,
   isDone,
+  levelAfter,
   planPractice,
+  startLevelFor,
 } from "@/lib/practice";
 
 const pool = [
@@ -24,7 +29,7 @@ const wrong = (questionId: string) => ({ questionId, isCorrect: false });
 
 describe("practice session plan", () => {
   it("starts with the easiest question", () => {
-    assert.deepEqual(planPractice(pool, []), { total: 5, done: 0, currentId: "q1" });
+    assert.deepEqual(planPractice(pool, []), { total: 5, done: 0, currentId: "q1", level: 1 });
   });
 
   it("keeps a question open for a second try after a wrong answer", () => {
@@ -38,12 +43,12 @@ describe("practice session plan", () => {
     assert.equal(planPractice(pool, [right("q1")]).currentId, "q2");
     const twice = [wrong("q1"), wrong("q1")];
     assert.equal(isDone("q1", twice), true);
-    assert.deepEqual(planPractice(pool, twice), { total: 5, done: 1, currentId: "q2" });
+    assert.deepEqual(planPractice(pool, twice), { total: 5, done: 1, currentId: "q2", level: 1 });
   });
 
   it("finishes when every question was asked", () => {
     const all = ["q1", "q2", "q3", "q4", "q5"].map(right);
-    assert.deepEqual(planPractice(pool, all), { total: 5, done: 5, currentId: null });
+    assert.deepEqual(planPractice(pool, all), { total: 5, done: 5, currentId: null, level: 2 });
   });
 
   it(`asks at most ${PRACTICE_LENGTH} questions per session`, () => {
@@ -54,7 +59,99 @@ describe("practice session plan", () => {
   });
 
   it("has nothing to ask when the concept has no approved question", () => {
-    assert.deepEqual(planPractice([], []), { total: 0, done: 0, currentId: null });
+    assert.deepEqual(planPractice([], []), { total: 0, done: 0, currentId: null, level: 1 });
+  });
+});
+
+describe("adaptive difficulty (FR-027)", () => {
+  const yes = { isCorrect: true };
+  const no = { isCorrect: false };
+
+  it(`goes up one level after ${UP_AFTER} correct answers in a row`, () => {
+    assert.equal(levelAfter(1, [yes, yes]), 1);
+    assert.equal(levelAfter(1, [yes, yes, yes]), 2);
+    // The streak starts again after it moved the level.
+    assert.equal(levelAfter(1, [yes, yes, yes, yes, yes]), 2);
+    assert.equal(levelAfter(1, [yes, yes, yes, yes, yes, yes]), 3);
+  });
+
+  it(`goes down one level after ${DOWN_AFTER} incorrect answers in a row`, () => {
+    assert.equal(levelAfter(3, [no]), 3);
+    assert.equal(levelAfter(3, [no, no]), 2);
+    assert.equal(levelAfter(3, [no, no, no, no]), 1);
+  });
+
+  it("only counts answers in a row", () => {
+    assert.equal(levelAfter(1, [yes, yes, no, yes, yes]), 1);
+    assert.equal(levelAfter(2, [no, yes, no, yes, no]), 2);
+  });
+
+  it("stays within the three levels", () => {
+    assert.equal(levelAfter(3, Array(9).fill(yes)), 3);
+    assert.equal(levelAfter(1, Array(8).fill(no)), 1);
+  });
+
+  it("starts where the student's mastery is", () => {
+    assert.equal(startLevelFor(null), 1);
+    assert.equal(startLevelFor(35), 1);
+    assert.equal(startLevelFor(60), 2);
+    assert.equal(startLevelFor(79), 2);
+    assert.equal(startLevelFor(80), 3);
+  });
+
+  it("asks the next question at the current level", () => {
+    // Three correct answers on level 1 and 2 questions → level 2.
+    const three = [right("q1"), right("q2"), right("q3")];
+    const plan = planPractice(pool, three);
+    assert.equal(plan.level, 2);
+    assert.equal(plan.currentId, "q4");
+    // Starting at level 3 the hardest question comes first, then the nearest ones.
+    assert.equal(planPractice(pool, [], 3).currentId, "q5");
+    assert.equal(planPractice(pool, [right("q5")], 3).currentId, "q3");
+    // Two wrong answers in a row at level 2 → back to level 1.
+    const down = planPractice(pool, [wrong("q3"), wrong("q3")], 2);
+    assert.equal(down.level, 1);
+    assert.equal(down.currentId, "q1");
+  });
+
+  it("falls back to the nearest level when the current one has no question left", () => {
+    const easyOnly = [
+      { id: "a", difficulty: 1 },
+      { id: "b", difficulty: 1 },
+    ];
+    assert.equal(planPractice(easyOnly, [], 3).currentId, "a");
+  });
+});
+
+describe("mastery after a practice answer (FR-028)", () => {
+  it("stays between 0 and 100", () => {
+    for (const previous of [null, 0, 50, 100]) {
+      for (const score of [0, 50, 100]) {
+        for (const difficulty of [1, 2, 3]) {
+          for (const isCorrect of [true, false]) {
+            const value = masteryAfterPractice(previous, { isCorrect, score, difficulty });
+            assert.equal(value >= 0 && value <= 100 && Number.isInteger(value), true);
+          }
+        }
+      }
+    }
+  });
+
+  it("raises mastery after a correct answer, more so on harder questions", () => {
+    const easy = masteryAfterPractice(40, { isCorrect: true, score: 100, difficulty: 1 });
+    const hard = masteryAfterPractice(40, { isCorrect: true, score: 100, difficulty: 3 });
+    assert.equal(easy > 40, true);
+    assert.equal(hard > easy, true);
+  });
+
+  it("never lowers mastery for a correct answer, nor raises it for an incorrect one", () => {
+    assert.equal(masteryAfterPractice(90, { isCorrect: true, score: 100, difficulty: 1 }), 90);
+    assert.equal(masteryAfterPractice(10, { isCorrect: false, score: 55, difficulty: 3 }), 10);
+    assert.equal(masteryAfterPractice(70, { isCorrect: false, score: 0, difficulty: 2 }) < 70, true);
+  });
+
+  it("uses the answer alone when the concept was never rated", () => {
+    assert.equal(masteryAfterPractice(null, { isCorrect: true, score: 100, difficulty: 2 }), 85);
   });
 });
 

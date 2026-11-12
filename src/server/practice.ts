@@ -3,11 +3,14 @@ import { MAX_HELP_MESSAGE } from "@/lib/ai/guidance";
 import type { Guidance } from "@/lib/ai/types";
 import { db } from "@/lib/db";
 import { citation } from "@/lib/materials";
+import { masteryAfterPractice } from "@/lib/mastery-rules";
 import {
   checkWrittenAnswer,
   evaluateAnswer,
   isDone,
+  levelAfter,
   planPractice,
+  startLevelFor,
   type AttemptMark,
 } from "@/lib/practice";
 import type { QuestionKind } from "@/lib/questions";
@@ -18,6 +21,8 @@ import { currentMastery } from "@/server/mastery";
 // (FR-012) with their source (FR-014, FR-025), instructor-approved hints on
 // request (FR-022), a guiding question after a wrong answer (FR-023) and
 // "Ask Schola", which guides but never hands out the answer (FR-024).
+// The difficulty adapts to the student's answers (FR-027) and every
+// evaluated answer records a new mastery value for the concept (FR-028).
 // A session belongs to one student; every function filters by that id (NFR-07).
 
 export type PracticeResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -204,6 +209,8 @@ export type PracticeView = {
   /** 1-based number of the current question. */
   number: number;
   total: number;
+  /** Difficulty level the session is at (1–3, FR-027). */
+  level: number;
   question: PracticeQuestion | null;
   history: PracticeHistoryItem[];
 };
@@ -214,6 +221,7 @@ async function loadSession(studentId: string, sessionId: string) {
     select: {
       id: true,
       courseId: true,
+      startedAt: true,
       endedAt: true,
       course: { select: { title: true } },
       concepts: {
@@ -239,16 +247,25 @@ async function loadSession(studentId: string, sessionId: string) {
   });
   if (!session || session.concepts.length === 0) return null;
   const concept = session.concepts[0].concept;
-  const pool = await db.question.findMany({
-    where: { conceptId: concept.id, status: "APPROVED" },
-    select: { id: true, difficulty: true },
-  });
+  const [pool, atStart] = await Promise.all([
+    db.question.findMany({
+      where: { conceptId: concept.id, status: "APPROVED" },
+      select: { id: true, difficulty: true },
+    }),
+    // The session's first level follows the mastery the student came in with.
+    db.masteryRecord.findFirst({
+      where: { studentId, conceptId: concept.id, recordedAt: { lt: session.startedAt } },
+      orderBy: { recordedAt: "desc" },
+      select: { value: true },
+    }),
+  ]);
+  const startLevel = startLevelFor(atStart?.value ?? null);
   // A question the instructor withdrew after it was asked no longer counts.
   const approved = new Set(pool.map((q) => q.id));
   const marks: AttemptMark[] = session.attempts.filter((a) => approved.has(a.questionId));
-  const plan = planPractice(pool, marks);
+  const plan = planPractice(pool, marks, startLevel);
   const finished = session.endedAt !== null || plan.currentId === null;
-  return { session, concept, plan, finished };
+  return { session, concept, plan, finished, startLevel };
 }
 
 /** A practice session of this student, or null (also for other students' sessions). */
@@ -332,6 +349,7 @@ export async function getPractice(studentId: string, sessionId: string): Promise
     finished,
     number: Math.min(plan.done + 1, Math.max(plan.total, 1)),
     total: plan.total,
+    level: plan.level,
     question,
     history,
   };
@@ -349,6 +367,8 @@ export type AnswerReview = Source & {
   /** Multiple choice only. */
   correctOption: string | null;
   hints: string[];
+  /** Whether this answer moved the session's difficulty level (FR-027). */
+  levelChange: "UP" | "DOWN" | null;
 };
 
 /**
@@ -360,53 +380,42 @@ export async function getAnswerReview(
   sessionId: string,
   attemptId: string
 ): Promise<AnswerReview | null> {
-  const attempt = await db.attempt.findFirst({
-    where: { id: attemptId, sessionId, session: { studentId, kind: "PRACTICE" } },
+  const loaded = await loadSession(studentId, sessionId);
+  if (!loaded) return null;
+  const attempts = loaded.session.attempts;
+  const index = attempts.findIndex((a) => a.id === attemptId);
+  if (index < 0) return null;
+  const attempt = attempts[index];
+  const closed = loaded.session.endedAt !== null || isDone(attempt.questionId, attempts);
+  if (!closed) return null;
+
+  const question = await db.question.findUniqueOrThrow({
+    where: { id: attempt.questionId },
     select: {
-      id: true,
-      questionId: true,
-      isCorrect: true,
-      feedback: true,
-      answerText: true,
-      session: {
-        select: {
-          endedAt: true,
-          attempts: { select: { questionId: true, isCorrect: true } },
-          hintUses: {
-            orderBy: { createdAt: "asc" },
-            select: { hint: { select: { questionId: true, text: true } } },
-          },
-        },
-      },
-      question: {
-        select: {
-          prompt: true,
-          type: true,
-          explanation: true,
-          sourcePage: true,
-          material: { select: { id: true, fileName: true } },
-          options: { where: { isCorrect: true }, select: { text: true } },
-        },
-      },
+      prompt: true,
+      type: true,
+      explanation: true,
+      sourcePage: true,
+      material: { select: { id: true, fileName: true } },
+      options: { where: { isCorrect: true }, select: { text: true } },
     },
   });
-  if (!attempt) return null;
-  const closed =
-    attempt.session.endedAt !== null || isDone(attempt.questionId, attempt.session.attempts);
-  if (!closed) return null;
+  const before = levelAfter(loaded.startLevel, attempts.slice(0, index));
+  const after = levelAfter(loaded.startLevel, attempts.slice(0, index + 1));
   return {
     attemptId: attempt.id,
-    prompt: attempt.question.prompt,
-    type: attempt.question.type,
+    prompt: question.prompt,
+    type: question.type,
     isCorrect: attempt.isCorrect,
     feedback: attempt.feedback,
     answerText: attempt.answerText,
-    explanation: attempt.question.explanation,
-    correctOption: attempt.question.type === "MCQ" ? (attempt.question.options[0]?.text ?? null) : null,
-    hints: attempt.session.hintUses
+    explanation: question.explanation,
+    correctOption: question.type === "MCQ" ? (question.options[0]?.text ?? null) : null,
+    hints: loaded.session.hintUses
       .filter((use) => use.hint.questionId === attempt.questionId)
       .map((use) => use.hint.text),
-    ...sourceOf(attempt.question),
+    levelChange: after > before ? "UP" : after < before ? "DOWN" : null,
+    ...sourceOf(question),
   };
 }
 
@@ -461,19 +470,36 @@ export async function submitPracticeAnswer(
     },
     { text, chosenOption: chosen }
   );
-  const attempt = await db.attempt.create({
-    data: {
-      sessionId,
-      questionId: question.id,
-      answerText: text,
-      selectedOptionId: chosen?.id ?? null,
-      isCorrect: evaluated.isCorrect,
-      score: evaluated.score,
-      feedback: evaluated.feedback,
-      difficulty: question.difficulty,
-    },
-    select: { id: true },
-  });
+  const conceptId = loaded.concept.id;
+  const previous = (await currentMastery(studentId, [conceptId])).get(conceptId) ?? null;
+  const [attempt] = await db.$transaction([
+    db.attempt.create({
+      data: {
+        sessionId,
+        questionId: question.id,
+        answerText: text,
+        selectedOptionId: chosen?.id ?? null,
+        isCorrect: evaluated.isCorrect,
+        score: evaluated.score,
+        feedback: evaluated.feedback,
+        difficulty: question.difficulty,
+      },
+      select: { id: true },
+    }),
+    // FR-028: every evaluated answer records a new mastery value.
+    db.masteryRecord.create({
+      data: {
+        studentId,
+        conceptId,
+        value: masteryAfterPractice(previous, {
+          isCorrect: evaluated.isCorrect,
+          score: evaluated.score,
+          difficulty: question.difficulty,
+        }),
+        source: "PRACTICE",
+      },
+    }),
+  ]);
 
   // The session ends with its last question.
   const after = await loadSession(studentId, sessionId);

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { db } from "@/lib/db";
+import { ratingFor } from "@/lib/rating";
+import { currentMastery } from "@/server/mastery";
 import {
   askSchola,
   endPractice,
@@ -13,15 +15,17 @@ import {
 } from "@/server/practice";
 import { AMINE, SARA, demoCourse, demoUser, disconnect } from "./helpers";
 
-describe("practice with hints and guidance (FR-012, FR-014, FR-022 – FR-025)", () => {
+describe("practice with hints, guidance and adaptive difficulty (FR-012, FR-014, FR-022 – FR-028)", () => {
   let amineId = "";
   let saraId = "";
   let courseId = "";
   let conceptId = "";
   let sessionId = "";
   const sessionIds: string[] = [];
+  let startedAt = new Date();
 
   before(async () => {
+    startedAt = new Date();
     amineId = (await demoUser(AMINE)).id;
     saraId = (await demoUser(SARA)).id;
     courseId = (await demoCourse("CSC 2302")).id;
@@ -35,6 +39,10 @@ describe("practice with hints and guidance (FR-012, FR-014, FR-022 – FR-025)",
   after(async () => {
     // Remove only what this test created (attempts and hint uses go with the session).
     await db.practiceSession.deleteMany({ where: { id: { in: sessionIds } } });
+    // … and the mastery values recorded by its answers (seeded history is older).
+    await db.masteryRecord.deleteMany({
+      where: { studentId: amineId, source: "PRACTICE", recordedAt: { gte: startedAt } },
+    });
     await disconnect();
   });
 
@@ -65,7 +73,10 @@ describe("practice with hints and guidance (FR-012, FR-014, FR-022 – FR-025)",
     assert.equal(dsa.concepts.every((c) => c.questions === 5), true);
   });
 
-  it("starts on a published concept of the course, and continues an open session", async () => {
+  it("starts from a concept the student is Weak on (FR-026), and continues an open session", async () => {
+    const mastery = (await currentMastery(amineId, [conceptId])).get(conceptId)!;
+    assert.equal(ratingFor(mastery), "WEAK");
+
     const other = await db.concept.findFirstOrThrow({ where: { name: "Realism" } });
     assert.equal((await startPractice(amineId, courseId, other.id)).ok, false);
 
@@ -84,6 +95,8 @@ describe("practice with hints and guidance (FR-012, FR-014, FR-022 – FR-025)",
     assert.equal(view?.finished, false);
     assert.equal(view?.number, 1);
     assert.equal(view?.total, 5);
+    // A student who is Weak on the concept starts at level 1.
+    assert.equal(view?.level, 1);
     const question = view!.question!;
     assert.equal(question.difficulty, 1);
     assert.match(question.sourceLabel ?? "", /Lecture \d+ .*slide \d+/);
@@ -140,10 +153,18 @@ describe("practice with hints and guidance (FR-012, FR-014, FR-022 – FR-025)",
 
   it("gives a guiding question and a second try after a wrong answer (FR-023)", async () => {
     const before = (await getPractice(amineId, sessionId))!.question!;
+    const masteryBefore = (await currentMastery(amineId, [conceptId])).get(conceptId)!;
     const wrong = await answer(false);
     assert.equal(wrong.ok, true);
     if (!wrong.ok) return;
     assert.equal(wrong.closed, false);
+
+    // FR-028: the evaluated answer recorded a mastery value, and a wrong one lowers it.
+    const records = await db.masteryRecord.findMany({
+      where: { studentId: amineId, conceptId, source: "PRACTICE", recordedAt: { gte: startedAt } },
+    });
+    assert.equal(records.length, 1);
+    assert.equal(records[0].value >= 0 && records[0].value < masteryBefore, true);
 
     const view = await getPractice(amineId, sessionId);
     assert.equal(view!.question!.id, before.id);
@@ -191,13 +212,35 @@ describe("practice with hints and guidance (FR-012, FR-014, FR-022 – FR-025)",
 
   it("covers every question format and finishes after the last question (FR-012)", async () => {
     const types = new Set<string>();
+    const levels: number[] = [];
+    const difficulties: number[] = [];
+    const changes: (string | null)[] = [];
+    const masteryBefore = (await currentMastery(amineId, [conceptId])).get(conceptId)!;
     for (let i = 0; i < 4; i++) {
       const view = await getPractice(amineId, sessionId);
       types.add(view!.question!.type);
+      levels.push(view!.level);
+      difficulties.push(view!.question!.difficulty);
       const result = await answer(true);
       assert.equal(result.ok && result.closed, true, `question ${i + 2}`);
+      if (!result.ok) return;
+      changes.push((await getAnswerReview(amineId, sessionId, result.attemptId))!.levelChange);
     }
     assert.deepEqual([...types].sort(), ["CODE", "EXPLANATION", "MCQ", "SHORT"]);
+
+    // FR-027: two wrong answers kept the level at 1 (it cannot go lower); the
+    // third correct answer in a row raised it to 2, and the next question follows.
+    assert.deepEqual(levels, [1, 1, 1, 2]);
+    assert.deepEqual(changes, [null, null, "UP", null]);
+    assert.deepEqual(difficulties, [1, 2, 2, 3]);
+
+    // FR-028: one mastery value per evaluated answer (2 wrong + 4 correct), rising again.
+    const records = await db.masteryRecord.count({
+      where: { studentId: amineId, conceptId, source: "PRACTICE", recordedAt: { gte: startedAt } },
+    });
+    assert.equal(records, 6);
+    const masteryAfter = (await currentMastery(amineId, [conceptId])).get(conceptId)!;
+    assert.equal(masteryAfter > masteryBefore, true);
 
     const view = await getPractice(amineId, sessionId);
     assert.equal(view?.finished, true);

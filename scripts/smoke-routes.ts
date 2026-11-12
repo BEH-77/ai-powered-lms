@@ -112,5 +112,10 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "another student's answer review is refused", path: "/student/practice/seed-practice-amine-nested-loops-1?result=seed-pattempt-amine-nested-loops-1-1", as: SARA, expect: "denied", absent: ["Explanation"] },
     { label: "own practice session opens with Ask Schola", path: "/student/practice/seed-practice-sara-security-dilemma-1", as: SARA, expect: "ok", contains: "does not write graded work" },
     { label: "instructor cannot open student practice", path: "/student/practice", as: LEILA, expect: "redirect", to: "/instructor" },
+
+    // ── Phase 10 · Adaptive difficulty (WF-06, WF-03, WF-05) ──
+    { label: "course overview offers practice per concept (FR-026)", path: `/student/courses/${csc2302}`, as: AMINE, expect: "ok", contains: 'name="conceptId"' },
+    { label: "assessment breakdown offers practice on weak concepts (FR-026)", path: "/student/assessments/seed-quiz-csc-2302-quiz-2", as: AMINE, expect: "ok", contains: 'name="conceptId"' },
+    { label: "practice home shows current mastery ratings", path: "/student/practice", as: AMINE, expect: "ok", contains: "Weak" },
   ];
 }

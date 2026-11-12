@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PracticeButton } from "@/components/shared/practice-button";
 import {
   Card,
   EmphasisStar,
@@ -12,6 +13,7 @@ import {
 } from "@/components/shared/ui";
 import { requireEnrollment } from "@/lib/authz";
 import { dateTime, dueLabel, shortDate } from "@/lib/dates";
+import { ratingFor } from "@/lib/rating";
 import { releasedAssessmentsFor } from "@/server/assessments";
 import { getStudentCourses } from "@/server/student-courses";
 
@@ -57,7 +59,7 @@ export default async function StudentCoursePage({
               {course.concepts.map((concept) => (
                 <li
                   key={concept.id}
-                  className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_6.5rem]"
+                  className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_6.5rem_auto]"
                 >
                   <span className="flex items-center gap-1.5 font-semibold">
                     {concept.emphasized && <EmphasisStar />}
@@ -70,6 +72,18 @@ export default async function StudentCoursePage({
                   />
                   <span className="justify-self-end sm:justify-self-start">
                     <RatingBadge value={concept.mastery} />
+                  </span>
+                  {/* FR-026: practice starts from the concept, first of all from a Weak one. */}
+                  <span className="col-span-2 justify-self-end sm:col-span-1">
+                    <PracticeButton
+                      courseId={courseId}
+                      conceptId={concept.id}
+                      variant={
+                        concept.mastery !== null && ratingFor(concept.mastery) === "WEAK"
+                          ? "default"
+                          : "outline"
+                      }
+                    />
                   </span>
                 </li>
               ))}

@@ -31,7 +31,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 7 | #8 | WF-04 | Understanding check | FR-016, FR-017, FR-018 · NFR-04 | done |
 | 8 | #9 | WF-05 | Assessment import and breakdown | FR-019, FR-020, FR-021 · NFR-11 | done |
 | 9 | #10 | WF-06 | Guidance: hints, explanations, source links | FR-022, FR-023, FR-024, FR-025 (+ FR-012, FR-014 student side) | done |
-| 10 | #11 | WF-06 | Adaptive difficulty | FR-026, FR-027, FR-028 | todo |
+| 10 | #11 | WF-06 | Adaptive difficulty | FR-026, FR-027, FR-028 | done |
 | 11 | #12 | WF-03, WF-07 | Progress, study plan, practice log | FR-029, FR-030, FR-031, FR-032 (+ FR-011 student view) | todo |
 | 12 | #13 | WF-11 | Class insights | FR-034, FR-035, FR-036, FR-037, FR-038, FR-042, FR-056, FR-061 · NFR-11, NFR-16 | todo |
 | 13 | #14 | WF-12 | Student profile and hint history | FR-040, FR-041, FR-059 · NFR-08 | todo |
@@ -265,8 +265,37 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   correct answer → explanation, source, hint used; no console errors. That found one bug,
   now fixed: Enter in the Ask Schola text field sent the first suggested prompt (the
   prompts and the text field are now two forms).
-- **Not re-run:** the smoke test passed 58 / 58 on the Phase 9 build, but not again after
-  that last fix (and a wording fix in the mock): the test servers were stopped by the
-  system for low memory and were not restarted. Type check, lint, unit tests, database
-  tests and the build were re-run and pass.
+- **Smoke test:** 58 / 58 on the Phase 9 build. It was not re-run right after that last
+  fix (the test servers had been stopped by the system for low memory); the fix is covered
+  by the Phase 10 run below.
+- **Open question:** none.
+
+### Phase 10 (#11) — Adaptive difficulty (WF-06, WF-03, WF-05) — done
+- **Built:**
+  - FR-027 — the difficulty goes up one level after 3 correct answers in a row and down
+    one level after 2 incorrect answers in a row, within levels 1–3 (`levelAfter` in
+    `src/lib/practice.ts`). Every evaluated answer counts, second tries included, and a
+    streak starts again once it has moved the level. The next question is an unanswered
+    one at the current level, or the nearest level the concept still has questions for.
+    The practice screen says which level the student is at, and the explanation after an
+    answer says when the level changed.
+  - FR-028 — every evaluated practice answer appends a `MasteryRecord` (source PRACTICE):
+    the answer counts for a quarter, scaled by the question's difficulty (level 1 can show
+    at most 70, level 2 at most 85, level 3 up to 100); a correct answer never lowers the
+    value and an incorrect one never raises it (`masteryAfterPractice`).
+  - FR-026 — "Practice" buttons on every concept of the course overview (filled for Weak
+    concepts) and on the Weak rows of the assessment breakdown, next to "Check understanding".
+- **Schema:** no change. The level is derived from the session's answers, never stored.
+- **Decisions / shortcuts:**
+  - A session starts at level 1 for a student who is Weak on the concept or not rated,
+    level 2 for Okay and level 3 for Strong (the mastery they had when the session started).
+  - The demo concepts have five approved questions (2 easy, 2 medium, 1 hard), so a
+    session still asks all five; the level decides the order. With more approved
+    questions a session stops at 8.
+  - The seeded practice sessions do not add mastery records, so the seeded six-week
+    history and the instructor alerts stay as designed.
+- **Checks:** type check, lint, 97 unit tests, 41 database tests, build, and the smoke
+  test: 61 / 61 against a production server of this build, no errors in its log.
+  The new buttons were not clicked in a browser in this phase (they reuse the Phase 9
+  start-practice form, which was).
 - **Open question:** none.

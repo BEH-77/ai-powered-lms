@@ -16,7 +16,7 @@ import {
 } from "@/components/shared/ui";
 import { requireRole } from "@/lib/authz";
 import { materialHref } from "@/lib/materials";
-import { ANSWER_WORD_LIMIT, MAX_TRIES } from "@/lib/practice";
+import { ANSWER_WORD_LIMIT, DOWN_AFTER, MAX_TRIES, UP_AFTER } from "@/lib/practice";
 import { MAX_DIFFICULTY, QUESTION_TYPE_LABEL, optionLetter } from "@/lib/questions";
 import {
   getAnswerReview,
@@ -155,6 +155,10 @@ function QuestionCard({ practice, question }: { practice: PracticeView; question
         </span>
         <span aria-hidden>•</span>
         <span>{QUESTION_TYPE_LABEL[question.type]}</span>
+      </p>
+      <p className="mt-2 text-xs text-muted-foreground">
+        The difficulty adapts to your answers: up after {UP_AFTER} correct in a row, down after{" "}
+        {DOWN_AFTER} incorrect in a row. You are at level {practice.level} of {MAX_DIFFICULTY}.
       </p>
       <h2 className="mt-4 mb-5 text-lg font-bold whitespace-pre-wrap">{question.prompt}</h2>
 
@@ -304,6 +308,16 @@ function ReviewCard({
           <div className="rounded-lg border border-primary/15 bg-primary/5 px-4 py-3">
             <dt className="font-semibold">Explanation</dt>
             <dd className="mt-1 whitespace-pre-wrap">{review.explanation}</dd>
+          </div>
+        )}
+        {review.levelChange && (
+          <div>
+            <dt className="font-semibold">Difficulty</dt>
+            <dd className="mt-1">
+              {review.levelChange === "UP"
+                ? `Going up a level: ${UP_AFTER} correct answers in a row.`
+                : `Going down a level: ${DOWN_AFTER} incorrect answers in a row.`}
+            </dd>
           </div>
         )}
         {review.hints.length > 0 && (

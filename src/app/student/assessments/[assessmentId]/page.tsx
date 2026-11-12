@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PracticeButton } from "@/components/shared/practice-button";
 import {
   Card,
   EmphasisStar,
@@ -64,7 +65,7 @@ export default async function AssessmentBreakdownPage({
 
       <Card className="mt-4">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-sm">
+          <table className="w-full min-w-[46rem] text-sm">
             <caption className="sr-only">Points lost, rating and reason for each concept</caption>
             <thead>
               <tr className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
@@ -111,13 +112,23 @@ export default async function AssessmentBreakdownPage({
                       `${row.sectionPercent}% of points`
                     )}
                   </td>
-                  <td className="py-4 text-right">
-                    <LinkButton
-                      href={`/student/courses/${result.course.id}/check?concept=${row.conceptId}`}
-                      variant="outline"
-                    >
-                      Check understanding
-                    </LinkButton>
+                  <td className="py-4">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {/* FR-026: a concept rated Weak here leads straight into practice. */}
+                      {ratingFor(row.percent) === "WEAK" && (
+                        <PracticeButton
+                          courseId={result.course.id}
+                          conceptId={row.conceptId}
+                          variant="default"
+                        />
+                      )}
+                      <LinkButton
+                        href={`/student/courses/${result.course.id}/check?concept=${row.conceptId}`}
+                        variant="outline"
+                      >
+                        Check understanding
+                      </LinkButton>
+                    </div>
                   </td>
                 </tr>
               ))}
