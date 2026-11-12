@@ -10,6 +10,7 @@ import { seedAssigned } from "./seed/assigned";
 import { seedAssignments } from "./seed/assignments";
 import { seedClassPractice } from "./seed/class-practice";
 import { seedCriteria } from "./seed/criteria";
+import { seedGrades } from "./seed/grades";
 import { db } from "./seed/db";
 import { seedLearning } from "./seed/learning";
 import { seedMaterials } from "./seed/materials";
@@ -30,6 +31,7 @@ async function main() {
   const assignments = await seedAssignments(people);
   const criteria = await seedCriteria(people);
   const submissions = await seedSubmissions(people);
+  const grades = await seedGrades(people);
 
   const [users, courses, enrollments, concepts, assessments] = await Promise.all([
     db.user.count(),
@@ -48,7 +50,8 @@ async function main() {
       `(${classPractice.insights.created} new), ${assigned.assigned} assigned practice sets and notes, ` +
       `${assignments.assignments} assignments (${assignments.published} published), ` +
       `${criteria.chats} criteria conversations (${criteria.messages} messages, ${criteria.rubrics} approved rubrics), ` +
-      `${submissions.submitted} submissions and ${submissions.drafts} saved drafts.`
+      `${submissions.submitted} submissions and ${submissions.drafts} saved drafts, ` +
+      `${grades.drafts} draft corrections and ${grades.approved} approved.`
   );
 }
 

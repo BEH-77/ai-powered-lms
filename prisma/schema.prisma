@@ -49,6 +49,7 @@ model User {
   assignmentsCreated Assignment[]         @relation("AssignmentCreatedBy")
   criteriaMessages   CriteriaMessage[]
   submissions        Submission[]
+  gradesApproved     Grade[]
   rubricsApproved    Assignment[]         @relation("RubricApprovedBy")
 }
 
@@ -646,6 +647,7 @@ model AssignmentQuestion {
   assignment Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   hints      Hint[]
   answers    SubmissionAnswer[]
+  gradeItems GradeItem[]
 
   @@index([assignmentId, position])
 }
@@ -732,6 +734,7 @@ model Submission {
   assignment Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   student    User               @relation(fields: [studentId], references: [id], onDelete: Cascade)
   answers    SubmissionAnswer[]
+  grade      Grade?
 
   @@unique([assignmentId, studentId])
   @@index([studentId])
@@ -746,4 +749,50 @@ model SubmissionAnswer {
   question   AssignmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@id([submissionId, questionId])
+}
+
+// ─── Draft corrections and approved grades (FR-049–FR-053) ──────────────────
+
+enum GradeStatus {
+  DRAFT
+  APPROVED
+}
+
+/// The correction of one submission. It starts as an AI draft and only an
+/// instructor can approve it; nothing here is shown to a student before it is
+/// approved and released (FR-054, NFR-17).
+model Grade {
+  id           String      @id @default(cuid())
+  submissionId String      @unique
+  status       GradeStatus @default(DRAFT)
+  generatedAt  DateTime    @default(now())
+  approvedAt   DateTime?
+  approvedById String?
+
+  submission Submission  @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  approvedBy User?       @relation(fields: [approvedById], references: [id], onDelete: SetNull)
+  items      GradeItem[]
+}
+
+/// The correction of one answer. The ai* fields are written once when the
+/// draft is generated and never changed afterwards; the instructor's decision
+/// is stored next to them in the final* fields (FR-053).
+model GradeItem {
+  gradeId      String
+  questionId   String
+  aiPoints     Float
+  aiComment    String
+  /// Why the AI proposed this, naming the rubric criterion (FR-050).
+  rationale    String
+  /// The passage of the student's answer the rationale is about (FR-050).
+  excerpt      String  @default("")
+  finalPoints  Float?
+  finalComment String?
+  /// A concise summary of the answer, once the instructor asked for one (FR-051).
+  summary      String?
+
+  grade    Grade              @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  question AssignmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([gradeId, questionId])
 }

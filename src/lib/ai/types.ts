@@ -3,6 +3,13 @@
 // API from the server. Whatever the AI returns is stored as a proposal or a
 // draft: an instructor always decides what students see.
 
+import type {
+  DraftCorrection,
+  GradingConcept,
+  GradingInput,
+  GradingQuestion,
+} from "@/lib/ai/grading";
+
 export type ProposedConcept = {
   name: string;
   description: string;
@@ -157,4 +164,18 @@ export interface AiService {
     conceptNames: string[];
     answers: string[];
   }): Promise<ProposedRubric>;
+
+  /**
+   * FR-049, FR-050: a draft correction and score for one answer, using the
+   * instructor-approved rubric, with the passage of the answer it rests on.
+   * It is a draft: only an instructor's approval makes it a grade.
+   */
+  draftCorrection(input: GradingInput): Promise<DraftCorrection>;
+
+  /** FR-051: a concise summary of one student answer, for the instructor. */
+  summarizeAnswer(input: {
+    question: GradingQuestion;
+    answer: string;
+    concepts: GradingConcept[];
+  }): Promise<string>;
 }

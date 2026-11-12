@@ -45,7 +45,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 14 | #15 | WF-13 | Assignment creation | FR-043, FR-044 | done |
 | 15 | #16 | WF-14 | Grading criteria chat | FR-045, FR-046, FR-047 · NFR-13 | done |
 | 16 | #17 | WF-18 | Student submission | FR-048, FR-062 (+ FR-022, FR-024 on graded work) | done |
-| 17 | #18 | WF-15 | Draft AI grading and review | FR-049, FR-050, FR-051, FR-052, FR-053 · NFR-05 | todo |
+| 17 | #18 | WF-15 | Draft AI grading and review | FR-049, FR-050, FR-051, FR-052, FR-053 · NFR-05 | done |
 | 18 | #19 | WF-16 | Grade approval and release | FR-054, FR-055 · NFR-17 | todo |
 | 19 | #20 | WF-19 | Feedback review with evidence | FR-063, FR-064 (+ FR-052) | todo |
 | 20 | #21 | WF-17 | Resource coverage and course chat | FR-057, FR-058, FR-060 | todo |
@@ -618,3 +618,81 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   console errors. The test submission and hint request were removed from the demo data.
 - **Open question:** none.
 
+
+### Phase 17 (#18) — Draft AI grading and review (WF-15) — done
+- **Built:** "Grade review" in the instructor menu is now live.
+  - `/instructor/grading` — the published assignments of the instructor's courses with how
+    far their grading is (Open / Not drafted yet / n of m approved / All approved).
+  - `/instructor/grading/[assignmentId]` — the WF-15 screen:
+    - FR-049 — after the deadline, "Draft corrections" makes a draft correction and an AI
+      score for every submitted submission from the approved rubric. Before the deadline or
+      without an approved rubric the page says why it cannot (with a link to the criteria).
+    - FR-050 — "Student response with highlighted evidence": each answer as written, the
+      passage the draft rests on highlighted in it, and the "AI rationale" naming the
+      rubric criterion. The excerpt is always a verbatim part of the student's own answer.
+    - FR-051 — "Summarize this answer" adds a short summary under one answer and keeps it.
+    - FR-052 — "Instructor review and approval": a final score and a grading comment per
+      question, pre-filled with the AI's proposal; "Save changes" keeps it a draft,
+      "Approve correction" approves it and opens the next draft. An approved correction is
+      locked until "Reopen correction".
+    - FR-053 — "AI score • x / 20" and "Final score • y / 20" side by side; the submissions
+      list shows both for every student.
+  - Instructor home: draft corrections count in "items need review" (first in the list).
+- **Schema:** `Grade` (one per submission: DRAFT / APPROVED, generated at, approved at / by)
+  and `GradeItem` (one per answer: `aiPoints`, `aiComment`, `rationale`, `excerpt` written
+  once; `finalPoints`, `finalComment`, `summary` next to them), enum `GradeStatus` —
+  migration `draft_grades`.
+- **Rules** (`src/lib/grading.ts`, `src/server/grading.ts`):
+  - The AI's points, comment, rationale and excerpt are never changed after drafting; the
+    instructor's decision is stored in separate columns (tested). Until revised, the final
+    score shown is the AI's.
+  - A final score is 0 to the question's maximum (dot or comma, two decimals); every
+    question must be there; comments up to 1,500 characters.
+  - NFR-13 — an approval is one database transaction: scores, comments, status, time and
+    approver are all there on the next read, or none is.
+  - NFR-08 — the corrections of a course not taught are "not found"; every change is
+    checked against the course, the assignment and the submission together (tested with a
+    co-instructor and with a submission of another assignment).
+  - Students: no student page reads these tables. Release is Phase 18 (FR-054, FR-055).
+  - **Rubric changed after drafting (the to-do from Phase 15):** the page warns and offers
+    "Redraft the unapproved corrections". Approved corrections are never redrafted.
+- **AI (mock):** `src/lib/ai/grading.ts` — `draftCorrection` gives every rubric criterion a
+  level for the answer (accuracy against the required concepts and their typical errors,
+  evidence / reasoning, counterargument, typical mistakes, writing; code is checked for
+  what the question asks — function name, recursion, base case, "no loop" — without
+  running it), points follow the weights in half points, and the criterion that cost the
+  most supplies the excerpt and rationale. `summarizeAnswer`: size, opening (and for three
+  passages or more the ending) quoted, concepts touched and missing. Deterministic.
+- **NFR-05** (35 submissions of up to 2,000 words within 60 minutes): a database test
+  drafts 35 corrections of 2,000-word answers; the simulated AI needs well under a second.
+  With a real model this becomes a question of API time, to be measured then.
+- **Seed:** `prisma/seed/grades.ts` — corrections for the seven submissions of "Problem
+  Set 3", made by the same grader the app uses (AI scores 20, 18, 17.5, 13.5, 11, 9 and
+  8.5 of 20). Two are approved: Yasmine as drafted (20), Amine with the instructor's own
+  score and comment on question 2 (AI 13.5 → final 12.5). Five wait for review.
+  Re-seeding puts all seven back as written.
+- **Shared UI kit:** `AnswerText` (`src/components/shared/answer-text.tsx`) — an answer
+  with a highlighted passage, code in monospace. The two screens contain no class names.
+- **Decisions / shortcuts:**
+  - Drafting is started by the instructor's button once the deadline has passed (no
+    background job in v1), and can be repeated for submissions that have no draft yet.
+  - A summary is made once per answer and kept; redrafting a correction drops it.
+  - Reopening keeps the instructor's scores and comments.
+  - The review opens the first submission that still needs a decision; students are listed
+    by name.
+- **Found when resuming (the session before was interrupted with the code written but not
+  verified), fixed:**
+  - The summary of a two-sentence answer quoted both sentences and was longer than the
+    answer. Quotes now get a quarter of the answer (60–140 characters), end on a whole
+    word, and the ending is only quoted from three passages on.
+  - A database test compared a rubric approval stamped "now" with drafts dated after a
+    deadline still ahead; the test now dates the approval after the drafts. The app code
+    was right.
+- **Checks:** type check, lint, 184 unit tests (19 new), 102 database tests (8 new), build,
+  smoke test 162 / 162 (16 new) against a freshly started production server of the final
+  build, no errors in its log. In a browser as Dr. Benali (signed in through the email
+  link) on the build before the summary wording fix: list, Hamza's draft with highlighted
+  evidence and code, "Summarize this answer", changed a score and saved (final 8 next to
+  AI 8.5), approved (moved to the next draft), opened it again (locked), reopened; no
+  console errors. The demo data was then restored by re-seeding.
+- **Open question:** none.

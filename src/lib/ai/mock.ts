@@ -1,5 +1,6 @@
 import { catalogConcept, catalogCourse } from "@/lib/ai/catalog";
 import { nextCriteriaQuestion, proposeRubric } from "@/lib/ai/criteria";
+import { draftCorrection, summarizeAnswer } from "@/lib/ai/grading";
 import {
   asksForSolution,
   codePart,
@@ -61,6 +62,14 @@ export const mockAi: AiService = {
 
   async proposeRubric(input) {
     return proposeRubric(input);
+  },
+
+  async draftCorrection(input) {
+    return draftCorrection(input);
+  },
+
+  async summarizeAnswer(input) {
+    return summarizeAnswer(input);
   },
 
   async explainLostPoints({ conceptName, earned, max }) {

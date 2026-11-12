@@ -48,6 +48,10 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
   const [paper, problemSet, labDraft, cafeCase] = await Promise.all(
     ["Response Paper 2", "Problem Set 3", "Lab 4 report", "Café case study"].map(assignment)
   );
+  const amineProblemSet = await db.submission.findUniqueOrThrow({
+    where: { assignmentId_studentId: { assignmentId: problemSet, studentId: amine.id } },
+    select: { id: true },
+  });
 
   return [
     // ── Access (Phase 1) ──
@@ -227,5 +231,23 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "hint history includes hints asked on an assignment (FR-059)", path: `/instructor/students?course=${csc2302}&student=${hamza.id}`, as: LEILA, expect: "ok", contains: "Assignment · Problem Set 3" },
     { label: "instructor cannot open student assignments", path: "/student/assignments", as: LEILA, expect: "redirect", to: "/instructor" },
     { label: "signed-out visitor cannot open student assignments", path: "/student/assignments", as: "anonymous", expect: "redirect", to: "/sign-in" },
+
+    // ── Phase 17 · Draft AI grading and review (WF-15) ──
+    { label: "grade review page", path: "/instructor/grading", as: LEILA, expect: "ok", contains: "Evidence-backed grading, instructor-controlled" },
+    { label: "grade review lists how far each assignment is", path: "/instructor/grading", as: LEILA, expect: "ok", contains: "2 of 7 approved" },
+    { label: "review screen opens a draft correction (FR-049)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Student response with highlighted evidence" },
+    { label: "draft shows the excerpt's rationale (FR-050)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "AI rationale:" },
+    { label: "an answer can be summarized (FR-051)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Summarize this answer" },
+    { label: "a draft can be revised and approved (FR-052)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Approve correction" },
+    { label: "AI score is kept next to the instructor's final score (FR-053)", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "AI score • 13.5 / 20" },
+    { label: "approved correction shows the final score and can be reopened", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Final score • 12.5 / 20" },
+    { label: "approved correction is locked until reopened", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Reopen correction", absent: ["Approve correction"] },
+    { label: "no drafts before the deadline (FR-049)", path: `/instructor/grading/${paper}`, as: LEILA, expect: "ok", contains: "Draft corrections are made after the submission deadline.", absent: ["Approve correction"] },
+    { label: "instructor home counts draft corrections to review", path: "/instructor", as: LEILA, expect: "ok", contains: "5 draft corrections" },
+    { label: "co-instructor sees no grading of courses not taught (NFR-08)", path: "/instructor/grading", as: HASSAN, expect: "ok", contains: "Grade review", absent: ["Problem Set 3", "Response Paper 2"] },
+    { label: "co-instructor cannot open corrections of a course not taught (NFR-08)", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: HASSAN, expect: "denied", absent: ["Amine Tazi", "AI score"] },
+    { label: "student cannot open grade review (NFR-07)", path: `/instructor/grading/${problemSet}`, as: AMINE, expect: "redirect", to: "/student" },
+    { label: "signed-out visitor cannot open grade review", path: `/instructor/grading/${problemSet}`, as: "anonymous", expect: "redirect", to: "/sign-in" },
+    { label: "approved but unreleased correction is not shown to the student (FR-054)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "What you handed in", absent: ["calls never stop", "AI score", "12.5"] },
   ];
 }

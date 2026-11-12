@@ -2,6 +2,7 @@ import { weakAlerts, type WeakAlert } from "@/lib/alerts";
 import { db } from "@/lib/db";
 import { canShowAggregate } from "@/lib/privacy";
 import { weakByConcept } from "@/server/class-stats";
+import { countDraftGrades } from "@/server/grading";
 import { countProposedInsights } from "@/server/insights";
 
 // What an instructor sees about their own courses (WF-08). Every query
@@ -150,6 +151,15 @@ export async function getReviewQueue(courses: InstructorCourse[]): Promise<Revie
       label: `${insightCount} proposed insight${insightCount === 1 ? "" : "s"}`,
       count: insightCount,
       href: `/instructor/insights?course=${proposedInsights[0].courseId}`,
+    });
+  }
+  // Draft corrections wait for approval before anything reaches a student (FR-049).
+  const draftGrades = await countDraftGrades(courseIds);
+  if (draftGrades > 0) {
+    items.unshift({
+      label: `${draftGrades} draft correction${draftGrades === 1 ? "" : "s"}`,
+      count: draftGrades,
+      href: "/instructor/grading",
     });
   }
   return { items, total: items.reduce((sum, item) => sum + item.count, 0) };

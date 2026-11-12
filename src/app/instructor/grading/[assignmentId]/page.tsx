@@ -1,0 +1,381 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { AnswerText } from "@/components/shared/answer-text";
+import { TextArea, TextInput } from "@/components/shared/form";
+import {
+  Callout,
+  Inline,
+  Panel,
+  RowText,
+  Split,
+  Stack,
+  Subheading,
+  Text,
+  WeightRow,
+} from "@/components/shared/layout";
+import { SubmitButton } from "@/components/shared/submit-button";
+import {
+  Card,
+  EmptyState,
+  Field,
+  Flash,
+  LinkButton,
+  PageHeader,
+  Pill,
+  RowLink,
+  param,
+  type PillTone,
+} from "@/components/shared/ui";
+import { AI_LABEL } from "@/lib/ai";
+import { QUESTION_TYPE_LABEL } from "@/lib/assignments";
+import { requireRole } from "@/lib/authz";
+import { dateTime } from "@/lib/dates";
+import { GRADE_STATUS_LABEL, MAX_GRADE_COMMENT, type GradeStatus } from "@/lib/grading";
+import { getGradingView, type GradingView } from "@/server/grading";
+import {
+  approveCorrectionAction,
+  draftGradesAction,
+  reopenCorrectionAction,
+  saveCorrectionAction,
+  summarizeAnswerAction,
+} from "../actions";
+
+export const metadata: Metadata = { title: "Review draft correction · Schola" };
+
+const STATUS_TONE: Record<GradeStatus, PillTone> = { DRAFT: "amber", APPROVED: "green" };
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+type Selected = NonNullable<GradingView["selected"]>;
+
+// WF-15 · Submission grading and review (FR-049 – FR-053 · NFR-08, NFR-13).
+export default async function GradingReviewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ assignmentId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { assignmentId } = await params;
+  const user = await requireRole("INSTRUCTOR");
+  const query = await searchParams;
+  // The submissions of a course the instructor does not teach do not exist for them.
+  const view = await getGradingView(user.id, assignmentId, param(query.s));
+  if (!view) notFound();
+  const { assignment, counts, selected } = view;
+
+  const assignmentFields = (
+    <>
+      <input type="hidden" name="courseId" value={assignment.courseId} />
+      <input type="hidden" name="assignmentId" value={assignment.id} />
+    </>
+  );
+  const submissionFields = selected && (
+    <>
+      {assignmentFields}
+      <input type="hidden" name="submissionId" value={selected.id} />
+    </>
+  );
+
+  return (
+    <>
+      <PageHeader
+        title="Review draft correction"
+        subtitle={`Evidence-backed grading, instructor-controlled · ${assignment.title} · ${assignment.courseCode} · ${assignment.sectionName}`}
+        back={{ href: "/instructor/grading", label: "Grade review" }}
+      />
+      <Flash notice={param(query.notice)} error={param(query.error)} />
+
+      <Stack>
+        {view.blocked ? (
+          <Callout tone="warning">
+            <p>{view.blocked}</p>
+            {assignment.rubric.length === 0 && (
+              <LinkButton
+                href={`/instructor/assignments/${assignment.id}/criteria`}
+                variant="outline"
+              >
+                Define grading criteria
+              </LinkButton>
+            )}
+          </Callout>
+        ) : (
+          counts.uncorrected > 0 && (
+            <Callout>
+              <p>
+                {plural(counts.uncorrected, "submission")} of {counts.submitted}{" "}
+                {counts.uncorrected === 1 ? "has" : "have"} no draft correction yet.
+              </p>
+              <form action={draftGradesAction}>
+                {assignmentFields}
+                <SubmitButton pendingLabel="Drafting…">Draft corrections</SubmitButton>
+              </form>
+            </Callout>
+          )
+        )}
+        {view.rubricChanged && (
+          <Callout tone="warning">
+            <p>
+              The rubric was approved again after {plural(counts.drafts, "draft")} had been made.
+              Approved corrections stay as they are.
+            </p>
+            <form action={draftGradesAction}>
+              {assignmentFields}
+              <input type="hidden" name="redraft" value="1" />
+              <SubmitButton variant="outline" pendingLabel="Drafting…">
+                Redraft the unapproved corrections
+              </SubmitButton>
+            </form>
+          </Callout>
+        )}
+
+        <Split>
+          <Card
+            title="Student response with highlighted evidence"
+            action={
+              selected && (
+                <Pill>
+                  Submission {selected.position} of {counts.submitted}
+                </Pill>
+              )
+            }
+          >
+            {!selected ? (
+              <EmptyState title="No submissions">
+                No student submitted this assignment.
+              </EmptyState>
+            ) : (
+              <Stack>
+                <Text tone="muted">
+                  <Text as="span" strong>
+                    {selected.studentName}
+                  </Text>{" "}
+                  · {selected.studentEmail} · submitted {dateTime(selected.submittedAt)}
+                </Text>
+                {selected.items.map((item) => (
+                  <Panel
+                    key={item.questionId}
+                    title={`Question ${item.number}`}
+                    action={
+                      <Inline>
+                        <Pill tone="neutral">{QUESTION_TYPE_LABEL[item.type]}</Pill>
+                        <Pill>{plural(item.maxPoints, "point")}</Pill>
+                      </Inline>
+                    }
+                  >
+                    <Stack gap="sm">
+                      <Text preserve strong>
+                        {item.prompt}
+                      </Text>
+                      {/* FR-050: the answer, with the passage the draft rests on highlighted. */}
+                      <AnswerText
+                        text={item.answer}
+                        excerpt={item.correction?.excerpt}
+                        code={item.type === "CODE"}
+                      />
+                      {item.correction && (
+                        <Text tone="muted">AI rationale: {item.correction.rationale}</Text>
+                      )}
+                      {item.correction?.summary ? (
+                        <Callout>Summary: {item.correction.summary}</Callout>
+                      ) : (
+                        item.correction &&
+                        item.answer !== "" && (
+                          <form action={summarizeAnswerAction}>
+                            {submissionFields}
+                            <input type="hidden" name="questionId" value={item.questionId} />
+                            <SubmitButton variant="outline" pendingLabel="Summarizing…">
+                              Summarize this answer
+                            </SubmitButton>
+                          </form>
+                        )
+                      )}
+                    </Stack>
+                  </Panel>
+                ))}
+              </Stack>
+            )}
+          </Card>
+
+          <Stack>
+            <Card
+              title="Instructor review and approval"
+              action={
+                selected?.status && (
+                  <Pill tone={STATUS_TONE[selected.status]}>
+                    {GRADE_STATUS_LABEL[selected.status]}
+                  </Pill>
+                )
+              }
+            >
+              {!selected ? (
+                <EmptyState title="Nothing to review" />
+              ) : selected.status === null ? (
+                <EmptyState title="No draft correction yet">
+                  {view.blocked ?? "Use “Draft corrections” above."}
+                </EmptyState>
+              ) : (
+                <ReviewForm
+                  selected={selected}
+                  maxPoints={assignment.maxPoints}
+                  fields={submissionFields}
+                />
+              )}
+            </Card>
+
+            <Card title="Submissions">
+              <Stack>
+                <Text tone="muted" size="xs">
+                  {counts.approved} of {counts.submitted} approved · {counts.drafts} to review
+                  {counts.uncorrected > 0 ? ` · ${counts.uncorrected} not drafted` : ""}
+                </Text>
+                <Stack gap="sm" as="ul">
+                  {view.submissions.map((submission) => (
+                    <li key={submission.id}>
+                      <RowLink
+                        href={`/instructor/grading/${assignment.id}?s=${submission.id}`}
+                        active={submission.id === selected?.id}
+                      >
+                        <RowText
+                          title={submission.studentName}
+                          detail={
+                            submission.aiScore === null
+                              ? "no draft yet"
+                              : `AI ${submission.aiScore} · final ${submission.finalScore} / ${assignment.maxPoints}`
+                          }
+                        />
+                        {submission.status && (
+                          <Pill tone={STATUS_TONE[submission.status]}>
+                            {GRADE_STATUS_LABEL[submission.status]}
+                          </Pill>
+                        )}
+                      </RowLink>
+                    </li>
+                  ))}
+                </Stack>
+                {assignment.rubric.length > 0 && (
+                  <>
+                    <Subheading divider>Approved rubric</Subheading>
+                    <Stack gap="sm">
+                      {assignment.rubric.map((criterion) => (
+                        <WeightRow
+                          key={criterion.name}
+                          label={criterion.name}
+                          weight={criterion.weight}
+                        />
+                      ))}
+                    </Stack>
+                  </>
+                )}
+              </Stack>
+            </Card>
+          </Stack>
+        </Split>
+      </Stack>
+    </>
+  );
+}
+
+/** FR-052, FR-053: the AI's proposal beside the instructor's final score and comment. */
+function ReviewForm({
+  selected,
+  maxPoints,
+  fields,
+}: {
+  selected: Selected;
+  maxPoints: number;
+  fields: ReactNode;
+}) {
+  const approved = selected.status === "APPROVED";
+  return (
+    <Stack>
+      <Inline>
+        <Pill>
+          AI score • {selected.aiScore} / {maxPoints}
+        </Pill>
+        <Pill tone="neutral">{AI_LABEL}</Pill>
+      </Inline>
+      <Text strong>
+        Final score • {selected.finalScore} / {maxPoints}
+      </Text>
+
+      {/* Keyed on the submission and its state, so the fields show what is stored. */}
+      <form action={saveCorrectionAction} key={`${selected.id}-${selected.status}`}>
+        {fields}
+        <Stack>
+          {selected.items.map((item) => {
+            const correction = item.correction;
+            if (!correction) return null;
+            return (
+              <Panel key={item.questionId} title={`Question ${item.number}`}>
+                <Stack gap="sm">
+                  <input type="hidden" name="questionId" value={item.questionId} />
+                  <Field
+                    label={`Final score (of ${item.maxPoints})`}
+                    htmlFor={`points-${item.questionId}`}
+                    hint={`AI proposed ${correction.aiPoints}.`}
+                  >
+                    <TextInput
+                      id={`points-${item.questionId}`}
+                      name={`points-${item.questionId}`}
+                      type="number"
+                      min={0}
+                      max={item.maxPoints}
+                      step={0.25}
+                      required
+                      disabled={approved}
+                      defaultValue={correction.finalPoints ?? correction.aiPoints}
+                    />
+                  </Field>
+                  <Field label="Grading comment" htmlFor={`comment-${item.questionId}`}>
+                    <TextArea
+                      id={`comment-${item.questionId}`}
+                      name={`comment-${item.questionId}`}
+                      rows={4}
+                      maxLength={MAX_GRADE_COMMENT}
+                      disabled={approved}
+                      defaultValue={correction.finalComment ?? correction.aiComment}
+                    />
+                  </Field>
+                </Stack>
+              </Panel>
+            );
+          })}
+          <Text tone="muted" size="xs">
+            AI score is stored separately. Your approved grade is final.
+          </Text>
+          {!approved && (
+            <Inline justify="between">
+              <SubmitButton
+                variant="outline"
+                formAction={saveCorrectionAction}
+                pendingLabel="Saving…"
+              >
+                Save changes
+              </SubmitButton>
+              <SubmitButton formAction={approveCorrectionAction} pendingLabel="Approving…">
+                Approve correction
+              </SubmitButton>
+            </Inline>
+          )}
+        </Stack>
+      </form>
+
+      {approved && (
+        <>
+          <Text tone="muted">
+            Approved {selected.approvedAt ? dateTime(selected.approvedAt) : ""}
+            {selected.approvedBy ? ` by ${selected.approvedBy}` : ""}. The student sees it only
+            after the grades are released.
+          </Text>
+          <form action={reopenCorrectionAction}>
+            {fields}
+            <SubmitButton variant="outline" pendingLabel="Reopening…">
+              Reopen correction
+            </SubmitButton>
+          </form>
+        </>
+      )}
+    </Stack>
+  );
+}
