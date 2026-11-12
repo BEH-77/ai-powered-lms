@@ -32,7 +32,8 @@ async function main() {
     `Seed complete: ${users} users, ${courses} courses, ${enrollments} enrollments, ` +
       `${concepts} concepts, ${learning.masteryRecords} seeded mastery records, ${assessments} assessments, ` +
       `${materials.files} demo material files, ${questions.total} questions (${questions.created} new), ` +
-      `${activity.checks} finished understanding checks, ${scores.scores} quiz scores.`
+      `${activity.checks} finished understanding checks, ${activity.practices} practice sessions, ` +
+      `${scores.scores} quiz scores.`
   );
 }
 

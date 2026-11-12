@@ -30,7 +30,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 6 | #7 | WF-10 | Question generation and review queue | FR-012, FR-013, FR-014, FR-015 | done |
 | 7 | #8 | WF-04 | Understanding check | FR-016, FR-017, FR-018 · NFR-04 | done |
 | 8 | #9 | WF-05 | Assessment import and breakdown | FR-019, FR-020, FR-021 · NFR-11 | done |
-| 9 | #10 | WF-06 | Guidance: hints, explanations, source links | FR-022, FR-023, FR-024, FR-025 (+ FR-012, FR-014 student side) | todo |
+| 9 | #10 | WF-06 | Guidance: hints, explanations, source links | FR-022, FR-023, FR-024, FR-025 (+ FR-012, FR-014 student side) | done |
 | 10 | #11 | WF-06 | Adaptive difficulty | FR-026, FR-027, FR-028 | todo |
 | 11 | #12 | WF-03, WF-07 | Progress, study plan, practice log | FR-029, FR-030, FR-031, FR-032 (+ FR-011 student view) | todo |
 | 12 | #13 | WF-11 | Class insights | FR-034, FR-035, FR-036, FR-037, FR-038, FR-042, FR-056, FR-061 · NFR-11, NFR-16 | todo |
@@ -229,3 +229,44 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   - Releasing an assessment does not change mastery values (FR-028 only names practice).
   - No "undo release" in v1.
 - **Open question:** should a released assessment also feed the mastery history?
+
+### Phase 9 (#10) — Guidance: hints, explanations, source links (WF-06) — done
+- **Built:** `/student/practice` (concepts of the student's courses with a Practice button,
+  sessions to continue, recent sessions) and `/student/practice/[sessionId]` — the WF-06
+  screen: difficulty, "Question n / N", source link, the question in its format (multiple
+  choice, short answer, explanation, code — FR-012), "Request hint", "Submit", the
+  "Ask Schola" panel, the mastery bar and "Open source slide" (FR-025). "Practice" in the
+  student menu is now live.
+- **Schema:** `HintUsage` (migration `hint_usage`) — which approved hint a student asked
+  for, when, and in which session (also feeds FR-032 and FR-059 later).
+- **Rules** (`src/lib/practice.ts`, nothing extra is stored — a session's state is derived
+  from its attempts):
+  - A session asks the concept's approved questions, easiest first, at most 8.
+  - A wrong answer gets a guiding question and one more try (FR-023); after a correct
+    answer or the second try the question is closed and its explanation, the correct
+    option and the source are shown. Before that they are never sent to the page.
+  - "Request hint" reveals the next *approved* hint of the question, one at a time, and
+    records the use (FR-022). Unapproved hints are never shown (tested).
+- **AI (mock):** `rateAnswer` (short answers by key terms, code by the names and keywords
+  it uses — the code is not run), `followUp` (guiding question after a wrong answer) and
+  `guide` ("Ask Schola"). `guide` refuses requests for the finished answer ("give me the
+  answer", "write the code for me", "which option is right" …) and answers with where to
+  look instead; it takes a `graded` flag so Phase 16 can reuse it on assignments (FR-024).
+  Ask Schola messages are not stored.
+- **Seed:** a finished practice session for Amine (CSC 2302 · Nested loops, two hints
+  used) and one in progress for Sara (IR 1301 · Security dilemma).
+- **Decisions / shortcuts:**
+  - Practice is not graded work, but Ask Schola behaves the same there: guidance only.
+  - Starting practice on a concept continues an unfinished session on it; "End session"
+    closes one early.
+  - Difficulty is not adaptive yet and practice does not change mastery: both are Phase 10.
+- **Checked in a browser** (signed in as Sara through the normal email link): hint without
+  an answer selected, Ask Schola prompt, wrong answer → guiding question and second try,
+  correct answer → explanation, source, hint used; no console errors. That found one bug,
+  now fixed: Enter in the Ask Schola text field sent the first suggested prompt (the
+  prompts and the text field are now two forms).
+- **Not re-run:** the smoke test passed 58 / 58 on the Phase 9 build, but not again after
+  that last fix (and a wording fix in the mock): the test servers were stopped by the
+  system for low memory and were not restarted. Type check, lint, unit tests, database
+  tests and the build were re-run and pass.
+- **Open question:** none.

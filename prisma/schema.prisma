@@ -42,6 +42,7 @@ model User {
   sessions           PracticeSession[]
   assessmentScores   AssessmentScore[]
   assessmentFeedback AssessmentFeedback[]
+  hintUsages         HintUsage[]
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -396,9 +397,28 @@ model Hint {
   text       String
   status     ReviewStatus @default(PROPOSED)
 
-  question Question? @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  question Question?   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  usages   HintUsage[]
 
   @@index([questionId])
+}
+
+/// A hint a student asked for (FR-022, FR-059). Private to the student and
+/// to the instructors of the course.
+model HintUsage {
+  id        String   @id @default(cuid())
+  studentId String
+  hintId    String
+  /// The practice session it was used in; empty for hints on an assignment.
+  sessionId String?
+  createdAt DateTime @default(now())
+
+  student User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  hint    Hint             @relation(fields: [hintId], references: [id], onDelete: Cascade)
+  session PracticeSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, createdAt])
+  @@index([sessionId])
 }
 
 // ─── Practice and understanding-check sessions (FR-016–FR-018, FR-027) ──────
@@ -422,6 +442,7 @@ model PracticeSession {
   course   Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
   concepts SessionConcept[]
   attempts Attempt[]
+  hintUses HintUsage[]
 
   @@index([studentId, startedAt])
 }

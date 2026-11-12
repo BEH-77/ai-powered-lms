@@ -42,6 +42,12 @@ export type AnswerRating = {
   feedback: string;
 };
 
+export type Guidance = {
+  /** True when the student asked for the finished answer and was refused (FR-024). */
+  refused: boolean;
+  text: string;
+};
+
 export interface AiService {
   /** FR-009: concepts found in an uploaded resource, with where they appear. */
   proposeConcepts(input: {
@@ -63,6 +69,44 @@ export interface AiService {
     /** Where the student can re-read the material, e.g. "Lecture 6, slide 4". */
     sourceLabel: string | null;
   }): Promise<AnswerRating>;
+
+  /**
+   * Rates a written practice answer (short answer, explanation or code)
+   * against what a correct answer contains. The feedback never contains the
+   * solution: the student may still try again.
+   */
+  rateAnswer(input: {
+    type: Exclude<QuestionKind, "MCQ">;
+    modelAnswer: string;
+    answer: string;
+    sourceLabel: string | null;
+  }): Promise<AnswerRating>;
+
+  /**
+   * FR-023: a guiding question for a student who just answered incorrectly.
+   * It points at what to reconsider without giving the answer.
+   */
+  followUp(input: {
+    type: QuestionKind;
+    conceptName: string;
+    modelAnswer: string;
+    /** The written answer, or the text of the option the student chose. */
+    answer: string;
+    sourceLabel: string | null;
+  }): Promise<string>;
+
+  /**
+   * FR-022, FR-024: "Ask Schola". Answers a student's request for help with
+   * guidance only. A request for the finished answer is refused, and on
+   * graded work nothing the student could hand in is ever produced.
+   */
+  guide(input: {
+    message: string;
+    conceptName: string;
+    sourceLabel: string | null;
+    /** True on an active graded assignment. */
+    graded: boolean;
+  }): Promise<Guidance>;
 
   /**
    * FR-020: a short reason for the points a student lost on a concept in an

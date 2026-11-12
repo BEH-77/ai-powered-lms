@@ -1,5 +1,12 @@
 import { catalogConcept, catalogCourse } from "@/lib/ai/catalog";
-import { coverage, missingIdeas, wordCount } from "@/lib/ai/text";
+import {
+  asksForSolution,
+  codePart,
+  codeTokens,
+  guidanceFor,
+  helpIntent,
+} from "@/lib/ai/guidance";
+import { coverage, listWords, missingIdeas, wordCount } from "@/lib/ai/text";
 import type {
   AiService,
   ProposedConcept,
@@ -87,6 +94,59 @@ export const mockAi: AiService = {
       score,
       feedback: `Weak: the main idea is not there yet. ${gap ?? ""}${review}`.trim(),
     };
+  },
+
+  async rateAnswer({ type, modelAnswer, answer, sourceLabel }) {
+    if (type === "EXPLANATION") return mockAi.rateExplanation({ modelAnswer, answer, sourceLabel });
+    let score: number;
+    if (type === "CODE") {
+      // Share of the names and keywords of the model solution that the
+      // student's code uses. It does not run the code.
+      const wanted = codeTokens(codePart(modelAnswer));
+      const given = new Set(codeTokens(answer));
+      const hit = wanted.filter((token) => given.has(token)).length;
+      score = wanted.length === 0 ? 0 : Math.round((hit / wanted.length) * 100);
+      if (!/[;{(]/.test(answer)) score = Math.min(score, 40);
+    } else {
+      // Short answer: a third of the key terms is enough to be on the right track.
+      const { ratio } = coverage(modelAnswer, answer);
+      score = Math.round(Math.min(100, 30 + ratio * 100));
+      if (wordCount(answer) < 2) score = Math.min(score, 40);
+    }
+    if (score >= 80) return { score, feedback: "Correct: your answer has the key ideas." };
+    if (score >= 60) {
+      return { score, feedback: "Mostly correct: the main idea is there, but something is missing." };
+    }
+    return { score, feedback: "Not yet: the main idea is missing." };
+  },
+
+  async followUp({ type, conceptName, modelAnswer, answer, sourceLabel }) {
+    const look = sourceLabel ? ` Compare it with ${sourceLabel}.` : "";
+    if (type === "MCQ") {
+      return `You chose "${answer.replace(/[.!?]+$/, "")}". Try that statement on a small example of your own: does it still hold?${look}`;
+    }
+    if (type === "CODE") {
+      return `Trace your code by hand on the smallest input you can think of. Does every path end where it should?${look}`;
+    }
+    const { missing } = coverage(modelAnswer, answer);
+    if (missing.length === 0) {
+      return `You name the right terms. Can you connect them in full sentences, one step at a time?${look}`;
+    }
+    const terms = listWords(missing.slice(0, 2).map((term) => `"${term}"`));
+    return `Your answer does not deal with ${terms} yet. What part do they play in ${conceptName.toLowerCase()}?${look}`;
+  },
+
+  async guide({ message, conceptName, sourceLabel, graded }) {
+    if (asksForSolution(message)) {
+      const refusal = graded
+        ? "I can't write or solve graded work for you: what you hand in has to be your own."
+        : "I won't hand you the finished answer: you learn more by getting there yourself.";
+      return {
+        refused: true,
+        text: `${refusal} Here is a way in instead. ${guidanceFor("FIRST_STEP", conceptName, sourceLabel)}`,
+      };
+    }
+    return { refused: false, text: guidanceFor(helpIntent(message), conceptName, sourceLabel) };
   },
 
   async generateQuestions({ concept, sources }) {

@@ -101,5 +101,16 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "result of a section the student is not in is refused", path: "/student/assessments/seed-quiz-csc-2302-quiz-2", as: SARA, expect: "denied", absent: ["Why you lost points"] },
     { label: "unreleased assessment is refused to students", path: "/student/assessments/seed-quiz-csc-2302-quiz-3", as: AMINE, expect: "denied", absent: ["Why you lost points"] },
     { label: "course page lists released results", path: `/student/courses/${csc2302}`, as: AMINE, expect: "ok", contains: "Assessment results" },
+
+    // ── Phase 9 · Practice, hints and guidance (WF-06) ──
+    { label: "practice home lists own concepts only", path: "/student/practice", as: AMINE, expect: "ok", contains: "Nested loops", absent: ["Security dilemma", "Realism"] },
+    { label: "finished practice shows its summary", path: "/student/practice/seed-practice-amine-nested-loops-1", as: AMINE, expect: "ok", contains: "Practice complete" },
+    { label: "closed question shows the explanation", path: "/student/practice/seed-practice-amine-nested-loops-1?result=seed-pattempt-amine-nested-loops-1-1", as: AMINE, expect: "ok", contains: "Explanation" },
+    { label: "closed question links to its source slide (FR-025)", path: "/student/practice/seed-practice-amine-nested-loops-1?result=seed-pattempt-amine-nested-loops-1-1", as: AMINE, expect: "ok", contains: "Open source slide" },
+    { label: "used hints are listed with the answer", path: "/student/practice/seed-practice-amine-nested-loops-1?result=seed-pattempt-amine-nested-loops-1-1", as: AMINE, expect: "ok", contains: "Hints you used" },
+    { label: "another student's practice is refused", path: "/student/practice/seed-practice-amine-nested-loops-1", as: SARA, expect: "denied", absent: ["Practice complete", "Nested loops"] },
+    { label: "another student's answer review is refused", path: "/student/practice/seed-practice-amine-nested-loops-1?result=seed-pattempt-amine-nested-loops-1-1", as: SARA, expect: "denied", absent: ["Explanation"] },
+    { label: "own practice session opens with Ask Schola", path: "/student/practice/seed-practice-sara-security-dilemma-1", as: SARA, expect: "ok", contains: "does not write graded work" },
+    { label: "instructor cannot open student practice", path: "/student/practice", as: LEILA, expect: "redirect", to: "/instructor" },
   ];
 }

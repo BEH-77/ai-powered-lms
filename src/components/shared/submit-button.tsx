@@ -14,6 +14,8 @@ export function SubmitButton({
   name,
   value,
   disabled,
+  formAction,
+  formNoValidate,
 }: {
   children: ReactNode;
   pendingLabel?: string;
@@ -22,14 +24,21 @@ export function SubmitButton({
   name?: string;
   value?: string;
   disabled?: boolean;
+  /** For a form with two buttons that do different things (e.g. hint / submit). */
+  formAction?: (formData: FormData) => void | Promise<void>;
+  formNoValidate?: boolean;
 }) {
-  const { pending } = useFormStatus();
+  const { pending, action } = useFormStatus();
+  // With its own action, the button only shows its pending label for its own click.
+  const mine = pending && (formAction === undefined || action === formAction);
   return (
     <Button
       type="submit"
       name={name}
       value={value}
       variant={variant}
+      formAction={formAction}
+      formNoValidate={formNoValidate}
       disabled={pending || disabled}
       className={cn(
         "h-10 px-4 text-sm font-semibold",
@@ -37,7 +46,7 @@ export function SubmitButton({
         className
       )}
     >
-      {pending ? pendingLabel : children}
+      {mine ? pendingLabel : children}
     </Button>
   );
 }
