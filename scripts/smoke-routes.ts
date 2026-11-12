@@ -39,6 +39,11 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     select: { id: true },
   });
   const amine = await db.user.findUniqueOrThrow({ where: { email: AMINE }, select: { id: true } });
+  const assignment = async (title: string) =>
+    (await db.assignment.findFirstOrThrow({ where: { title }, select: { id: true } })).id;
+  const [paper, problemSet, labDraft, cafeCase] = await Promise.all(
+    ["Response Paper 2", "Problem Set 3", "Lab 4 report", "Café case study"].map(assignment)
+  );
 
   return [
     // ── Access (Phase 1) ──
@@ -168,5 +173,21 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "student sees assigned practice and notes (FR-041)", path: "/student/practice", as: AMINE, expect: "ok", contains: "From your instructor" },
     { label: "student home shows open work from the instructor", path: "/student", as: AMINE, expect: "ok", contains: "for your whole section" },
     { label: "another student's feedback note stays private (NFR-07)", path: "/student/practice", as: SARA, expect: "ok", contains: "From your instructor", absent: ["revenue recognition", "instead of multiplying"] },
+
+    // ── Phase 14 · Assignment creation and setup (WF-13) ──
+    { label: "assignments page", path: "/instructor/assignments", as: LEILA, expect: "ok", contains: "Create an assignment" },
+    { label: "assignments of all taught courses are listed (FR-043)", path: "/instructor/assignments", as: LEILA, expect: "ok", contains: "Problem Set 3" },
+    { label: "assignments can be filtered by course", path: `/instructor/assignments?course=${ir1301}`, as: LEILA, expect: "ok", contains: "Response Paper 2", absent: ["Problem Set 3", "Lab 4 report"] },
+    { label: "draft shows the assignment form (FR-043)", path: `/instructor/assignments/${labDraft}`, as: LEILA, expect: "ok", contains: "Publish assignment" },
+    { label: "draft offers the course's resources and concepts (FR-044)", path: `/instructor/assignments/${labDraft}`, as: LEILA, expect: "ok", contains: "Lab sheet 4", absent: ["Reading 4", "Lecture 07"] },
+    { label: "draft says what is missing before publishing", path: `/instructor/assignments/${labDraft}`, as: LEILA, expect: "ok", contains: "Set a submission deadline." },
+    { label: "published assignment shows its questions and deadline (FR-043)", path: `/instructor/assignments/${paper}`, as: LEILA, expect: "ok", contains: "Return to draft" },
+    { label: "published assignment lists its resources and concepts (FR-044)", path: `/instructor/assignments/${paper}`, as: LEILA, expect: "ok", contains: "Liberal institutionalism" },
+    { label: "closed assignment is marked closed", path: `/instructor/assignments/${problemSet}`, as: LEILA, expect: "ok", contains: "Closed" },
+    { label: "co-instructor only lists own course's assignments (NFR-08)", path: "/instructor/assignments", as: HASSAN, expect: "ok", contains: "Café case study", absent: ["Problem Set 3", "Response Paper 2", "Lab 4 report"] },
+    { label: "co-instructor opens the assignment of the course taught", path: `/instructor/assignments/${cafeCase}`, as: HASSAN, expect: "ok", contains: "Café case study" },
+    { label: "co-instructor cannot open an assignment of a course not taught (NFR-08)", path: `/instructor/assignments/${problemSet}`, as: HASSAN, expect: "denied", absent: ["sum_list"] },
+    { label: "student cannot open instructor assignments (NFR-07)", path: `/instructor/assignments/${paper}`, as: SARA, expect: "redirect", to: "/student" },
+    { label: "signed-out visitor cannot open instructor assignments", path: "/instructor/assignments", as: "anonymous", expect: "redirect", to: "/sign-in" },
   ];
 }

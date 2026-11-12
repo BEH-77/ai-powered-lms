@@ -44,8 +44,9 @@ model User {
   assessmentFeedback AssessmentFeedback[]
   hintUsages         HintUsage[]
   reviewedInsights   Insight[]
-  assignedPractice   AssignedPractice[] @relation("AssignedTo")
-  practiceAssigned   AssignedPractice[] @relation("AssignedBy")
+  assignedPractice   AssignedPractice[]   @relation("AssignedTo")
+  practiceAssigned   AssignedPractice[]   @relation("AssignedBy")
+  assignmentsCreated Assignment[]
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -98,6 +99,7 @@ model Course {
   sessions    PracticeSession[]
   insights    Insight[]
   assigned    AssignedPractice[]
+  assignments Assignment[]
 }
 
 /// Which instructors may manage a course (NFR-08).
@@ -120,10 +122,11 @@ model Section {
   /// is Weak on a concept (FR-039).
   weakAlertThreshold Int    @default(40)
 
-  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course      Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
   assessments Assessment[]
   assigned    AssignedPractice[]
+  assignments Assignment[]
 
   @@unique([courseId, name])
 }
@@ -168,6 +171,7 @@ model Concept {
   assessmentFeedback  AssessmentFeedback[]
   insights            Insight[]
   assigned            AssignedPractice[]
+  assignments         AssignmentConcept[]
 
   @@unique([courseId, name])
 }
@@ -306,10 +310,11 @@ model Material {
   uploadedById String?
   createdAt    DateTime       @default(now())
 
-  course     Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  uploadedBy User?           @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
-  sources    ConceptSource[]
-  questions  Question[]
+  course      Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  uploadedBy  User?                @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  sources     ConceptSource[]
+  questions   Question[]
+  assignments AssignmentMaterial[]
 
   @@index([courseId])
 }
@@ -371,10 +376,10 @@ model Question {
   reviewedAt   DateTime?
   createdAt    DateTime     @default(now())
 
-  course     Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  concept    Concept          @relation(fields: [conceptId], references: [id], onDelete: Cascade)
-  material   Material?        @relation(fields: [materialId], references: [id], onDelete: SetNull)
-  reviewedBy User?            @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  course     Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  concept    Concept           @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  material   Material?         @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  reviewedBy User?             @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
   options    QuestionOption[]
   hints      Hint[]
   attempts   Attempt[]
@@ -574,4 +579,79 @@ model AssignedPractice {
   @@index([studentId])
   @@index([sectionId])
   @@index([courseId, createdAt])
+}
+
+// ─── Assignments set and graded inside Schola (FR-043, FR-044) ──────────────
+
+enum AssignmentStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AssignmentQuestionType {
+  WRITTEN
+  SHORT
+  CODE
+}
+
+/// A task for one section of a course. Students only ever see PUBLISHED
+/// assignments. Whether it is open or closed is derived from dueAt.
+model Assignment {
+  id           String           @id @default(cuid())
+  courseId     String
+  sectionId    String
+  title        String
+  instructions String           @default("")
+  /// A draft may still have no deadline; a published assignment always has one.
+  dueAt        DateTime?
+  status       AssignmentStatus @default(DRAFT)
+  publishedAt  DateTime?
+  createdById  String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  course    Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  section   Section              @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  createdBy User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  questions AssignmentQuestion[]
+  materials AssignmentMaterial[]
+  concepts  AssignmentConcept[]
+
+  @@index([courseId, createdAt])
+  @@index([sectionId, dueAt])
+}
+
+model AssignmentQuestion {
+  id           String                 @id @default(cuid())
+  assignmentId String
+  position     Int
+  type         AssignmentQuestionType @default(WRITTEN)
+  prompt       String
+  maxPoints    Float
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId, position])
+}
+
+/// A course resource students may use for the assignment (FR-044).
+model AssignmentMaterial {
+  assignmentId String
+  materialId   String
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  material   Material   @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@id([assignmentId, materialId])
+}
+
+/// A concept the assignment is about (FR-044).
+model AssignmentConcept {
+  assignmentId String
+  conceptId    String
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  concept    Concept    @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+
+  @@id([assignmentId, conceptId])
 }

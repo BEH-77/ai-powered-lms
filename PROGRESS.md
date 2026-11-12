@@ -19,6 +19,8 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   tokens only — no one-off colors or spacing in pages — so the whole app can be restyled
   in one place. A new visual pattern becomes a shared component first. Finished screens
   (Phases 1–13) are not reworked for this.
+  Enforced by `tests/structure.test.ts`: a screen file under `src/app` that is not on the
+  list of Phase 1–13 screens fails the test if it contains `className` or `style=`.
 - Per phase: implement → `npm run typecheck` → `npm run lint` → `npm test`
   → `npm run build` → `npm run smoke` → update this file → commit `Phase N: <summary> (#issue)`.
 
@@ -40,7 +42,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 11 | #12 | WF-03, WF-07 | Progress, study plan, practice log | FR-029, FR-030, FR-031, FR-032 (+ FR-011 student view) | done |
 | 12 | #13 | WF-11 | Class insights | FR-034, FR-035, FR-036, FR-037, FR-038, FR-042, FR-056, FR-061 · NFR-11, NFR-16 | done |
 | 13 | #14 | WF-12 | Student profile and hint history | FR-040, FR-041, FR-059 · NFR-08 | done |
-| 14 | #15 | WF-13 | Assignment creation | FR-043, FR-044 | todo |
+| 14 | #15 | WF-13 | Assignment creation | FR-043, FR-044 | done |
 | 15 | #16 | WF-14 | Grading criteria chat | FR-045, FR-046, FR-047 · NFR-13 | todo |
 | 16 | #17 | WF-18 | Student submission | FR-048, FR-062 (+ FR-022, FR-024 on graded work) | todo |
 | 17 | #18 | WF-15 | Draft AI grading and review | FR-049, FR-050, FR-051, FR-052, FR-053 · NFR-05 | todo |
@@ -452,3 +454,59 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   3300, so the first smoke run of this session hit that old process. It was stopped, and
   the smoke test was run again on a fresh server; only that second run is counted.
 - **Open question:** none.
+
+### Phase 14 (#15) — Assignment creation and setup (WF-13) — done
+- **Built:** "Assignments" in the instructor menu is now live.
+  - `/instructor/assignments` — the assignments of the instructor's courses (drafts first,
+    with Draft / Open / Closed), a course filter, and "Create an assignment": choose the
+    course, name it, "Start a draft".
+  - `/instructor/assignments/[assignmentId]` — the WF-13 screen. While a draft:
+    "Assignment details" (course, name, deadline, section, instructions, the questions
+    with type and points, "Save draft", "Publish assignment") and "Resources and
+    assessment criteria" (tick the course's resources and concepts — FR-044). Once
+    published: the same content read-only, with "Return to draft".
+- **Schema:** `Assignment`, `AssignmentQuestion`, `AssignmentMaterial`, `AssignmentConcept`,
+  enums `AssignmentStatus` (DRAFT, PUBLISHED) and `AssignmentQuestionType` (WRITTEN, SHORT,
+  CODE) — migration `assignments`.
+- **Rules** (`src/lib/assignments.ts`):
+  - FR-043 — publishing needs a deadline in the future and at least one question; the page
+    lists what is missing. A published assignment is locked; "Return to draft" unlocks it.
+    Open / Closed is derived from the deadline, never stored.
+  - A question has a type, a text and points (0.5 to 1000; 10 when left empty); at most 20
+    questions. "Remove" drops a question on the next save.
+  - FR-044 — only processed resources and published concepts of the assignment's own
+    course can be associated (tested). "Source coverage": the page warns when a chosen
+    concept is covered by none of the chosen resources (from the concept ↔ slide mapping
+    of Phase 5). The full coverage check is Phase 20.
+  - NFR-08 — an assignment of a course the instructor does not teach is "not found"; the
+    list only shows own courses.
+- **Shared UI kit (first phase under the "no styling in screens" rule):**
+  `src/components/shared/layout.tsx` (Stack, Split, Columns, Inline, Toolbar, Text,
+  Subheading, Panel, Callout, DetailList, RowText, ExternalLink) and
+  `src/components/shared/form.tsx` (TextInput, TextArea, Select, CheckItem). The two new
+  screens contain no class names; a structure test keeps it that way for new screens.
+- **Seed:** `prisma/seed/assignments.ts` — "Response Paper 2" (IR 1301, open, due in 4
+  days), "Problem Set 3" (CSC 2302, closed 2 days ago — for grading in Phase 17), "Café
+  case study" (ACC 2301, open, by Dr. Mernissi) and "Lab 4 report" (CSC 1401, draft).
+  Re-seeding puts these four back as written (status included).
+- **Decisions / shortcuts:**
+  - One section per assignment (as in the wireframe); for two sections create two.
+  - The course is chosen when the draft is started and cannot change afterwards, because
+    the resources and concepts belong to it.
+  - One "Add a question" block per save (no JavaScript needed): save, then add the next.
+  - After a refused save the form shows the last saved state again, so typed changes are
+    lost; the fields carry browser checks (required, lengths, number range) to make that rare.
+  - "Define grading criteria" (the wireframe's button) comes with Phase 15. Students see
+    published assignments from Phase 16; "Return to draft" must be refused once
+    submissions exist (**to do in Phase 16**).
+- **Checks:** type check, lint, 143 unit tests, 77 database tests (9 new), build, smoke
+  test 116 / 116 (14 new) against a freshly started production server of this build, no
+  errors in its log. In a browser as Dr. Benali: list, the seeded draft, then a throwaway
+  draft — created, question + deadline + concept added, published (confirmation, coverage
+  warning), returned to draft, deleted; no console errors from the app.
+- **Found by the checks, fixed:** the title field's example text "Response Paper 2" made
+  the co-instructor privacy check fail (now "Homework 3"); "Apply" wrapped under its field
+  (new `Toolbar`); the demo deadlines showed 22:59 (the seed now uses the app's time zone
+  helper).
+- **Open question:** none.
+
