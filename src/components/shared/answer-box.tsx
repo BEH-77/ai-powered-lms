@@ -13,6 +13,7 @@ export function AnswerBox({
   rows = 9,
   mono = false,
   defaultValue = "",
+  required = true,
 }: {
   name: string;
   label: string;
@@ -22,6 +23,8 @@ export function AnswerBox({
   rows?: number;
   mono?: boolean;
   defaultValue?: string;
+  /** False where an answer may be left empty, e.g. one question of several. */
+  required?: boolean;
 }) {
   const [text, setText] = useState(defaultValue);
   const count = text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
@@ -34,7 +37,7 @@ export function AnswerBox({
         aria-describedby={`${name}-count`}
         aria-invalid={over || undefined}
         rows={rows}
-        required
+        required={required}
         value={text}
         onChange={(event) => setText(event.target.value)}
         placeholder={placeholder}

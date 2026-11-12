@@ -4,6 +4,7 @@ import { average, countRatings, ratingFor, type RatingCounts } from "@/lib/ratin
 import { dueForReminder } from "@/lib/reminder-rule";
 import { enrolledSections, type EnrolledSection } from "@/server/access";
 import { currentMastery } from "@/server/mastery";
+import { openAssignmentsFor } from "@/server/submissions";
 
 // What a student sees about their own courses (WF-02, WF-03). Everything is
 // filtered by the student's id and enrollments (NFR-07).
@@ -44,7 +45,7 @@ export async function getStudentCourses(
   const sections = await enrolledSections(studentId);
   const courseIds = sections.map((s) => s.courseId);
 
-  const [concepts, assessments] = await Promise.all([
+  const [concepts, assessments, assignments] = await Promise.all([
     db.concept.findMany({
       where: { courseId: { in: courseIds }, status: "PUBLISHED" },
       orderBy: { createdAt: "asc" },
@@ -61,6 +62,12 @@ export async function getStudentCourses(
         questions: { select: { conceptId: true } },
       },
     }),
+    // Assignments still open that the student has not submitted yet.
+    openAssignmentsFor(
+      studentId,
+      sections.map((s) => s.sectionId),
+      now
+    ),
   ]);
   const mastery = await currentMastery(
     studentId,
@@ -72,20 +79,38 @@ export async function getStudentCourses(
   };
   const titleOf = new Map(sections.map((s) => [s.courseId, s.courseTitle]));
 
-  const upcoming: UpcomingItem[] = assessments.map((a) => {
-    const conceptIds = [...new Set(a.questions.flatMap((q) => (q.conceptId ? [q.conceptId] : [])))];
-    return {
-      id: a.id,
-      kind: "ASSESSMENT",
-      title: a.title,
-      courseId: a.courseId,
-      courseTitle: titleOf.get(a.courseId) ?? "",
-      at: a.scheduledAt,
-      conceptIds,
-      weakConcepts: conceptIds.filter(isWeak).length,
-      href: `/student/courses/${a.courseId}`,
-    };
-  });
+  const upcoming: UpcomingItem[] = [
+    ...assessments.map((a): UpcomingItem => {
+      const conceptIds = [
+        ...new Set(a.questions.flatMap((q) => (q.conceptId ? [q.conceptId] : []))),
+      ];
+      return {
+        id: a.id,
+        kind: "ASSESSMENT",
+        title: a.title,
+        courseId: a.courseId,
+        courseTitle: titleOf.get(a.courseId) ?? "",
+        at: a.scheduledAt,
+        conceptIds,
+        weakConcepts: conceptIds.filter(isWeak).length,
+        href: `/student/courses/${a.courseId}`,
+      };
+    }),
+    ...assignments.map((a): UpcomingItem => {
+      const conceptIds = a.concepts.map((c) => c.conceptId);
+      return {
+        id: a.id,
+        kind: "ASSIGNMENT",
+        title: a.title,
+        courseId: a.courseId,
+        courseTitle: titleOf.get(a.courseId) ?? "",
+        at: a.dueAt!,
+        conceptIds,
+        weakConcepts: conceptIds.filter(isWeak).length,
+        href: `/student/assignments?open=${a.id}`,
+      };
+    }),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime());
 
   const courses = sections.map((section) => {
     const standing = concepts
@@ -102,7 +127,9 @@ export async function getStudentCourses(
       concepts: standing,
       counts: countRatings(standing.map((c) => c.mastery)),
       averageMastery: average(rated),
-      next: upcoming.find((u) => u.courseId === section.courseId) ?? null,
+      // FR-003: the next scheduled assessment of the course (assignments are not assessments).
+      next:
+        upcoming.find((u) => u.kind === "ASSESSMENT" && u.courseId === section.courseId) ?? null,
     };
   });
 

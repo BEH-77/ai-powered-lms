@@ -63,7 +63,7 @@ export function guidanceFor(
     case "EXAMPLE":
       return `Make up the smallest example you can for ${concept} (two or three values) and work it through by hand before you answer the task itself.`;
     default:
-      return `Think about what the task gives you and what it asks for: which idea from ${source} connects the two? If you are still stuck, use "Request hint" for a hint your instructor approved.`;
+      return `Think about what the task gives you and what it asks for: which idea from ${source} connects the two? If you are still stuck, ask for a hint your instructor approved.`;
   }
 }
 

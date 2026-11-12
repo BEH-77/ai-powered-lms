@@ -106,9 +106,14 @@ export async function getStudentProfile(
       distinct: ["conceptId"],
       select: { conceptId: true, value: true, recordedAt: true },
     }),
-    // Only hints on questions of this course.
+    // Only hints on practice questions and assignments of this course.
     db.hintUsage.findMany({
-      where: { studentId, hint: { question: { courseId } } },
+      where: {
+        studentId,
+        hint: {
+          OR: [{ question: { courseId } }, { assignmentQuestion: { assignment: { courseId } } }],
+        },
+      },
       orderBy: { createdAt: "asc" },
       select: {
         createdAt: true,
@@ -119,6 +124,13 @@ export async function getStudentProfile(
             position: true,
             text: true,
             question: { select: { id: true, prompt: true, concept: { select: { name: true } } } },
+            assignmentQuestion: {
+              select: {
+                id: true,
+                prompt: true,
+                assignment: { select: { id: true, title: true } },
+              },
+            },
           },
         },
       },
@@ -144,9 +156,10 @@ export async function getStudentProfile(
         sessionStartedAt: use.session?.startedAt ?? null,
         number: use.hint.position + 1,
         text: use.hint.text,
-        questionId: use.hint.question?.id ?? null,
-        questionPrompt: use.hint.question?.prompt ?? "",
+        questionId: use.hint.question?.id ?? use.hint.assignmentQuestion?.id ?? null,
+        questionPrompt: use.hint.question?.prompt ?? use.hint.assignmentQuestion?.prompt ?? "",
         conceptName: use.hint.question?.concept.name ?? "",
+        assignment: use.hint.assignmentQuestion?.assignment ?? null,
       }))
     ),
     hintCount: uses.length,

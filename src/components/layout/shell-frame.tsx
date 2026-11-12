@@ -32,7 +32,7 @@ const NAV: Record<Role, NavItem[]> = {
   STUDENT: [
     { label: "Dashboard", icon: LayoutDashboard, href: "/student" },
     { label: "My Courses", icon: BookOpen, href: "/student/courses" },
-    { label: "Assignments", icon: ClipboardList },
+    { label: "Assignments", icon: ClipboardList, href: "/student/assignments" },
     { label: "Practice", icon: Target, href: "/student/practice" },
     { label: "Progress", icon: TrendingUp, href: "/student/progress" },
     { label: "Settings", icon: Settings, href: "/student/settings" },

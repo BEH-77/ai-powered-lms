@@ -218,7 +218,7 @@ export function ExternalLink({ href, children }: { href: string; children: React
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="font-medium text-primary underline-offset-4 hover:underline"
+      className="text-sm font-medium text-primary underline-offset-4 hover:underline"
     >
       {children}
     </a>

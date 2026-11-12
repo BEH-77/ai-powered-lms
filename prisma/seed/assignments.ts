@@ -18,7 +18,13 @@ type SeedAssignment = {
   dueInDays: number | null;
   /** Published this many days from today (negative = past); null for a draft. */
   publishedInDays: number | null;
-  questions: { type: "WRITTEN" | "SHORT" | "CODE"; prompt: string; maxPoints: number }[];
+  questions: {
+    type: "WRITTEN" | "SHORT" | "CODE";
+    prompt: string;
+    maxPoints: number;
+    /** Guiding hints the instructor approved for graded work (FR-022). */
+    hints?: string[];
+  }[];
   materials: string[];
   concepts: string[];
 };
@@ -40,6 +46,7 @@ export const ASSIGNMENTS: SeedAssignment[] = [
         prompt:
           "Realists and liberal institutionalists disagree about why states cooperate. Explain both positions and say which one better explains one example of cooperation discussed in class.",
         maxPoints: 20,
+        hints: ["Start with one sentence for each theory: what does it say makes cooperation possible or hard?", "Choose your example first, then ask what each theory would predict about it."],
       },
     ],
     materials: ["Reading 4 - Realism.pdf", "Lecture 6 - Institutions and cooperation.pdf"],
@@ -61,18 +68,21 @@ export const ASSIGNMENTS: SeedAssignment[] = [
         prompt:
           "A loop runs n times and, inside it, a second loop runs n times. State the time complexity of the whole fragment in big-O notation and give the reason in one sentence.",
         maxPoints: 5,
+        hints: ["Count how many times the innermost statement runs when n is 3, then when n is 4."],
       },
       {
         type: "WRITTEN",
         prompt:
           "Explain what a base case is in a recursive function and what happens when it is missing. Use the factorial function as your example.",
         maxPoints: 5,
+        hints: ["What does the function return when it gets the smallest possible input?"],
       },
       {
         type: "CODE",
         prompt:
           "Write a recursive function sum_list(values) that returns the sum of a list of numbers without using a loop. State its time complexity.",
         maxPoints: 10,
+        hints: ["Write down what the function should return for an empty list before anything else.", "How can the sum of a list be described using the sum of a shorter list?"],
       },
     ],
     materials: ["Lecture 07 - Algorithm analysis.pdf", "Exercise sheet 4.pdf"],
@@ -94,6 +104,7 @@ export const ASSIGNMENTS: SeedAssignment[] = [
         prompt:
           "The café sells a 1,200 MAD gift card in December that is used in January. When is the revenue recognized, and why?",
         maxPoints: 10,
+        hints: ["Ask when the cafe actually delivers what the customer paid for."],
       },
       {
         type: "SHORT",
@@ -135,6 +146,10 @@ export function assignmentQuestionId(key: string, position: number): string {
   return sid("assignment-question", key, String(position + 1));
 }
 
+export function assignmentHintId(key: string, question: number, hint: number): string {
+  return sid("assignment-hint", key, String(question + 1), String(hint + 1));
+}
+
 /** 23:59 in the app time zone, `days` days from today. */
 function endOfDay(days: number): Date {
   const day = toLocalInput(dayAt(days, 12)).slice(0, 10);
@@ -158,12 +173,23 @@ export async function seedAssignments(people: SeedPeople) {
 
     for (const [position, question] of item.questions.entries()) {
       const questionId = assignmentQuestionId(item.key, position);
-      const row = { assignmentId: id, position, ...question };
+      const { hints = [], ...fields } = question;
+      const row = { assignmentId: id, position, ...fields };
       await db.assignmentQuestion.upsert({
         where: { id: questionId },
         update: row,
         create: { id: questionId, ...row },
       });
+      for (const [hintPosition, text] of hints.entries()) {
+        const hintId = assignmentHintId(item.key, position, hintPosition);
+        const hint = {
+          assignmentQuestionId: questionId,
+          position: hintPosition,
+          text,
+          status: "APPROVED" as const,
+        };
+        await db.hint.upsert({ where: { id: hintId }, update: hint, create: { id: hintId, ...hint } });
+      }
     }
     for (const fileName of item.materials) {
       const link = { assignmentId: id, materialId: materialId(item.code, fileName) };

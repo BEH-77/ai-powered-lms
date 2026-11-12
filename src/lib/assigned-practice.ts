@@ -75,11 +75,15 @@ export type HintUse = {
   questionId: string | null;
   questionPrompt: string;
   conceptName: string;
+  /** Set for a hint asked on an assignment (graded work) instead of in practice. */
+  assignment?: { id: string; title: string } | null;
 };
 
 export type HintAttempt = {
   key: string;
   startedAt: Date;
+  /** The assignment the hints were asked on; null for a practice session. */
+  assignmentTitle: string | null;
   conceptNames: string[];
   questions: {
     questionId: string | null;
@@ -98,20 +102,28 @@ export function groupHintUses(uses: HintUse[]): HintAttempt[] {
   const ordered = [...uses].sort((a, b) => a.at.getTime() - b.at.getTime());
   const attempts = new Map<string, HintAttempt>();
   for (const use of ordered) {
-    // Hints outside a session are grouped per day.
-    const key = use.sessionId ?? `day-${use.at.toISOString().slice(0, 10)}`;
+    // Hints on an assignment form one attempt per assignment; any other hint
+    // outside a session is grouped per day.
+    const key =
+      use.sessionId ??
+      (use.assignment
+        ? `assignment-${use.assignment.id}`
+        : `day-${use.at.toISOString().slice(0, 10)}`);
     let attempt = attempts.get(key);
     if (!attempt) {
       attempt = {
         key,
         startedAt: use.sessionStartedAt ?? use.at,
+        assignmentTitle: use.assignment?.title ?? null,
         conceptNames: [],
         questions: [],
         hintCount: 0,
       };
       attempts.set(key, attempt);
     }
-    if (!attempt.conceptNames.includes(use.conceptName)) attempt.conceptNames.push(use.conceptName);
+    if (use.conceptName && !attempt.conceptNames.includes(use.conceptName)) {
+      attempt.conceptNames.push(use.conceptName);
+    }
     let question = attempt.questions.find(
       (q) => q.questionId === use.questionId && q.prompt === use.questionPrompt
     );

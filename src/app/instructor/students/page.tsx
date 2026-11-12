@@ -371,7 +371,9 @@ export default async function StudentsPage({
                       <li key={attempt.key} className="rounded-lg border px-4 py-3 text-sm">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-semibold">
-                            Practice · {attempt.conceptNames.join(", ")}
+                            {attempt.assignmentTitle
+                              ? `Assignment · ${attempt.assignmentTitle}`
+                              : `Practice · ${attempt.conceptNames.join(", ")}`}
                             <span className="font-normal text-muted-foreground">
                               {" "}
                               · {dateTime(attempt.startedAt)}

@@ -48,6 +48,7 @@ model User {
   practiceAssigned   AssignedPractice[]   @relation("AssignedBy")
   assignmentsCreated Assignment[]         @relation("AssignmentCreatedBy")
   criteriaMessages   CriteriaMessage[]
+  submissions        Submission[]
   rubricsApproved    Assignment[]         @relation("RubricApprovedBy")
 }
 
@@ -407,16 +408,20 @@ model QuestionOption {
 
 /// A guiding hint. Students only ever see APPROVED hints (FR-022).
 model Hint {
-  id         String       @id @default(cuid())
-  questionId String?
-  position   Int
-  text       String
-  status     ReviewStatus @default(PROPOSED)
+  id                   String       @id @default(cuid())
+  questionId           String?
+  /// Set instead of questionId for a hint on an assignment question (FR-022).
+  assignmentQuestionId String?
+  position             Int
+  text                 String
+  status               ReviewStatus @default(PROPOSED)
 
-  question Question?   @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  usages   HintUsage[]
+  question           Question?           @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  assignmentQuestion AssignmentQuestion? @relation(fields: [assignmentQuestionId], references: [id], onDelete: Cascade)
+  usages             HintUsage[]
 
   @@index([questionId])
+  @@index([assignmentQuestionId])
 }
 
 /// A hint a student asked for (FR-022, FR-059). Private to the student and
@@ -621,6 +626,7 @@ model Assignment {
   rubricApprovedBy User?                @relation("RubricApprovedBy", fields: [rubricApprovedById], references: [id], onDelete: SetNull)
   criteriaMessages CriteriaMessage[]
   rubric           RubricCriterion[]
+  submissions      Submission[]
   questions        AssignmentQuestion[]
   materials        AssignmentMaterial[]
   concepts         AssignmentConcept[]
@@ -637,7 +643,9 @@ model AssignmentQuestion {
   prompt       String
   maxPoints    Float
 
-  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  assignment Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  hints      Hint[]
+  answers    SubmissionAnswer[]
 
   @@index([assignmentId, position])
 }
@@ -705,4 +713,37 @@ model RubricCriterion {
   assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
 
   @@index([assignmentId, position])
+}
+
+// ─── Student submissions (FR-048) ───────────────────────────────────────────
+
+/// One student's work on an assignment. It can be saved and changed until the
+/// deadline; submittedAt is set when the student submits it. Only the student
+/// and the instructors of the course ever read it.
+model Submission {
+  id           String    @id @default(cuid())
+  assignmentId String
+  studentId    String
+  /// Empty while it is only a saved draft.
+  submittedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  assignment Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User               @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers    SubmissionAnswer[]
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+}
+
+model SubmissionAnswer {
+  submissionId String
+  questionId   String
+  text         String
+
+  submission Submission         @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   AssignmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([submissionId, questionId])
 }

@@ -39,6 +39,7 @@ function readForm(formData: FormData): AssignmentInput | { error: string } {
       type: field(formData, `q-${id}-type`),
       prompt: field(formData, `q-${id}-prompt`),
       points: field(formData, `q-${id}-points`),
+      hints: field(formData, `q-${id}-hints`),
       remove: formData.get(`q-${id}-remove`) === "1",
     };
   });
@@ -48,6 +49,7 @@ function readForm(formData: FormData): AssignmentInput | { error: string } {
     type: field(formData, "new-type"),
     prompt: field(formData, "new-prompt"),
     points: field(formData, "new-points"),
+    hints: field(formData, "new-hints"),
   });
 
   return {

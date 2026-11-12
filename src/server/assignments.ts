@@ -110,15 +110,30 @@ export async function getAssignmentAdmin(instructorId: string, assignmentId: str
       section: { select: { id: true, name: true } },
       questions: {
         orderBy: { position: "asc" },
-        select: { id: true, type: true, prompt: true, maxPoints: true },
+        select: {
+          id: true,
+          type: true,
+          prompt: true,
+          maxPoints: true,
+          hints: {
+            where: { status: "APPROVED" },
+            orderBy: { position: "asc" },
+            select: { text: true },
+          },
+        },
       },
       materials: { select: { materialId: true } },
       concepts: { select: { conceptId: true } },
+      submissions: { select: { submittedAt: true } },
     },
   });
   if (!assignment) return null;
+  const { submissions, ...rest } = assignment;
   return {
-    ...assignment,
+    ...rest,
+    /** Students who submitted, and students who only saved a draft so far. */
+    submitted: submissions.filter((s) => s.submittedAt !== null).length,
+    drafts: submissions.filter((s) => s.submittedAt === null).length,
     course: {
       ...assignment.course,
       sections: assignment.course.sections.map((s) => ({
@@ -127,7 +142,11 @@ export async function getAssignmentAdmin(instructorId: string, assignmentId: str
         students: s._count.enrollments,
       })),
     },
-    questions: assignment.questions.map((q) => ({ ...q, type: q.type as QuestionType })),
+    questions: assignment.questions.map((q) => ({
+      ...q,
+      type: q.type as QuestionType,
+      hints: q.hints.map((hint) => hint.text),
+    })),
     materialIds: assignment.materials.map((m) => m.materialId),
     conceptIds: assignment.concepts.map((c) => c.conceptId),
     points: totalPoints(assignment.questions),
@@ -231,8 +250,8 @@ export async function saveAssignment(
   }
 
   const kept = cleaned.questions.flatMap((q) => (q.id ? [q.id] : []));
-  await db.$transaction([
-    db.assignment.update({
+  await db.$transaction(async (tx) => {
+    await tx.assignment.update({
       where: { id: assignmentId },
       data: {
         title: input.title.trim(),
@@ -240,29 +259,45 @@ export async function saveAssignment(
         dueAt: input.dueAt,
         sectionId: section.id,
       },
-    }),
-    db.assignmentQuestion.deleteMany({ where: { assignmentId, id: { notIn: kept } } }),
-    ...cleaned.questions.map((q, position) =>
-      q.id
-        ? db.assignmentQuestion.update({
-            where: { id: q.id },
-            data: { position, type: q.type, prompt: q.prompt, maxPoints: q.maxPoints },
-          })
-        : db.assignmentQuestion.create({
-            data: { assignmentId, position, type: q.type, prompt: q.prompt, maxPoints: q.maxPoints },
-          })
-    ),
-    db.assignmentMaterial.deleteMany({ where: { assignmentId } }),
-    db.assignmentMaterial.createMany({
+    });
+    await tx.assignmentQuestion.deleteMany({ where: { assignmentId, id: { notIn: kept } } });
+    for (const [position, q] of cleaned.questions.entries()) {
+      const data = { position, type: q.type, prompt: q.prompt, maxPoints: q.maxPoints };
+      const question = q.id
+        ? await tx.assignmentQuestion.update({ where: { id: q.id }, data, select: { id: true } })
+        : await tx.assignmentQuestion.create({ data: { assignmentId, ...data }, select: { id: true } });
+      // FR-022: hints the instructor writes are approved as written. Hints that
+      // did not change are left alone, so the record of who used them is kept.
+      const current = await tx.hint.findMany({
+        where: { assignmentQuestionId: question.id },
+        orderBy: { position: "asc" },
+        select: { text: true },
+      });
+      if (current.map((hint) => hint.text).join("\n") !== q.hints.join("\n")) {
+        await tx.hint.deleteMany({ where: { assignmentQuestionId: question.id } });
+        await tx.hint.createMany({
+          data: q.hints.map((text, hintPosition) => ({
+            assignmentQuestionId: question.id,
+            position: hintPosition,
+            text,
+            status: "APPROVED" as const,
+          })),
+        });
+      }
+    }
+    await tx.assignmentMaterial.deleteMany({ where: { assignmentId } });
+    await tx.assignmentMaterial.createMany({
       data: materialIds.map((materialId) => ({ assignmentId, materialId })),
-    }),
+    });
     // Concepts that stay keep their "required" mark from the approved rubric (FR-046).
-    db.assignmentConcept.deleteMany({ where: { assignmentId, conceptId: { notIn: conceptIds } } }),
-    db.assignmentConcept.createMany({
+    await tx.assignmentConcept.deleteMany({
+      where: { assignmentId, conceptId: { notIn: conceptIds } },
+    });
+    await tx.assignmentConcept.createMany({
       data: conceptIds.map((conceptId) => ({ assignmentId, conceptId })),
       skipDuplicates: true,
-    }),
-  ]);
+    });
+  });
   return { ok: true, message: "Draft saved." };
 }
 
@@ -303,8 +338,19 @@ export async function publishAssignment(
   };
 }
 
-/** Takes a published assignment back to draft so it can be changed. */
+/**
+ * Takes a published assignment back to draft so it can be changed. Refused
+ * once a student has saved or submitted work on it: their answers belong to
+ * the questions as they were published.
+ */
 export async function unpublishAssignment(courseId: string, assignmentId: string): Promise<Result> {
+  const started = await db.submission.count({ where: { assignmentId, assignment: { courseId } } });
+  if (started > 0) {
+    return {
+      ok: false,
+      error: `${started} student${started === 1 ? " has" : "s have"} already started or submitted this assignment, so it can no longer return to draft.`,
+    };
+  }
   const { count } = await db.assignment.updateMany({
     where: { id: assignmentId, courseId, status: "PUBLISHED" },
     data: { status: "DRAFT", publishedAt: null },

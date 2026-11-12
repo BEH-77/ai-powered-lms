@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   DEFAULT_POINTS,
+  MAX_HINT,
+  MAX_HINTS,
   MAX_PROMPT,
   MAX_QUESTIONS,
   MAX_TITLE,
   assignmentState,
   cleanQuestions,
   draftProblem,
+  parseHints,
   parsePoints,
   publishProblems,
   totalPoints,
@@ -55,10 +58,27 @@ describe("assignment drafts (FR-043)", () => {
     assert.deepEqual(result, {
       ok: true,
       questions: [
-        { id: "a", type: "WRITTEN", prompt: "First?", maxPoints: 5 },
-        { id: "b", type: "CODE", prompt: "Second?", maxPoints: 2.5 },
+        { id: "a", type: "WRITTEN", prompt: "First?", maxPoints: 5, hints: [] },
+        { id: "b", type: "CODE", prompt: "Second?", maxPoints: 2.5, hints: [] },
       ],
     });
+  });
+
+  it("reads the guiding hints one per line (FR-022)", () => {
+    assert.deepEqual(parseHints("  First hint.\n\n- Second hint.\r\n2) Third hint.\n   "), [
+      "First hint.",
+      "Second hint.",
+      "Third hint.",
+    ]);
+    assert.deepEqual(parseHints(""), []);
+    const result = cleanQuestions([question({ hints: "Look at slide 4.\nTry n = 3." })]);
+    assert.deepEqual(result.ok && result.questions[0].hints, ["Look at slide 4.", "Try n = 3."]);
+    const many = cleanQuestions([
+      question({ hints: Array.from({ length: MAX_HINTS + 1 }, (_, i) => `Hint ${i}`).join("\n") }),
+    ]);
+    assert.equal(!many.ok && /at most 5 hints/.test(many.error), true);
+    const long = cleanQuestions([question({ hints: "x".repeat(MAX_HINT + 1) })]);
+    assert.equal(!long.ok && /under 300 characters/.test(long.error), true);
   });
 
   it("drops removed questions and an empty new one", () => {
@@ -75,7 +95,9 @@ describe("assignment drafts (FR-043)", () => {
     const result = cleanQuestions([question({ id: null, prompt: "New one?", points: "" })]);
     assert.deepEqual(result, {
       ok: true,
-      questions: [{ id: null, type: "WRITTEN", prompt: "New one?", maxPoints: DEFAULT_POINTS }],
+      questions: [
+        { id: null, type: "WRITTEN", prompt: "New one?", maxPoints: DEFAULT_POINTS, hints: [] },
+      ],
     });
   });
 

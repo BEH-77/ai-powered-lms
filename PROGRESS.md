@@ -44,7 +44,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 13 | #14 | WF-12 | Student profile and hint history | FR-040, FR-041, FR-059 · NFR-08 | done |
 | 14 | #15 | WF-13 | Assignment creation | FR-043, FR-044 | done |
 | 15 | #16 | WF-14 | Grading criteria chat | FR-045, FR-046, FR-047 · NFR-13 | done |
-| 16 | #17 | WF-18 | Student submission | FR-048, FR-062 (+ FR-022, FR-024 on graded work) | todo |
+| 16 | #17 | WF-18 | Student submission | FR-048, FR-062 (+ FR-022, FR-024 on graded work) | done |
 | 17 | #18 | WF-15 | Draft AI grading and review | FR-049, FR-050, FR-051, FR-052, FR-053 · NFR-05 | todo |
 | 18 | #19 | WF-16 | Grade approval and release | FR-054, FR-055 · NFR-17 | todo |
 | 19 | #20 | WF-19 | Feedback review with evidence | FR-063, FR-064 (+ FR-052) | todo |
@@ -565,5 +565,56 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   draft; no console errors.
 - **Found in the browser, fixed:** criterion names were cut off in the narrow rubric card
   (the two cards now share the width equally and the weight field is narrower).
+- **Open question:** none.
+
+### Phase 16 (#17) — Student assignments and submission (WF-18) — done
+- **Built:** `/student/assignments` ("Assignments" in the student menu is now live):
+  - "Your assignments": the published assignments of the student's own sections with
+    Active / Submitted / Closed / Not submitted, then "Quizzes and exams" (upcoming and
+    released assessments, as in the wireframe).
+  - FR-062 — the opened assignment shows the course, due date, points, instructions and
+    the linked course resources (each opens the file) before anything is submitted.
+  - FR-048 — one answer box per question (word count, 2,000-word limit; monospace for
+    code), "Save draft" and "Submit assignment". Answers are accepted strictly before the
+    deadline; until then the student can change and submit again. After the deadline the
+    student sees their own answers read-only and a note that grades appear once released.
+  - FR-022 — "Ask for a guiding hint" reveals the next hint the instructor approved for
+    that question, one at a time; the request is recorded and what was typed is saved first.
+  - FR-024 — "Ask Schola" on an open assignment answers with guidance only and refuses
+    requests to write or solve the work ("Guidance only").
+  - Instructor side: a "Guiding hints" field per question on the assignment draft (these
+    are the only hints students get on graded work), the approved hints and
+    "n of m students submitted" on the published assignment, and hints asked on an
+    assignment in the student's hint history (FR-059).
+  - Student home: open assignments not yet submitted appear under "Coming up" and get the
+    48-hour reminder like assessments.
+- **Schema:** `Submission`, `SubmissionAnswer`, `Hint.assignmentQuestionId` — migration
+  `submissions`.
+- **Rules** (`src/lib/submissions.ts`, `src/server/submissions.ts`):
+  - NFR-07 — a student only reaches published assignments of a section they are enrolled
+    in and only their own submission; drafts and other courses are "not available".
+  - One submission per student and assignment. A save after submitting replaces the
+    answers and the work stays submitted. Submitting needs at least one answer.
+  - "Return to draft" is refused once a student has saved or submitted work (the to-do
+    from Phase 14).
+  - No grade or feedback is read on this screen yet: that arrives with the release (Phase 18).
+- **Seed:** approved hints on the seeded questions; `prisma/seed/submissions.ts` — seven
+  submissions of mixed quality and one draft never handed in for "Problem Set 3" (closed),
+  one submission and one draft for "Response Paper 2" (open); two recorded hint requests.
+- **Decisions / shortcuts:**
+  - Answers are typed text. The wireframe's "attach your file" is not built in v1.
+  - Hints for graded work are written by the instructor and count as approved as written;
+    the AI does not propose them.
+  - The course's "next" on the student pages stays the next assessment (FR-003).
+- **Found in the browser, fixed:** "Ask for a guiding hint" saved the draft but answered
+  "Assignment not found": a button with its own form action cannot also carry a name and
+  value (React replaces them), so the question id was lost. It is now a bound argument of
+  the action. No other screen used that pattern. Resource links were also a size too large.
+- **Checks:** type check, lint, 165 unit tests, 94 database tests (10 new), build, smoke
+  test 146 / 146 (17 new) against a freshly started production server of the final
+  build, no errors in its log. In a browser as Amine (signed in through the email link):
+  list, open assignment, typed an answer, asked for a hint (shown, button then says no
+  more), asked Schola to write the answer (refused), submitted (status Submitted); no
+  console errors. The test submission and hint request were removed from the demo data.
 - **Open question:** none.
 

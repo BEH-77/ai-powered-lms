@@ -29,6 +29,7 @@ import {
 import {
   ASSIGNMENT_STATE_LABEL,
   DEFAULT_POINTS,
+  MAX_HINTS,
   MAX_INSTRUCTIONS,
   MAX_POINTS,
   MAX_PROMPT,
@@ -98,6 +99,9 @@ export default async function AssignmentPage({
   );
 
   if (state !== "DRAFT") {
+    const sectionSize =
+      assignment.course.sections.find((s) => s.id === assignment.section.id)?.students ?? 0;
+    const started = assignment.submitted + assignment.drafts;
     return (
       <>
         <PageHeader
@@ -131,6 +135,12 @@ export default async function AssignmentPage({
                     label: "Total",
                     value: `${plural(assignment.questions.length, "question")}, ${plural(assignment.points, "point")}`,
                   },
+                  {
+                    label: "Submissions",
+                    value: `${assignment.submitted} of ${plural(sectionSize, "student")} submitted${
+                      assignment.drafts > 0 ? `, ${plural(assignment.drafts, "draft")} in progress` : ""
+                    }`,
+                  },
                 ]}
               />
               {assignment.instructions && (
@@ -151,20 +161,36 @@ export default async function AssignmentPage({
                     </Inline>
                   }
                 >
-                  <Text preserve>{question.prompt}</Text>
+                  <Stack gap="sm">
+                    <Text preserve>{question.prompt}</Text>
+                    {question.hints.map((hint, hintIndex) => (
+                      <Text key={hintIndex} tone="muted" size="xs">
+                        Approved hint {hintIndex + 1}: {hint}
+                      </Text>
+                    ))}
+                  </Stack>
                 </Panel>
               ))}
               <Subheading divider>Change this assignment</Subheading>
-              <Text tone="muted">
-                A published assignment is locked. Return it to draft to change it; students stop
-                seeing it until you publish again.
-              </Text>
-              <form action={unpublishAssignmentAction}>
-                {hiddenFields}
-                <SubmitButton variant="outline" pendingLabel="Returning…">
-                  Return to draft
-                </SubmitButton>
-              </form>
+              {started > 0 ? (
+                <Text tone="muted">
+                  {plural(started, "student")} already started or submitted this assignment, so
+                  its questions can no longer change.
+                </Text>
+              ) : (
+                <>
+                  <Text tone="muted">
+                    A published assignment is locked. Return it to draft to change it; students
+                    stop seeing it until you publish again.
+                  </Text>
+                  <form action={unpublishAssignmentAction}>
+                    {hiddenFields}
+                    <SubmitButton variant="outline" pendingLabel="Returning…">
+                      Return to draft
+                    </SubmitButton>
+                  </form>
+                </>
+              )}
             </Stack>
           </Card>
           <Card title="Resources and assessment criteria">
@@ -389,6 +415,19 @@ function QuestionFields({
             maxLength={MAX_PROMPT}
             defaultValue={question?.prompt ?? ""}
             placeholder={question ? undefined : "Write the question students will answer."}
+          />
+        </Field>
+        {/* FR-022: the only hints students get on graded work are the ones written here. */}
+        <Field
+          label="Guiding hints (optional)"
+          htmlFor={`${prefix}-hints`}
+          hint={`One per line, at most ${MAX_HINTS}. Students can ask for them one at a time while the assignment is open. Do not give the answer away.`}
+        >
+          <TextArea
+            id={`${prefix}-hints`}
+            name={`${prefix}-hints`}
+            rows={2}
+            defaultValue={question?.hints.join("\n") ?? ""}
           />
         </Field>
       </Stack>

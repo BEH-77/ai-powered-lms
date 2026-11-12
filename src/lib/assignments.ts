@@ -16,6 +16,8 @@ export const MAX_PROMPT = 2000;
 export const MAX_QUESTIONS = 20;
 export const MAX_POINTS = 1000;
 export const DEFAULT_POINTS = 10;
+export const MAX_HINTS = 5;
+export const MAX_HINT = 300;
 
 export function isQuestionType(value: string): value is QuestionType {
   return (QUESTION_TYPES as readonly string[]).includes(value);
@@ -33,6 +35,8 @@ export type QuestionInput = {
   type: string;
   prompt: string;
   points: string;
+  /** Guiding hints, one per line (FR-022). */
+  hints?: string;
   remove?: boolean;
 };
 
@@ -41,7 +45,16 @@ export type CleanQuestion = {
   type: QuestionType;
   prompt: string;
   maxPoints: number;
+  hints: string[];
 };
+
+/** The hints an instructor typed, one per line; empty lines and list marks are dropped. */
+export function parseHints(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, "").trim())
+    .filter((line) => line !== "");
+}
 
 /**
  * The questions to keep, in order, or the first problem found. Questions
@@ -72,7 +85,14 @@ export function cleanQuestions(
         error: `Question ${number} needs points between 0 and ${MAX_POINTS}, for example 10.`,
       };
     }
-    questions.push({ id: input.id, type: input.type, prompt, maxPoints });
+    const hints = parseHints(input.hints ?? "");
+    if (hints.length > MAX_HINTS) {
+      return { ok: false, error: `Question ${number} can have at most ${MAX_HINTS} hints.` };
+    }
+    if (hints.some((hint) => hint.length > MAX_HINT)) {
+      return { ok: false, error: `Keep each hint of question ${number} under ${MAX_HINT} characters.` };
+    }
+    questions.push({ id: input.id, type: input.type, prompt, maxPoints, hints });
   }
   if (questions.length > MAX_QUESTIONS) {
     return { ok: false, error: `An assignment can have at most ${MAX_QUESTIONS} questions.` };
