@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { X } from "lucide-react";
+import { AssignedList } from "@/components/shared/assigned-list";
 import { StudentCourseCard } from "@/components/shared/course-card";
 import { Card, EmptyState, PageHeader, Pill, Row } from "@/components/shared/ui";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { dueLabel, greeting, inDays } from "@/lib/dates";
+import { assignedFor } from "@/server/assigned-practice";
 import { getStudentCourses, syncReminders } from "@/server/student-courses";
 import { dismissReminder } from "./settings/actions";
 
@@ -15,10 +17,19 @@ export const metadata: Metadata = { title: "Dashboard · Schola" };
 export default async function StudentHome() {
   const user = await requireRole("STUDENT");
   const now = new Date();
-  const [{ courses, upcoming }, settings] = await Promise.all([
+  const [{ courses, upcoming }, settings, assigned] = await Promise.all([
     getStudentCourses(user.id, now),
     db.user.findUnique({ where: { id: user.id }, select: { remindersOptIn: true } }),
+    assignedFor(user.id),
   ]);
+  // Practice still to do, and feedback notes of the last two weeks (FR-041).
+  const fromInstructor = assigned
+    .filter((item) =>
+      item.status === "NOTE"
+        ? now.getTime() - item.createdAt.getTime() < 14 * 86_400_000
+        : item.status !== "DONE"
+    )
+    .slice(0, 3);
   const optedIn = settings?.remindersOptIn ?? false;
   const reminders = await syncReminders(user.id, optedIn, upcoming, now);
   const next = upcoming[0];
@@ -103,6 +114,18 @@ export default async function StudentHome() {
           </Link>
         </Card>
       </div>
+
+      {fromInstructor.length > 0 && (
+        <Card title="From your instructor" className="mt-4">
+          <AssignedList items={fromInstructor} />
+          <Link
+            href="/student/practice"
+            className="mt-3 inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            See everything your instructors assigned
+          </Link>
+        </Card>
+      )}
 
       <h2 className="mt-8 mb-3 text-lg font-bold">My courses</h2>
       {courses.length === 0 ? (

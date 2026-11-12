@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CourseTabs } from "@/components/shared/course-tabs";
 import { SubmitButton } from "@/components/shared/submit-button";
@@ -58,7 +59,13 @@ export default async function CourseSetupPage({
                           key={user.id}
                           className="flex flex-wrap justify-between gap-x-4 px-3.5 py-2"
                         >
-                          <span className="font-medium">{user.name}</span>
+                          <Link
+                            href={`/instructor/students?course=${course.id}&student=${user.id}`}
+                            className="font-medium text-primary underline-offset-4 hover:underline"
+                          >
+                            {user.name}
+                            <span className="sr-only">: open learning profile</span>
+                          </Link>
                           <span className="text-muted-foreground">{user.email}</span>
                         </li>
                       ))}

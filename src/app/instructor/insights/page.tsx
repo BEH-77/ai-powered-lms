@@ -7,6 +7,7 @@ import {
   EmptyState,
   Field,
   Flash,
+  LinkButton,
   Meter,
   PageHeader,
   Pill,
@@ -404,6 +405,15 @@ export default async function InsightsPage({
                         Reopen as proposal
                       </SubmitButton>
                     )}
+                    {/* FR-041: practice on this concept for a section or a student. */}
+                    <LinkButton
+                      href={`/instructor/students?course=${course.id}&concept=${insight.conceptId}#assign`}
+                      variant={insight.status === "ACCEPTED" ? "default" : "outline"}
+                      className="ml-auto"
+                    >
+                      Assign practice
+                      <span className="sr-only"> on {insight.conceptName}</span>
+                    </LinkButton>
                   </form>
                 </Card>
               </li>

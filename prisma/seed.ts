@@ -6,6 +6,7 @@
 // Run with: npm run db:seed
 
 import { seedActivity } from "./seed/activity";
+import { seedAssigned } from "./seed/assigned";
 import { seedClassPractice } from "./seed/class-practice";
 import { db } from "./seed/db";
 import { seedLearning } from "./seed/learning";
@@ -22,6 +23,7 @@ async function main() {
   const activity = await seedActivity(people);
   const scores = await seedScores(people);
   const classPractice = await seedClassPractice(people);
+  const assigned = await seedAssigned(people);
 
   const [users, courses, enrollments, concepts, assessments] = await Promise.all([
     db.user.count(),
@@ -37,7 +39,7 @@ async function main() {
       `${activity.checks} finished understanding checks, ${activity.practices} practice sessions, ` +
       `${scores.scores} quiz scores, ${classPractice.attempts} class practice answers in ` +
       `${classPractice.sessions} sessions, ${classPractice.insights.total} class insights ` +
-      `(${classPractice.insights.created} new).`
+      `(${classPractice.insights.created} new), ${assigned.assigned} assigned practice sets and notes.`
   );
 }
 

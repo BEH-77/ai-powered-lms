@@ -38,6 +38,7 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     where: { courseId: csc2302, fileName: { startsWith: "Lecture 07" } },
     select: { id: true },
   });
+  const amine = await db.user.findUniqueOrThrow({ where: { email: AMINE }, select: { id: true } });
 
   return [
     // ── Access (Phase 1) ──
@@ -150,5 +151,22 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "course statistics export as CSV (FR-042)", path: `/instructor/insights/export?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Concept statistics", absent: ["@schola.test"] },
     { label: "CSV export is refused for a course not taught", path: `/instructor/insights/export?course=${csc2302}`, as: HASSAN, expect: "denied", absent: ["Concept statistics"] },
     { label: "home counts insights waiting for review", path: "/instructor", as: LEILA, expect: "ok", contains: "proposed insights" },
+
+    // ── Phase 13 · Student profile, assigned practice and hint history (WF-12) ──
+    { label: "students page", path: `/instructor/students?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Class roster" },
+    { label: "roster lists the students of the course only", path: `/instructor/students?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Amine Tazi", absent: ["Sara Idrissi"] },
+    { label: "student profile shows concept mastery (FR-040)", path: `/instructor/students?course=${csc2302}&student=${amine.id}`, as: LEILA, expect: "ok", contains: "last measured" },
+    { label: "profile shows the hint history by attempt (FR-059)", path: `/instructor/students?course=${csc2302}&student=${amine.id}`, as: LEILA, expect: "ok", contains: "requested in" },
+    { label: "profile lists what the student was given (FR-041)", path: `/instructor/students?course=${csc2302}&student=${amine.id}`, as: LEILA, expect: "ok", contains: "Given to Amine Tazi" },
+    { label: "practice can be assigned to a student or a section (FR-041)", path: `/instructor/students?course=${csc2302}&student=${amine.id}`, as: LEILA, expect: "ok", contains: "Everyone in Section A" },
+    { label: "a student is not opened through a course they do not take (FR-040)", path: `/instructor/students?course=${ir1301}&student=${amine.id}`, as: LEILA, expect: "ok", contains: "not enrolled in this course", absent: ["Amine Tazi", "Hint history"] },
+    { label: "co-instructor gets no profile data of a course not taught (NFR-08)", path: `/instructor/students?course=${csc2302}&student=${amine.id}`, as: HASSAN, expect: "ok", contains: "Principles of Accounting", absent: ["Nested loops", "Recursion", "Data Structures"] },
+    { label: "student cannot open student profiles (NFR-07)", path: `/instructor/students?course=${csc2302}&student=${amine.id}`, as: SARA, expect: "redirect", to: "/student" },
+    { label: "signed-out visitor cannot open student profiles", path: "/instructor/students", as: "anonymous", expect: "redirect", to: "/sign-in" },
+    { label: "course roster links to the student profile", path: `/instructor/courses/${csc2302}`, as: LEILA, expect: "ok", contains: "open learning profile" },
+    { label: "insights offer to assign practice (FR-041)", path: `/instructor/insights?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Assign practice" },
+    { label: "student sees assigned practice and notes (FR-041)", path: "/student/practice", as: AMINE, expect: "ok", contains: "From your instructor" },
+    { label: "student home shows open work from the instructor", path: "/student", as: AMINE, expect: "ok", contains: "for your whole section" },
+    { label: "another student's feedback note stays private (NFR-07)", path: "/student/practice", as: SARA, expect: "ok", contains: "From your instructor", absent: ["revenue recognition", "instead of multiplying"] },
   ];
 }

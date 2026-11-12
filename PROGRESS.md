@@ -14,6 +14,11 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 - Never push, merge or switch to `main`.
 - Ask before: resetting/dropping the database, deleting migrations, removing
   working features, adding a package that is not in the CLAUDE.md tech stack.
+- **UI from Phase 14 on (user's instruction, 2026-11-12):** build every screen from the
+  shared components (`src/components/shared/`, `src/components/ui/`) and Tailwind theme
+  tokens only — no one-off colors or spacing in pages — so the whole app can be restyled
+  in one place. A new visual pattern becomes a shared component first. Finished screens
+  (Phases 1–13) are not reworked for this.
 - Per phase: implement → `npm run typecheck` → `npm run lint` → `npm test`
   → `npm run build` → `npm run smoke` → update this file → commit `Phase N: <summary> (#issue)`.
 
@@ -34,7 +39,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 10 | #11 | WF-06 | Adaptive difficulty | FR-026, FR-027, FR-028 | done |
 | 11 | #12 | WF-03, WF-07 | Progress, study plan, practice log | FR-029, FR-030, FR-031, FR-032 (+ FR-011 student view) | done |
 | 12 | #13 | WF-11 | Class insights | FR-034, FR-035, FR-036, FR-037, FR-038, FR-042, FR-056, FR-061 · NFR-11, NFR-16 | done |
-| 13 | #14 | WF-12 | Student profile and hint history | FR-040, FR-041, FR-059 · NFR-08 | todo |
+| 13 | #14 | WF-12 | Student profile and hint history | FR-040, FR-041, FR-059 · NFR-08 | done |
 | 14 | #15 | WF-13 | Assignment creation | FR-043, FR-044 | todo |
 | 15 | #16 | WF-14 | Grading criteria chat | FR-045, FR-046, FR-047 · NFR-13 | todo |
 | 16 | #17 | WF-18 | Student submission | FR-048, FR-062 (+ FR-022, FR-024 on graded work) | todo |
@@ -399,4 +404,51 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   - No "Class insights" tab on the course pages; the page is reached from the menu.
   - With an assessment chosen, "% correct" means the average share of the points, because
     imported scores have no right/wrong per answer.
+- **Open question:** none.
+
+### Phase 13 (#14) — Student profile and hint history (WF-12) — done
+- **Built:** `/instructor/students` ("Students" in the instructor menu is now live):
+  - Course and section filter; "Class roster" with each student's number of Weak concepts,
+    most weak first.
+  - FR-040 — one student's concept profile in the chosen course: every published concept
+    with mastery bar, value, Strong / Okay / Weak and the date last measured, weakest first.
+  - FR-041 — "Give feedback / assign practice": a concept practice set, a feedback note, or
+    both, for the selected student or for a whole section. "Given to …" lists what was
+    given, with To do / Started / Done for the selected student, and "Withdraw".
+  - FR-059 — "Hint history": the approved hints the student asked for in this course,
+    grouped by attempt (practice session) and question, with the time of each request.
+  - Student side: "From your instructor" on `/student/practice` (everything) and on the
+    student home (practice still to do and notes of the last two weeks, at most three),
+    with a Practice / Continue / Practice again button.
+  - Entry points: student names in the course roster link to the profile; every class
+    insight has "Assign practice", which opens the form on that concept for the section.
+- **Schema:** `AssignedPractice` (migration `assigned_practice`): course, optional concept,
+  one of section or student, note, who assigned it.
+- **Rules** (`src/lib/assigned-practice.ts`):
+  - Something must be given: a concept, a note (up to 1000 characters), or both. Only
+    published concepts with approved questions can be assigned.
+  - Status is derived, never stored: Done once a practice session on the concept with at
+    least one answer ended after the practice was assigned; Started while one is open.
+  - A student is only opened through a course they are enrolled in, and only that course's
+    concepts and hints are shown; an instructor only reaches their own courses (NFR-08).
+    A student only sees what was given to them or to their own section (NFR-07).
+- **Seed:** `prisma/seed/assigned.ts` — four items: practice with a note for Amine (Done),
+  for all of CSC 2302 Section A (To do), for Sara (Started), and a note on its own from
+  Dr. Mernissi to Amine in ACC 2301.
+- **Decisions / shortcuts:**
+  - Profiles are individual records for an authorized instructor, not class statistics, so
+    the five-student minimum (NFR-11) does not apply to them.
+  - A section assignment is one row for the section: a student who joins later sees it too.
+  - "Withdraw" deletes the item; there is no edit. No reminder or email is sent for
+    assigned practice — it shows on the student's home and practice pages.
+  - The lists show the 20 most recent items.
+- **Checks:** type check, lint, 130 unit tests, 68 database tests (11 new), build, smoke
+  test 102 / 102 (15 new) against a freshly started production server of this build, no
+  errors in its log. Looked at in a browser as Dr. Benali: roster, Amine's profile, hint
+  history, then assigned practice on Binary trees with a note (confirmation, "To do") and
+  withdrew it again; no console errors from the app. The student side was not opened in a
+  browser (covered by the smoke test and database tests).
+- **Found when resuming:** the interrupted session had left its server running on port
+  3300, so the first smoke run of this session hit that old process. It was stopped, and
+  the smoke test was run again on a fresh server; only that second run is counted.
 - **Open question:** none.

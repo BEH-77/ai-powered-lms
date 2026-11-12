@@ -44,6 +44,8 @@ model User {
   assessmentFeedback AssessmentFeedback[]
   hintUsages         HintUsage[]
   reviewedInsights   Insight[]
+  assignedPractice   AssignedPractice[] @relation("AssignedTo")
+  practiceAssigned   AssignedPractice[] @relation("AssignedBy")
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -95,6 +97,7 @@ model Course {
   questions   Question[]
   sessions    PracticeSession[]
   insights    Insight[]
+  assigned    AssignedPractice[]
 }
 
 /// Which instructors may manage a course (NFR-08).
@@ -120,6 +123,7 @@ model Section {
   course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
   assessments Assessment[]
+  assigned    AssignedPractice[]
 
   @@unique([courseId, name])
 }
@@ -163,6 +167,7 @@ model Concept {
   sessions            SessionConcept[]
   assessmentFeedback  AssessmentFeedback[]
   insights            Insight[]
+  assigned            AssignedPractice[]
 
   @@unique([courseId, name])
 }
@@ -541,4 +546,32 @@ model InsightEvidence {
   question Question? @relation(fields: [questionId], references: [id], onDelete: SetNull)
 
   @@unique([insightId, position])
+}
+
+// ─── Practice and feedback given by an instructor (FR-041) ──────────────────
+
+/// A concept practice set and / or a feedback note an instructor gives to one
+/// student or to a whole section. Exactly one of sectionId and studentId is
+/// set. Whether a student has done the practice is derived from their
+/// practice sessions, never stored.
+model AssignedPractice {
+  id           String   @id @default(cuid())
+  courseId     String
+  /// The concept to practise; empty for a feedback note on its own.
+  conceptId    String?
+  sectionId    String?
+  studentId    String?
+  note         String   @default("")
+  assignedById String?
+  createdAt    DateTime @default(now())
+
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  concept    Concept? @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  section    Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  student    User?    @relation("AssignedTo", fields: [studentId], references: [id], onDelete: Cascade)
+  assignedBy User?    @relation("AssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([studentId])
+  @@index([sectionId])
+  @@index([courseId, createdAt])
 }

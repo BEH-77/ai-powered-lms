@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AssignedList } from "@/components/shared/assigned-list";
 import { PracticeButton } from "@/components/shared/practice-button";
 import {
   Card,
@@ -13,6 +14,7 @@ import {
 } from "@/components/shared/ui";
 import { requireRole } from "@/lib/authz";
 import { shortDate } from "@/lib/dates";
+import { assignedFor } from "@/server/assigned-practice";
 import { practiceOverview } from "@/server/practice";
 
 export const metadata: Metadata = { title: "Practice · Schola" };
@@ -25,7 +27,10 @@ export default async function PracticeHomePage({
 }) {
   const user = await requireRole("STUDENT");
   const query = await searchParams;
-  const { courses, sessions } = await practiceOverview(user.id);
+  const [{ courses, sessions }, assigned] = await Promise.all([
+    practiceOverview(user.id),
+    assignedFor(user.id),
+  ]);
   const open = sessions.filter((s) => !s.finished);
   const finished = sessions.filter((s) => s.finished);
 
@@ -36,6 +41,12 @@ export default async function PracticeHomePage({
 
       <div className="grid items-start gap-4 lg:grid-cols-[1.8fr_1fr]">
         <div className="space-y-4">
+          {/* FR-041: practice and feedback notes given by the instructor. */}
+          {assigned.length > 0 && (
+            <Card title="From your instructor">
+              <AssignedList items={assigned} />
+            </Card>
+          )}
           {courses.length === 0 && (
             <Card>
               <EmptyState title="No courses yet">
