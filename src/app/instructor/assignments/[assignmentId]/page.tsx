@@ -12,6 +12,7 @@ import {
   Stack,
   Subheading,
   Text,
+  WeightRow,
 } from "@/components/shared/layout";
 import { SubmitButton } from "@/components/shared/submit-button";
 import {
@@ -20,6 +21,7 @@ import {
   EmptyState,
   Field,
   Flash,
+  LinkButton,
   PageHeader,
   Pill,
   param,
@@ -45,12 +47,14 @@ import {
   getAssignmentAdmin,
   type AssignmentAdmin,
 } from "@/server/assignments";
+import { criteriaSummary } from "@/server/criteria";
 import {
   deleteDraftAction,
   publishAssignmentAction,
   saveAssignmentAction,
   unpublishAssignmentAction,
 } from "../actions";
+import { startCriteriaAction } from "./criteria/actions";
 
 export const metadata: Metadata = { title: "Assignment · Schola" };
 
@@ -61,6 +65,7 @@ const FORM = "assignment-form";
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 type Options = Awaited<ReturnType<typeof assignmentOptions>>;
+type Criteria = Awaited<ReturnType<typeof criteriaSummary>>;
 type Question = AssignmentAdmin["questions"][number];
 
 // WF-13 · Assignment creation and setup (FR-043, FR-044 · NFR-08).
@@ -77,7 +82,10 @@ export default async function AssignmentPage({
   // An assignment of a course the instructor does not teach does not exist for them.
   const assignment = await getAssignmentAdmin(user.id, assignmentId);
   if (!assignment) notFound();
-  const options = await assignmentOptions(assignment.course.id);
+  const [options, criteria] = await Promise.all([
+    assignmentOptions(assignment.course.id),
+    criteriaSummary(assignment.id),
+  ]);
   const now = new Date();
   const state = assignmentState(assignment, now);
   const flash = <Flash notice={param(query.notice)} error={param(query.error)} />;
@@ -160,7 +168,7 @@ export default async function AssignmentPage({
             </Stack>
           </Card>
           <Card title="Resources and assessment criteria">
-            <Associations assignment={assignment} options={options} />
+            <Associations assignment={assignment} options={options} criteria={criteria} />
           </Card>
         </Split>
       </>
@@ -283,7 +291,7 @@ export default async function AssignmentPage({
 
         <Stack>
           <Card title="Resources and assessment criteria">
-            <Associations assignment={assignment} options={options} editable />
+            <Associations assignment={assignment} options={options} criteria={criteria} editable />
           </Card>
           <Card title="Before you publish">
             <Stack>
@@ -297,6 +305,12 @@ export default async function AssignmentPage({
                   {missing.map((problem) => (
                     <p key={problem}>{problem}</p>
                   ))}
+                </Callout>
+              )}
+              {!criteria.approvedAt && (
+                <Callout>
+                  The grading rubric is not approved yet. You can define it now or any time before
+                  the deadline; grades are only drafted from an approved rubric.
                 </Callout>
               )}
               <form action={deleteDraftAction}>
@@ -389,10 +403,12 @@ function QuestionFields({
 function Associations({
   assignment,
   options,
+  criteria,
   editable,
 }: {
   assignment: AssignmentAdmin;
   options: Options;
+  criteria: Criteria;
   editable?: boolean;
 }) {
   const materialIds = new Set(assignment.materialIds);
@@ -495,9 +511,59 @@ function Associations({
         ))}
 
       <Subheading divider>Grading criteria</Subheading>
+      <GradingCriteria assignment={assignment} criteria={criteria} />
+    </Stack>
+  );
+}
+
+/** FR-045–047: the approved rubric, or the way into the saved criteria conversation. */
+function GradingCriteria({
+  assignment,
+  criteria,
+}: {
+  assignment: AssignmentAdmin;
+  criteria: Criteria;
+}) {
+  const href = `/instructor/assignments/${assignment.id}/criteria`;
+  if (criteria.approvedAt) {
+    return (
+      <Stack>
+        <Stack gap="sm">
+          {criteria.criteria.map((criterion) => (
+            <WeightRow key={criterion.name} label={criterion.name} weight={criterion.weight} />
+          ))}
+        </Stack>
+        <Text tone="muted" size="xs">
+          Rubric approved {dateTime(criteria.approvedAt)}.
+          {criteria.requiredConcepts.length > 0 &&
+            ` Required concepts: ${criteria.requiredConcepts.join(", ")}.`}
+        </Text>
+        <LinkButton href={href} variant="outline">
+          Review grading criteria
+        </LinkButton>
+      </Stack>
+    );
+  }
+  if (criteria.started) {
+    return (
+      <Stack>
+        <Callout tone="warning">
+          The criteria conversation has started, but the rubric is not approved yet.
+        </Callout>
+        <LinkButton href={href}>Continue grading criteria</LinkButton>
+      </Stack>
+    );
+  }
+  return (
+    <Stack>
       <Text tone="muted">
         The instructor defines acceptable answers and terms through a saved chat.
       </Text>
+      <form action={startCriteriaAction}>
+        <input type="hidden" name="courseId" value={assignment.course.id} />
+        <input type="hidden" name="assignmentId" value={assignment.id} />
+        <SubmitButton pendingLabel="Starting…">Define grading criteria</SubmitButton>
+      </form>
     </Stack>
   );
 }

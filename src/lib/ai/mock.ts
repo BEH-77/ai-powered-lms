@@ -1,4 +1,5 @@
 import { catalogConcept, catalogCourse } from "@/lib/ai/catalog";
+import { nextCriteriaQuestion, proposeRubric } from "@/lib/ai/criteria";
 import {
   asksForSolution,
   codePart,
@@ -54,6 +55,14 @@ function whereToLook(sources: SourceRange[], name: string): string {
 }
 
 export const mockAi: AiService = {
+  async nextCriteriaQuestion({ questionTypes, conceptNames, answers }) {
+    return nextCriteriaQuestion({ questionTypes, conceptNames, instructorAnswers: answers.length });
+  },
+
+  async proposeRubric(input) {
+    return proposeRubric(input);
+  },
+
   async explainLostPoints({ conceptName, earned, max }) {
     const share = max === 0 ? 1 : earned / max;
     if (share >= 0.999) return "All correct";

@@ -43,7 +43,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 12 | #13 | WF-11 | Class insights | FR-034, FR-035, FR-036, FR-037, FR-038, FR-042, FR-056, FR-061 · NFR-11, NFR-16 | done |
 | 13 | #14 | WF-12 | Student profile and hint history | FR-040, FR-041, FR-059 · NFR-08 | done |
 | 14 | #15 | WF-13 | Assignment creation | FR-043, FR-044 | done |
-| 15 | #16 | WF-14 | Grading criteria chat | FR-045, FR-046, FR-047 · NFR-13 | todo |
+| 15 | #16 | WF-14 | Grading criteria chat | FR-045, FR-046, FR-047 · NFR-13 | done |
 | 16 | #17 | WF-18 | Student submission | FR-048, FR-062 (+ FR-022, FR-024 on graded work) | todo |
 | 17 | #18 | WF-15 | Draft AI grading and review | FR-049, FR-050, FR-051, FR-052, FR-053 · NFR-05 | todo |
 | 18 | #19 | WF-16 | Grade approval and release | FR-054, FR-055 · NFR-17 | todo |
@@ -508,5 +508,62 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   the co-instructor privacy check fail (now "Homework 3"); "Apply" wrapped under its field
   (new `Toolbar`); the demo deadlines showed 22:59 (the seed now uses the app's time zone
   helper).
+- **Open question:** none.
+
+### Phase 15 (#16) — Grading criteria chat (WF-14) — done
+- **Built:** `/instructor/assignments/[assignmentId]/criteria` — the WF-14 screen, reached
+  from "Define grading criteria" on the assignment page (draft or published):
+  - FR-045 — "Grading criteria conversation": Schola asks what a correct answer must
+    contain, one question at a time (concepts → evidence or counterargument → mistakes
+    that lose points → weight of writing; a code-oriented set when at least half of the
+    questions are code). The instructor answers with "Continue criteria chat".
+  - FR-047 — every question and answer is kept with the assignment, with author and time,
+    and shown in full whenever the page is opened. Messages cannot be edited or deleted.
+  - FR-046 — "Approved grading rubric": Schola proposes weighted criteria from the
+    instructor's own answers; the instructor edits names, weights and descriptions, ticks
+    the required concepts and saves. Only a saved rubric counts as approved.
+  - The assignment page shows the approved rubric with its weights ("Review grading
+    criteria"), or the button to start.
+- **Schema:** `CriteriaMessage` (append-only, ordered by a database sequence),
+  `RubricCriterion`, `Assignment.rubricApprovedAt` / `rubricApprovedById`,
+  `AssignmentConcept.required`, enum `CriteriaAuthor` — migration `grading_criteria`.
+- **Rules:**
+  - NFR-13 — the instructor's answer is written to the database on its own, before Schola's
+    next question is produced. If that step fails, the answer stays saved and the page
+    offers "Ask Schola to continue" (tested by making the simulated AI fail).
+  - A rubric has 1–8 named criteria with whole-percent weights that add up to 100.
+    Required concepts are chosen among the concepts the assignment is associated with.
+  - Approving again replaces the rubric and never touches the conversation. If the
+    instructor answers Schola after approving, the rubric is marked "Approved ·
+    conversation continued" and the updated proposal can be loaded, but nothing changes
+    until it is saved.
+  - NFR-08 — the conversation and rubric of a course not taught are "not found".
+- **AI (mock):** `nextCriteriaQuestion` and `proposeRubric` in `src/lib/ai/criteria.ts`.
+  The proposal uses the instructor's words as the criterion descriptions; default weights
+  40 / 30 / 20 / 10 (as in the wireframe); "counterargument" in the evidence answer makes
+  it its own criterion; a percentage named for writing ("about 15%") is used and the
+  rest is rescaled; required concepts = the linked concepts the instructor named.
+- **Seed:** `prisma/seed/criteria.ts` — finished conversations with an approved rubric for
+  "Response Paper 2" and "Problem Set 3", and one that has only started ("Café case study").
+- **Decisions / shortcuts:**
+  - The conversation is started by the button (a form post), not by opening the page, so
+    viewing never writes.
+  - Criteria can be defined or changed for a draft and for a published assignment.
+    **To do in Phase 17:** decide what a rubric change means once draft grades exist.
+  - Deleting a draft assignment deletes its conversation with it.
+  - One row is offered to add a criterion per save; clearing a name removes a criterion.
+  - Publishing is not blocked by a missing rubric; the assignment page says it is missing.
+- **Fix to Phase 14 code:** saving a draft now keeps the concept links that stay (it used
+  to delete and re-create them), so "required" marks survive a re-save.
+- **Shared UI kit:** `ChatMessage`, `WeightRow`, a "wide-narrow" `Columns` variant. The
+  criteria screen contains no class names.
+- **Checks:** type check, lint, 156 unit tests, 84 database tests (7 new), build, smoke
+  test 129 / 129 (13 new) against a freshly started production server of this build, no
+  errors in its log. In a browser as Dr. Benali: the seeded conversation and rubric, then
+  on a throwaway draft: started the conversation, answered (saved, next question, empty
+  answer box), approved the proposed rubric, saw it on the assignment page, deleted the
+  draft; no console errors.
+- **Found in the browser, fixed:** criterion names were cut off in the narrow rubric card
+  (the two cards now share the width equally and the weight field is narrower).
 - **Open question:** none.
 

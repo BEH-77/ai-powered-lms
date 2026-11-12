@@ -38,10 +38,21 @@ export function Split({
   return <div className={cn("grid items-start gap-4", SPLIT_RATIO[ratio])}>{children}</div>;
 }
 
-const COLUMN_COUNT = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3" } as const;
+const COLUMN_COUNT = {
+  2: "sm:grid-cols-2",
+  3: "sm:grid-cols-3",
+  /** A wide field with a narrow one beside it, e.g. a name and a number. */
+  "wide-narrow": "grid-cols-[1fr_5.5rem]",
+} as const;
 
 /** Form fields or small blocks side by side. */
-export function Columns({ count = 2, children }: { count?: 2 | 3; children: ReactNode }) {
+export function Columns({
+  count = 2,
+  children,
+}: {
+  count?: keyof typeof COLUMN_COUNT;
+  children: ReactNode;
+}) {
   return <div className={cn("grid items-start gap-4", COLUMN_COUNT[count])}>{children}</div>;
 }
 
@@ -211,5 +222,56 @@ export function ExternalLink({ href, children }: { href: string; children: React
     >
       {children}
     </a>
+  );
+}
+
+const CHAT_TONE = {
+  schola: "border-primary/15 bg-card",
+  person: "border-primary/20 bg-primary/10",
+} as const;
+
+/** One message of a saved conversation: who wrote it, when, and the text. */
+export function ChatMessage({
+  author,
+  tone,
+  meta,
+  children,
+}: {
+  author: string;
+  tone: keyof typeof CHAT_TONE;
+  meta?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("rounded-lg border px-4 py-3 text-sm", CHAT_TONE[tone])}>
+      <p className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-semibold text-primary">{author}</span>
+        {meta && <span className="text-xs text-muted-foreground">{meta}</span>}
+      </p>
+      <div className="whitespace-pre-line">{children}</div>
+    </div>
+  );
+}
+
+/** A name with its share, e.g. a rubric criterion and its weight. */
+export function WeightRow({
+  label,
+  detail,
+  weight,
+}: {
+  label: string;
+  detail?: ReactNode;
+  weight: number;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3 text-sm">
+      <span className="min-w-0">
+        <span className="font-semibold">{label}</span>
+        {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
+      </span>
+      <span className="shrink-0 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+        {weight}%
+      </span>
+    </div>
   );
 }

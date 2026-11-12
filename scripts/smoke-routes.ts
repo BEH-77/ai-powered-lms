@@ -189,5 +189,20 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "co-instructor cannot open an assignment of a course not taught (NFR-08)", path: `/instructor/assignments/${problemSet}`, as: HASSAN, expect: "denied", absent: ["sum_list"] },
     { label: "student cannot open instructor assignments (NFR-07)", path: `/instructor/assignments/${paper}`, as: SARA, expect: "redirect", to: "/student" },
     { label: "signed-out visitor cannot open instructor assignments", path: "/instructor/assignments", as: "anonymous", expect: "redirect", to: "/sign-in" },
+
+    // ── Phase 15 · Grading criteria chat (WF-14) ──
+    { label: "criteria page", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "Grading criteria conversation" },
+    { label: "criteria conversation starts with Schola's question (FR-045)", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "Which concepts must a strong answer contain?" },
+    { label: "the instructor's answers are kept for review (FR-047)", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "Use assigned readings and one counterargument." },
+    { label: "approved rubric is shown with its criteria (FR-046)", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "Counterargument" },
+    { label: "criteria page lists the required concepts (FR-046)", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "A correct answer must show this concept." },
+    { label: "criteria page says when the rubric was approved", path: `/instructor/assignments/${problemSet}/criteria`, as: LEILA, expect: "ok", contains: "by Dr. Leila Benali" },
+    { label: "an assignment without a conversation offers to start one (FR-045)", path: `/instructor/assignments/${labDraft}/criteria`, as: LEILA, expect: "ok", contains: "Start the conversation" },
+    { label: "a started conversation waits for the instructor's answer", path: `/instructor/assignments/${cafeCase}/criteria`, as: HASSAN, expect: "ok", contains: "Continue criteria chat" },
+    { label: "assignment page shows the approved rubric (FR-046)", path: `/instructor/assignments/${paper}`, as: LEILA, expect: "ok", contains: "Review grading criteria" },
+    { label: "draft offers to define the grading criteria (FR-045)", path: `/instructor/assignments/${labDraft}`, as: LEILA, expect: "ok", contains: "Define grading criteria" },
+    { label: "co-instructor cannot open the criteria of a course not taught (NFR-08)", path: `/instructor/assignments/${paper}/criteria`, as: HASSAN, expect: "denied", absent: ["Counterargument", "assigned readings"] },
+    { label: "student cannot open grading criteria (NFR-07)", path: `/instructor/assignments/${paper}/criteria`, as: SARA, expect: "redirect", to: "/student" },
+    { label: "signed-out visitor cannot open grading criteria", path: `/instructor/assignments/${paper}/criteria`, as: "anonymous", expect: "redirect", to: "/sign-in" },
   ];
 }

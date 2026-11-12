@@ -46,7 +46,9 @@ model User {
   reviewedInsights   Insight[]
   assignedPractice   AssignedPractice[]   @relation("AssignedTo")
   practiceAssigned   AssignedPractice[]   @relation("AssignedBy")
-  assignmentsCreated Assignment[]
+  assignmentsCreated Assignment[]         @relation("AssignmentCreatedBy")
+  criteriaMessages   CriteriaMessage[]
+  rubricsApproved    Assignment[]         @relation("RubricApprovedBy")
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -597,25 +599,31 @@ enum AssignmentQuestionType {
 /// A task for one section of a course. Students only ever see PUBLISHED
 /// assignments. Whether it is open or closed is derived from dueAt.
 model Assignment {
-  id           String           @id @default(cuid())
-  courseId     String
-  sectionId    String
-  title        String
-  instructions String           @default("")
+  id                 String           @id @default(cuid())
+  courseId           String
+  sectionId          String
+  title              String
+  instructions       String           @default("")
   /// A draft may still have no deadline; a published assignment always has one.
-  dueAt        DateTime?
-  status       AssignmentStatus @default(DRAFT)
-  publishedAt  DateTime?
-  createdById  String?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  dueAt              DateTime?
+  status             AssignmentStatus @default(DRAFT)
+  publishedAt        DateTime?
+  createdById        String?
+  /// Set when an instructor approves the grading rubric (FR-046).
+  rubricApprovedAt   DateTime?
+  rubricApprovedById String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
-  course    Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  section   Section              @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  createdBy User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  questions AssignmentQuestion[]
-  materials AssignmentMaterial[]
-  concepts  AssignmentConcept[]
+  course           Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  section          Section              @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  createdBy        User?                @relation("AssignmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  rubricApprovedBy User?                @relation("RubricApprovedBy", fields: [rubricApprovedById], references: [id], onDelete: SetNull)
+  criteriaMessages CriteriaMessage[]
+  rubric           RubricCriterion[]
+  questions        AssignmentQuestion[]
+  materials        AssignmentMaterial[]
+  concepts         AssignmentConcept[]
 
   @@index([courseId, createdAt])
   @@index([sectionId, dueAt])
@@ -649,9 +657,52 @@ model AssignmentMaterial {
 model AssignmentConcept {
   assignmentId String
   conceptId    String
+  /// A correct answer must show this concept (approved with the rubric, FR-046).
+  required     Boolean @default(false)
 
   assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   concept    Concept    @relation(fields: [conceptId], references: [id], onDelete: Cascade)
 
   @@id([assignmentId, conceptId])
+}
+
+// ─── Grading criteria: saved authoring chat and approved rubric (FR-045–047) ─
+
+enum CriteriaAuthor {
+  SCHOLA
+  INSTRUCTOR
+}
+
+/// One message of the grading-criteria conversation of an assignment. Rows are
+/// only ever added, one write per message (NFR-13), and kept for later
+/// review (FR-047). `seq` gives the order.
+model CriteriaMessage {
+  id           String         @id @default(cuid())
+  seq          Int            @unique @default(autoincrement())
+  assignmentId String
+  author       CriteriaAuthor
+  /// The instructor who wrote it; empty for Schola's questions.
+  authorId     String?
+  text         String
+  createdAt    DateTime       @default(now())
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  writtenBy  User?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([assignmentId, seq])
+}
+
+/// One weighted criterion of the instructor-approved rubric (FR-046).
+model RubricCriterion {
+  id           String @id @default(cuid())
+  assignmentId String
+  position     Int
+  name         String
+  description  String @default("")
+  /// Percent of the grade; the criteria of an assignment add up to 100.
+  weight       Int
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId, position])
 }

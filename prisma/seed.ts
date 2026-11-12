@@ -9,6 +9,7 @@ import { seedActivity } from "./seed/activity";
 import { seedAssigned } from "./seed/assigned";
 import { seedAssignments } from "./seed/assignments";
 import { seedClassPractice } from "./seed/class-practice";
+import { seedCriteria } from "./seed/criteria";
 import { db } from "./seed/db";
 import { seedLearning } from "./seed/learning";
 import { seedMaterials } from "./seed/materials";
@@ -26,6 +27,7 @@ async function main() {
   const classPractice = await seedClassPractice(people);
   const assigned = await seedAssigned(people);
   const assignments = await seedAssignments(people);
+  const criteria = await seedCriteria(people);
 
   const [users, courses, enrollments, concepts, assessments] = await Promise.all([
     db.user.count(),
@@ -42,7 +44,8 @@ async function main() {
       `${scores.scores} quiz scores, ${classPractice.attempts} class practice answers in ` +
       `${classPractice.sessions} sessions, ${classPractice.insights.total} class insights ` +
       `(${classPractice.insights.created} new), ${assigned.assigned} assigned practice sets and notes, ` +
-      `${assignments.assignments} assignments (${assignments.published} published).`
+      `${assignments.assignments} assignments (${assignments.published} published), ` +
+      `${criteria.chats} criteria conversations (${criteria.messages} messages, ${criteria.rubrics} approved rubrics).`
   );
 }
 

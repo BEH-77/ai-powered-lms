@@ -42,6 +42,13 @@ export type AnswerRating = {
   feedback: string;
 };
 
+export type ProposedRubric = {
+  /** Weights are whole percentages that add up to 100. */
+  criteria: { name: string; description: string; weight: number }[];
+  /** Names of the assignment's concepts a correct answer must show. */
+  requiredConcepts: string[];
+};
+
 export type Guidance = {
   /** True when the student asked for the finished answer and was refused (FR-024). */
   refused: boolean;
@@ -128,4 +135,26 @@ export interface AiService {
     earned: number;
     max: number;
   }): Promise<string>;
+
+  /**
+   * FR-045: the next message of the grading-criteria conversation — a
+   * question asking the instructor what correct answers must contain.
+   */
+  nextCriteriaQuestion(input: {
+    questionTypes: string[];
+    conceptNames: string[];
+    /** The instructor's answers so far, oldest first. */
+    answers: string[];
+  }): Promise<string>;
+
+  /**
+   * FR-046: a weighted rubric and the required concepts, proposed from the
+   * instructor's answers. Nothing is used for grading until the instructor
+   * approves it.
+   */
+  proposeRubric(input: {
+    questionTypes: string[];
+    conceptNames: string[];
+    answers: string[];
+  }): Promise<ProposedRubric>;
 }

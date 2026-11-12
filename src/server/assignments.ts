@@ -256,9 +256,11 @@ export async function saveAssignment(
     db.assignmentMaterial.createMany({
       data: materialIds.map((materialId) => ({ assignmentId, materialId })),
     }),
-    db.assignmentConcept.deleteMany({ where: { assignmentId } }),
+    // Concepts that stay keep their "required" mark from the approved rubric (FR-046).
+    db.assignmentConcept.deleteMany({ where: { assignmentId, conceptId: { notIn: conceptIds } } }),
     db.assignmentConcept.createMany({
       data: conceptIds.map((conceptId) => ({ assignmentId, conceptId })),
+      skipDuplicates: true,
     }),
   ]);
   return { ok: true, message: "Draft saved." };
