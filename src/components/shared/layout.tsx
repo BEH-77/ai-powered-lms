@@ -95,6 +95,8 @@ const TEXT_TONE = {
   default: "text-foreground",
   muted: "text-muted-foreground",
   primary: "text-primary",
+  /** Takes the color of what it sits in, e.g. a callout. */
+  inherit: "",
 } as const;
 const TEXT_SIZE = { xs: "text-xs", sm: "text-sm", base: "text-base" } as const;
 
@@ -196,6 +198,22 @@ export function DetailList({ items }: { items: { label: string; value: ReactNode
           <dt className="font-semibold text-muted-foreground">{item.label}</dt>
           <dd className="min-w-0">{item.value}</dd>
         </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+/** Labelled counts with a line between them, e.g. how far the grading of an assignment is. */
+export function CountList({ items }: { items: { label: string; count: number }[] }) {
+  return (
+    <dl className="divide-y text-sm">
+      {items.map((item) => (
+        <div key={item.label} className="flex items-center justify-between gap-3 py-3 first:pt-0">
+          <dt className="font-semibold">{item.label}</dt>
+          <dd className="min-w-16 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+            {item.count}
+          </dd>
+        </div>
       ))}
     </dl>
   );

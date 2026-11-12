@@ -10,6 +10,56 @@ export const GRADE_STATUS_LABEL: Record<GradeStatus, string> = {
   APPROVED: "Approved",
 };
 
+// ─── Stages of a correction (FR-054, FR-055 · NFR-17) ───────────────────────
+
+/**
+ * Where a correction stands. NONE: nothing drafted yet. A released grade is an
+ * approved grade with a release time; it is the only stage a student can see.
+ */
+export type GradeStage = "NONE" | "DRAFT" | "APPROVED" | "RELEASED";
+
+export const GRADE_STAGE_LABEL: Record<Exclude<GradeStage, "NONE">, string> = {
+  DRAFT: "Draft",
+  APPROVED: "Approved",
+  RELEASED: "Released",
+};
+
+export function gradeStage(
+  grade: { status: GradeStatus; releasedAt: Date | null } | null | undefined
+): GradeStage {
+  if (!grade) return "NONE";
+  if (grade.status === "DRAFT") return "DRAFT";
+  return grade.releasedAt ? "RELEASED" : "APPROVED";
+}
+
+/** What can happen to a correction. DRAFT is done by the AI, everything else by an instructor. */
+export type GradeAction = "DRAFT" | "REVISE" | "APPROVE" | "REOPEN" | "RELEASE";
+
+const TRANSITIONS: Record<GradeStage, Partial<Record<GradeAction, GradeStage>>> = {
+  NONE: { DRAFT: "DRAFT" },
+  // Drafting again replaces an unapproved draft (after a rubric change).
+  DRAFT: { DRAFT: "DRAFT", REVISE: "DRAFT", APPROVE: "APPROVED" },
+  APPROVED: { REOPEN: "DRAFT", RELEASE: "RELEASED" },
+  // A released grade has been seen by the student: it is final in v1.
+  RELEASED: {},
+};
+
+/**
+ * The stage after an action, or null when the action is not allowed there.
+ * NFR-17: RELEASED can only be reached from APPROVED, and APPROVED only by an
+ * instructor's APPROVE — the AI's DRAFT never leads further than DRAFT.
+ */
+export function nextStage(stage: GradeStage, action: GradeAction): GradeStage | null {
+  return TRANSITIONS[stage][action] ?? null;
+}
+
+/** FR-054: the only corrections a student may be shown. */
+export function visibleToStudent(
+  grade: { status: GradeStatus; releasedAt: Date | null } | null | undefined
+): boolean {
+  return gradeStage(grade) === "RELEASED";
+}
+
 /** FR-049: drafts are made after the deadline, from an approved rubric. */
 export function draftingProblem(
   assignment: { status: "DRAFT" | "PUBLISHED"; dueAt: Date | null; rubricApprovedAt: Date | null },

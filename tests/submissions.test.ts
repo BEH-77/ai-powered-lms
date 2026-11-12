@@ -29,6 +29,9 @@ describe("student submissions (FR-048)", () => {
     assert.equal(studentAssignmentState({ dueAt: DUE }, before, before), "SUBMITTED");
     assert.equal(studentAssignmentState({ dueAt: DUE }, before, after), "CLOSED");
     assert.equal(studentAssignmentState({ dueAt: DUE }, null, after), "MISSED");
+    // A released grade shows as "Graded"; without a submission there is nothing to grade.
+    assert.equal(studentAssignmentState({ dueAt: DUE }, before, after, true), "GRADED");
+    assert.equal(studentAssignmentState({ dueAt: DUE }, null, after, true), "MISSED");
   });
 
   it("counts words", () => {

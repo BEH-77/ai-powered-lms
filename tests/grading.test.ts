@@ -11,9 +11,14 @@ import {
   MAX_GRADE_COMMENT,
   cleanCorrections,
   draftingProblem,
+  gradeStage,
+  nextStage,
   parseScore,
   splitAtExcerpt,
   sumPoints,
+  visibleToStudent,
+  type GradeAction,
+  type GradeStage,
 } from "@/lib/grading";
 
 const RUBRIC = [
@@ -300,5 +305,69 @@ describe("reviewing a correction (FR-052, FR-053)", () => {
     });
     assert.equal(splitAtExcerpt("One. Two.", "Four."), null);
     assert.equal(splitAtExcerpt("One. Two.", ""), null);
+  });
+});
+
+describe("stages of a correction (FR-054, FR-055 · NFR-17)", () => {
+  const STAGES: GradeStage[] = ["NONE", "DRAFT", "APPROVED", "RELEASED"];
+  const ACTIONS: GradeAction[] = ["DRAFT", "REVISE", "APPROVE", "REOPEN", "RELEASE"];
+  const at = new Date(Date.UTC(2026, 10, 12, 10, 0));
+
+  it("reads the stage from the stored status and release time", () => {
+    assert.equal(gradeStage(null), "NONE");
+    assert.equal(gradeStage(undefined), "NONE");
+    assert.equal(gradeStage({ status: "DRAFT", releasedAt: null }), "DRAFT");
+    assert.equal(gradeStage({ status: "APPROVED", releasedAt: null }), "APPROVED");
+    assert.equal(gradeStage({ status: "APPROVED", releasedAt: at }), "RELEASED");
+    // A release time on a draft cannot exist (the database refuses it); it would still read as a draft.
+    assert.equal(gradeStage({ status: "DRAFT", releasedAt: at }), "DRAFT");
+  });
+
+  it("allows exactly these transitions", () => {
+    const allowed = STAGES.flatMap((stage) =>
+      ACTIONS.flatMap((action) => {
+        const next = nextStage(stage, action);
+        return next ? [`${stage} --${action}--> ${next}`] : [];
+      })
+    );
+    assert.deepEqual(allowed, [
+      "NONE --DRAFT--> DRAFT",
+      "DRAFT --DRAFT--> DRAFT",
+      "DRAFT --REVISE--> DRAFT",
+      "DRAFT --APPROVE--> APPROVED",
+      "APPROVED --REOPEN--> DRAFT",
+      "APPROVED --RELEASE--> RELEASED",
+    ]);
+  });
+
+  it("never publishes a proposed grade without an instructor's approval (NFR-17)", () => {
+    // RELEASED is only reached by RELEASE from APPROVED …
+    for (const stage of STAGES) {
+      for (const action of ACTIONS) {
+        if (nextStage(stage, action) === "RELEASED") {
+          assert.deepEqual([stage, action], ["APPROVED", "RELEASE"]);
+        }
+        // … and APPROVED only by an instructor's APPROVE of a draft.
+        if (nextStage(stage, action) === "APPROVED") {
+          assert.deepEqual([stage, action], ["DRAFT", "APPROVE"]);
+        }
+      }
+    }
+    // Whatever the AI does (DRAFT, any number of times), the grade stays a draft.
+    let stage: GradeStage = "NONE";
+    for (let i = 0; i < 5; i += 1) stage = nextStage(stage, "DRAFT") ?? stage;
+    assert.equal(stage, "DRAFT");
+    assert.equal(nextStage("NONE", "RELEASE"), null);
+    assert.equal(nextStage("DRAFT", "RELEASE"), null);
+    // A released grade is final.
+    assert.deepEqual(ACTIONS.map((action) => nextStage("RELEASED", action)), [null, null, null, null, null]);
+  });
+
+  it("shows a student released grades only (FR-054)", () => {
+    assert.equal(visibleToStudent(null), false);
+    assert.equal(visibleToStudent({ status: "DRAFT", releasedAt: null }), false);
+    assert.equal(visibleToStudent({ status: "APPROVED", releasedAt: null }), false);
+    assert.equal(visibleToStudent({ status: "DRAFT", releasedAt: at }), false);
+    assert.equal(visibleToStudent({ status: "APPROVED", releasedAt: at }), true);
   });
 });

@@ -23,6 +23,8 @@ export const AMINE = "amine.tazi@schola.test"; // student: CSC 1401, CSC 2302, A
 export const SARA = "sara.idrissi@schola.test"; // student: CSC 1401, IR 1301
 export const LEILA = "leila.benali@schola.test"; // instructor: all four courses
 export const HASSAN = "hassan.mernissi@schola.test"; // instructor: ACC 2301 only
+const YASMINE = "yasmine.alaoui@schola.test"; // student: Problem Set 3 approved, not released
+const HAMZA = "hamza.bennani@schola.test"; // student: Problem Set 3 still a draft correction
 
 export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
   const course = async (code: string) =>
@@ -50,6 +52,10 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
   );
   const amineProblemSet = await db.submission.findUniqueOrThrow({
     where: { assignmentId_studentId: { assignmentId: problemSet, studentId: amine.id } },
+    select: { id: true },
+  });
+  const yasmineProblemSet = await db.submission.findFirstOrThrow({
+    where: { assignmentId: problemSet, student: { email: YASMINE } },
     select: { id: true },
   });
 
@@ -221,7 +227,7 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "open assignment can be submitted (FR-048)", path: `/student/assignments?open=${cafeCase}`, as: AMINE, expect: "ok", contains: "Submit assignment" },
     { label: "graded work offers approved hints and guidance only (FR-022, FR-024)", path: `/student/assignments?open=${cafeCase}`, as: AMINE, expect: "ok", contains: "Ask for a guiding hint", absent: ["Ask when the cafe actually delivers"] },
     { label: "closed assignment shows the student's own answers only (NFR-07)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "What you handed in", absent: ["call stack overflows", "Submit assignment"] },
-    { label: "no grade is shown before release (FR-054)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "once your instructor has reviewed and released them" },
+    { label: "no grade is shown before release (FR-054)", path: `/student/assignments?open=${problemSet}`, as: YASMINE, expect: "ok", contains: "once your instructor has reviewed and released them", absent: ["Your grade:", "Score:", "Feedback from your instructor"] },
     { label: "assignment of another course cannot be opened (NFR-07)", path: `/student/assignments?open=${paper}`, as: AMINE, expect: "ok", contains: "Assignment not available", absent: ["Realists and liberal institutionalists"] },
     { label: "draft assignment is hidden from students", path: `/student/assignments?open=${labDraft}`, as: AMINE, expect: "ok", contains: "Assignment not available", absent: ["reads ten grades"] },
     { label: "saved draft is kept, another student's submission stays private (NFR-07)", path: `/student/assignments?open=${paper}`, as: SARA, expect: "ok", contains: "Draft saved", absent: ["climate negotiations"] },
@@ -241,13 +247,30 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "a draft can be revised and approved (FR-052)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Approve correction" },
     { label: "AI score is kept next to the instructor's final score (FR-053)", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "AI score • 13.5 / 20" },
     { label: "approved correction shows the final score and can be reopened", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Final score • 12.5 / 20" },
-    { label: "approved correction is locked until reopened", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Reopen correction", absent: ["Approve correction"] },
+    { label: "approved correction is locked until reopened", path: `/instructor/grading/${problemSet}?s=${yasmineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Reopen correction", absent: ["Approve correction"] },
     { label: "no drafts before the deadline (FR-049)", path: `/instructor/grading/${paper}`, as: LEILA, expect: "ok", contains: "Draft corrections are made after the submission deadline.", absent: ["Approve correction"] },
     { label: "instructor home counts draft corrections to review", path: "/instructor", as: LEILA, expect: "ok", contains: "5 draft corrections" },
     { label: "co-instructor sees no grading of courses not taught (NFR-08)", path: "/instructor/grading", as: HASSAN, expect: "ok", contains: "Grade review", absent: ["Problem Set 3", "Response Paper 2"] },
     { label: "co-instructor cannot open corrections of a course not taught (NFR-08)", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: HASSAN, expect: "denied", absent: ["Amine Tazi", "AI score"] },
     { label: "student cannot open grade review (NFR-07)", path: `/instructor/grading/${problemSet}`, as: AMINE, expect: "redirect", to: "/student" },
     { label: "signed-out visitor cannot open grade review", path: `/instructor/grading/${problemSet}`, as: "anonymous", expect: "redirect", to: "/sign-in" },
-    { label: "approved but unreleased correction is not shown to the student (FR-054)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "What you handed in", absent: ["calls never stop", "AI score", "12.5"] },
+    { label: "a draft correction is not shown to the student (FR-054)", path: `/student/assignments?open=${problemSet}`, as: HAMZA, expect: "ok", contains: "What you handed in", absent: ["Your grade:", "Score:", "typical error", "AI score"] },
+
+    // ── Phase 18 · Grade approval and release (WF-16) ──
+    { label: "release page", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "Assignment grading status" },
+    { label: "release page counts what is ready (FR-055)", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "1 approved item ready" },
+    { label: "release page says drafts stay private (FR-054)", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "5 drafts remain private" },
+    { label: "release page lists the approved correction and offers the release", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "Release approved items", absent: ["Hamza Bennani"] },
+    { label: "release page shows what is already released", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "1 already released" },
+    { label: "review screen links to the release (FR-055)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Release grades (1 ready)" },
+    { label: "a released grade is final for the instructor", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "A released grade is final.", absent: ["Reopen correction", "Approve correction"] },
+    { label: "nothing to release before any approval", path: `/instructor/grading/${paper}/release`, as: LEILA, expect: "ok", contains: "0 approved items ready" },
+    { label: "instructor home counts approved grades to release", path: "/instructor", as: LEILA, expect: "ok", contains: "1 approved grade to release" },
+    { label: "student sees the released final score (FR-055)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "Your grade: 12.5 / 20" },
+    { label: "student sees the instructor's feedback, not the AI draft (FR-053, FR-054)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "Feedback from your instructor", absent: ["AI score", "AI rationale", "13.5", "typical error"] },
+    { label: "student's list marks the assignment as graded", path: "/student/assignments", as: AMINE, expect: "ok", contains: "Graded" },
+    { label: "co-instructor cannot open the release of a course not taught (NFR-08)", path: `/instructor/grading/${problemSet}/release`, as: HASSAN, expect: "denied", absent: ["Yasmine Alaoui", "approved item"] },
+    { label: "student cannot open the release page (NFR-07)", path: `/instructor/grading/${problemSet}/release`, as: AMINE, expect: "redirect", to: "/student" },
+    { label: "signed-out visitor cannot open the release page", path: `/instructor/grading/${problemSet}/release`, as: "anonymous", expect: "redirect", to: "/sign-in" },
   ];
 }

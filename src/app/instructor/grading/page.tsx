@@ -11,7 +11,10 @@ export const metadata: Metadata = { title: "Grade review · Schola" };
 function progress(row: GradingRow): { label: string; tone: PillTone } {
   if (!row.closed) return { label: "Open", tone: "neutral" };
   if (row.submitted === 0) return { label: "No submissions", tone: "neutral" };
-  if (row.approved === row.submitted) return { label: "All approved", tone: "green" };
+  if (row.released === row.submitted) return { label: "All released", tone: "blue" };
+  if (row.approved === row.submitted) {
+    return { label: `All approved · ${row.approved - row.released} to release`, tone: "green" };
+  }
   if (row.corrected === 0) return { label: "Not drafted yet", tone: "amber" };
   return { label: `${row.approved} of ${row.submitted} approved`, tone: "amber" };
 }

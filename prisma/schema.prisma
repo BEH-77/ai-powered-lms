@@ -49,7 +49,8 @@ model User {
   assignmentsCreated Assignment[]         @relation("AssignmentCreatedBy")
   criteriaMessages   CriteriaMessage[]
   submissions        Submission[]
-  gradesApproved     Grade[]
+  gradesApproved     Grade[]              @relation("GradeApprovedBy")
+  gradesReleased     Grade[]              @relation("GradeReleasedBy")
   rubricsApproved    Assignment[]         @relation("RubricApprovedBy")
 }
 
@@ -768,9 +769,15 @@ model Grade {
   generatedAt  DateTime    @default(now())
   approvedAt   DateTime?
   approvedById String?
+  /// Set when the instructor releases the approved grade to the student
+  /// (FR-055). The database refuses a release time on a grade that is not
+  /// approved (check constraint "Grade_released_only_when_approved", NFR-17).
+  releasedAt   DateTime?
+  releasedById String?
 
   submission Submission  @relation(fields: [submissionId], references: [id], onDelete: Cascade)
-  approvedBy User?       @relation(fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedBy User?       @relation("GradeApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  releasedBy User?       @relation("GradeReleasedBy", fields: [releasedById], references: [id], onDelete: SetNull)
   items      GradeItem[]
 }
 

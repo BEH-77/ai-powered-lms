@@ -345,7 +345,8 @@ describe("student assignments and submission (FR-048, FR-062, FR-022, FR-024)", 
       amine.map((a) => [a.title, a.state]),
       [
         ["Café case study", "ACTIVE"],
-        ["Problem Set 3", "CLOSED"],
+        // Amine's grade for Problem Set 3 is released in the demo data (Phase 18).
+        ["Problem Set 3", "GRADED"],
       ]
     );
     const problemSet = amine.find((a) => a.title === "Problem Set 3")!;

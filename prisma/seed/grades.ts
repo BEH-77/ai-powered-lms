@@ -28,6 +28,9 @@ const APPROVED: Record<string, { question: number; points: number; comment: stri
   ],
 };
 
+/** Approved corrections that are already released to the student. */
+const RELEASED = ["amine.tazi@schola.test"];
+
 export async function seedGrades(people: SeedPeople) {
   const assignment = ASSIGNMENTS.find((a) => a.key === GRADED)!;
   const chat = CRITERIA_CHATS.find((c) => c.key === GRADED)!;
@@ -50,17 +53,25 @@ export async function seedGrades(people: SeedPeople) {
 
   let drafts = 0;
   let approved = 0;
+  let released = 0;
   for (const submission of SUBMISSIONS) {
     if (submission.key !== GRADED || !submission.submitted) continue;
     const decided = APPROVED[submission.student];
     const gradeId = sid("grade", GRADED, emailKey(submission.student));
+    const approvedAt = new Date(generatedAt.getTime() + 20 * 3_600_000);
+    // FR-055: Amine's approved grade is already released, so the demo student
+    // sees a grade. Yasmine's is approved and still waits for its release.
+    const isReleased = RELEASED.includes(submission.student);
     const grade = {
       submissionId: sid("submission", GRADED, emailKey(submission.student)),
       status: decided ? ("APPROVED" as const) : ("DRAFT" as const),
       generatedAt,
-      approvedAt: decided ? new Date(generatedAt.getTime() + 20 * 3_600_000) : null,
+      approvedAt: decided ? approvedAt : null,
       approvedById: decided ? approver : null,
+      releasedAt: decided && isReleased ? new Date(approvedAt.getTime() + 2 * 3_600_000) : null,
+      releasedById: decided && isReleased ? approver : null,
     };
+    if (decided && isReleased) released += 1;
     await db.grade.upsert({ where: { id: gradeId }, update: grade, create: { id: gradeId, ...grade } });
 
     for (const [position, question] of assignment.questions.entries()) {
@@ -92,5 +103,5 @@ export async function seedGrades(people: SeedPeople) {
     if (decided) approved += 1;
     else drafts += 1;
   }
-  return { drafts, approved };
+  return { drafts, approved, released };
 }

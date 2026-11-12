@@ -31,7 +31,7 @@ import { AI_LABEL } from "@/lib/ai";
 import { QUESTION_TYPE_LABEL } from "@/lib/assignments";
 import { requireRole } from "@/lib/authz";
 import { dateTime } from "@/lib/dates";
-import { GRADE_STATUS_LABEL, MAX_GRADE_COMMENT, type GradeStatus } from "@/lib/grading";
+import { GRADE_STAGE_LABEL, MAX_GRADE_COMMENT, type GradeStage } from "@/lib/grading";
 import { getGradingView, type GradingView } from "@/server/grading";
 import {
   approveCorrectionAction,
@@ -43,7 +43,11 @@ import {
 
 export const metadata: Metadata = { title: "Review draft correction · Schola" };
 
-const STATUS_TONE: Record<GradeStatus, PillTone> = { DRAFT: "amber", APPROVED: "green" };
+const STAGE_TONE: Record<Exclude<GradeStage, "NONE">, PillTone> = {
+  DRAFT: "amber",
+  APPROVED: "green",
+  RELEASED: "blue",
+};
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 type Selected = NonNullable<GradingView["selected"]>;
@@ -201,10 +205,9 @@ export default async function GradingReviewPage({
             <Card
               title="Instructor review and approval"
               action={
-                selected?.status && (
-                  <Pill tone={STATUS_TONE[selected.status]}>
-                    {GRADE_STATUS_LABEL[selected.status]}
-                  </Pill>
+                selected &&
+                selected.stage !== "NONE" && (
+                  <Pill tone={STAGE_TONE[selected.stage]}>{GRADE_STAGE_LABEL[selected.stage]}</Pill>
                 )
               }
             >
@@ -228,6 +231,7 @@ export default async function GradingReviewPage({
                 <Text tone="muted" size="xs">
                   {counts.approved} of {counts.submitted} approved · {counts.drafts} to review
                   {counts.uncorrected > 0 ? ` · ${counts.uncorrected} not drafted` : ""}
+                  {view.release.released > 0 ? ` · ${view.release.released} released` : ""}
                 </Text>
                 <Stack gap="sm" as="ul">
                   {view.submissions.map((submission) => (
@@ -244,15 +248,26 @@ export default async function GradingReviewPage({
                               : `AI ${submission.aiScore} · final ${submission.finalScore} / ${assignment.maxPoints}`
                           }
                         />
-                        {submission.status && (
-                          <Pill tone={STATUS_TONE[submission.status]}>
-                            {GRADE_STATUS_LABEL[submission.status]}
+                        {submission.stage !== "NONE" && (
+                          <Pill tone={STAGE_TONE[submission.stage]}>
+                            {GRADE_STAGE_LABEL[submission.stage]}
                           </Pill>
                         )}
                       </RowLink>
                     </li>
                   ))}
                 </Stack>
+                {/* FR-055: approved corrections are released on their own screen (WF-16). */}
+                {counts.approved > 0 && (
+                  <LinkButton
+                    href={`/instructor/grading/${assignment.id}/release`}
+                    variant={view.release.ready > 0 ? "default" : "outline"}
+                  >
+                    {view.release.ready > 0
+                      ? `Release grades (${view.release.ready} ready)`
+                      : "Release grades"}
+                  </LinkButton>
+                )}
                 {assignment.rubric.length > 0 && (
                   <>
                     <Subheading divider>Approved rubric</Subheading>
@@ -365,15 +380,19 @@ function ReviewForm({
         <>
           <Text tone="muted">
             Approved {selected.approvedAt ? dateTime(selected.approvedAt) : ""}
-            {selected.approvedBy ? ` by ${selected.approvedBy}` : ""}. The student sees it only
-            after the grades are released.
+            {selected.approvedBy ? ` by ${selected.approvedBy}` : ""}.{" "}
+            {selected.releasedAt
+              ? `Released to the student on ${dateTime(selected.releasedAt)}. A released grade is final.`
+              : "The student sees it only after the grades are released."}
           </Text>
-          <form action={reopenCorrectionAction}>
-            {fields}
-            <SubmitButton variant="outline" pendingLabel="Reopening…">
-              Reopen correction
-            </SubmitButton>
-          </form>
+          {!selected.releasedAt && (
+            <form action={reopenCorrectionAction}>
+              {fields}
+              <SubmitButton variant="outline" pendingLabel="Reopening…">
+                Reopen correction
+              </SubmitButton>
+            </form>
+          )}
         </>
       )}
     </Stack>

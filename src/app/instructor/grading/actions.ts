@@ -6,6 +6,7 @@ import { field, withFlash } from "@/lib/flash";
 import type { CorrectionInput } from "@/lib/grading";
 import {
   draftGrades,
+  releaseGrades,
   reopenCorrection,
   saveCorrection,
   summarizeAnswer,
@@ -78,6 +79,15 @@ export async function reopenCorrectionAction(formData: FormData) {
   const submissionId = field(formData, "submissionId");
   const result = await reopenCorrection(courseId, assignmentId, submissionId);
   redirect(withFlash(pageOf(assignmentId, submissionId), flash(result)));
+}
+
+/** FR-055: release the approved corrections of the assignment; drafts stay private (FR-054). */
+export async function releaseGradesAction(formData: FormData) {
+  const courseId = field(formData, "courseId");
+  const user = await requireCourseInstructor(courseId);
+  const assignmentId = field(formData, "assignmentId");
+  const result = await releaseGrades(courseId, assignmentId, user.id);
+  redirect(withFlash(`/instructor/grading/${assignmentId}/release`, flash(result)));
 }
 
 /** FR-051: a concise summary of one answer. */

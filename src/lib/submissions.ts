@@ -14,23 +14,28 @@ export type StudentAssignmentState =
   | "ACTIVE" // open, nothing submitted yet (maybe a saved draft)
   | "SUBMITTED" // open and submitted; can still be changed
   | "CLOSED" // deadline passed, work was submitted
+  | "GRADED" // the instructor released the grade (FR-055)
   | "MISSED"; // deadline passed without a submission
 
 export const STUDENT_STATE_LABEL: Record<StudentAssignmentState, string> = {
   ACTIVE: "Active",
   SUBMITTED: "Submitted",
   CLOSED: "Closed",
+  GRADED: "Graded",
   MISSED: "Not submitted",
 };
 
 export function studentAssignmentState(
   assignment: { dueAt: Date },
   submittedAt: Date | null,
-  now: Date
+  now: Date,
+  /** True once the instructor released this student's grade. */
+  graded = false
 ): StudentAssignmentState {
   const open = now.getTime() < assignment.dueAt.getTime();
   if (open) return submittedAt ? "SUBMITTED" : "ACTIVE";
-  return submittedAt ? "CLOSED" : "MISSED";
+  if (!submittedAt) return "MISSED";
+  return graded ? "GRADED" : "CLOSED";
 }
 
 /** FR-048: answers are accepted strictly before the deadline. */

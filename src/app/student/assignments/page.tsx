@@ -53,6 +53,7 @@ const STATE_TONE: Record<StudentAssignmentState, PillTone> = {
   ACTIVE: "blue",
   SUBMITTED: "green",
   CLOSED: "neutral",
+  GRADED: "green",
   MISSED: "amber",
 };
 
@@ -108,7 +109,9 @@ export default async function StudentAssignmentsPage({
                           row.dueAt > now
                             ? `due ${dueLabel(row.dueAt, now)}`
                             : `closed ${shortDate(row.dueAt)}`
-                        }${row.hasDraft ? " · draft saved" : ""}`}
+                        }${row.hasDraft ? " · draft saved" : ""}${
+                          row.score === null ? "" : ` · ${row.score} / ${row.points}`
+                        }`}
                       />
                       <Pill tone={STATE_TONE[row.state]}>{STUDENT_STATE_LABEL[row.state]}</Pill>
                     </RowLink>
@@ -339,11 +342,23 @@ function OpenForm({ assignment }: { assignment: StudentAssignment }) {
   );
 }
 
-/** After the deadline: the student's own answers, read-only. Grades come with their release. */
+/**
+ * After the deadline: the student's own answers, read-only. The grade and the
+ * instructor's comments appear once they are approved and released (FR-054, FR-055).
+ */
 function ClosedAnswers({ assignment }: { assignment: StudentAssignment }) {
   return (
     <Stack>
-      {assignment.submittedAt ? (
+      {assignment.grade ? (
+        <Callout tone="ok">
+          <Text tone="inherit" strong>
+            Your grade: {assignment.grade.score} / {assignment.points}
+          </Text>
+          <p>
+            Reviewed and released by your instructor on {dateTime(assignment.grade.releasedAt)}.
+          </p>
+        </Callout>
+      ) : assignment.submittedAt ? (
         <Callout tone="ok">
           Submitted {dateTime(assignment.submittedAt)}. Your grade and feedback appear here once
           your instructor has reviewed and released them.
@@ -358,7 +373,16 @@ function ClosedAnswers({ assignment }: { assignment: StudentAssignment }) {
         <Panel
           key={question.id}
           title={`Question ${index + 1}`}
-          action={<QuestionHeader assignment={assignment} index={index} />}
+          action={
+            <Inline>
+              <QuestionHeader assignment={assignment} index={index} />
+              {question.grade && (
+                <Pill tone="green">
+                  Score: {question.grade.points} / {question.maxPoints}
+                </Pill>
+              )}
+            </Inline>
+          }
         >
           <Stack gap="sm">
             <Text preserve strong>
@@ -368,6 +392,12 @@ function ClosedAnswers({ assignment }: { assignment: StudentAssignment }) {
               <Text preserve>{question.answer}</Text>
             ) : (
               <Text tone="muted">No answer.</Text>
+            )}
+            {question.grade?.comment && (
+              <Callout>
+                <Text strong>Feedback from your instructor</Text>
+                <Text preserve>{question.grade.comment}</Text>
+              </Callout>
             )}
           </Stack>
         </Panel>

@@ -3,6 +3,7 @@ import { MAX_HELP_MESSAGE } from "@/lib/ai/guidance";
 import type { Guidance } from "@/lib/ai/types";
 import { totalPoints, type QuestionType } from "@/lib/assignments";
 import { db } from "@/lib/db";
+import { sumPoints, visibleToStudent } from "@/lib/grading";
 import { displayTitle } from "@/lib/materials";
 import {
   answersProblem,
@@ -16,12 +17,47 @@ import { enrolledSections } from "@/server/access";
 // A student's assignments and submissions (WF-18: FR-048, FR-062, and FR-022 /
 // FR-024 on graded work). A student only ever reaches PUBLISHED assignments
 // of a section they are enrolled in, and only their own submission (NFR-07).
-// Grades are not read here: nothing is shown before an instructor releases it.
+// A grade is read here only once it is approved and released, and then only
+// the instructor's final score and comment — never the AI's draft values
+// (FR-054, NFR-17).
+
+/** The only columns of a correction a student page may read. */
+const STUDENT_GRADE = {
+  status: true,
+  releasedAt: true,
+  items: { select: { questionId: true, finalPoints: true, finalComment: true } },
+} as const;
 
 export type Result<T = object> = ({ ok: true; message: string } & T) | { ok: false; error: string };
 
 async function sectionIdsOf(studentId: string): Promise<string[]> {
   return (await enrolledSections(studentId)).map((s) => s.sectionId);
+}
+
+/**
+ * FR-054: the grade as a student may see it — null unless an instructor
+ * approved and released it. Every student page goes through this function.
+ */
+function releasedGrade(
+  grade:
+    | {
+        status: "DRAFT" | "APPROVED";
+        releasedAt: Date | null;
+        items: { questionId: string; finalPoints: number | null; finalComment: string | null }[];
+      }
+    | null
+    | undefined
+) {
+  if (!grade || !visibleToStudent(grade)) return null;
+  return {
+    releasedAt: grade.releasedAt!,
+    score: sumPoints(grade.items.map((item) => item.finalPoints)),
+    items: grade.items.map((item) => ({
+      questionId: item.questionId,
+      points: item.finalPoints ?? 0,
+      comment: item.finalComment ?? "",
+    })),
+  };
 }
 
 export type StudentAssignmentRow = {
@@ -35,6 +71,9 @@ export type StudentAssignmentRow = {
   submittedAt: Date | null;
   /** True when answers are saved but not submitted yet. */
   hasDraft: boolean;
+  /** The released final score, or null while nothing is released. */
+  score: number | null;
+  points: number;
 };
 
 /** The published assignments of the student's sections: open ones first, by deadline. */
@@ -54,12 +93,17 @@ export async function studentAssignments(
       dueAt: true,
       courseId: true,
       course: { select: { code: true, title: true } },
-      submissions: { where: { studentId }, select: { submittedAt: true } },
+      questions: { select: { maxPoints: true } },
+      submissions: {
+        where: { studentId },
+        select: { submittedAt: true, grade: { select: STUDENT_GRADE } },
+      },
     },
   });
   const list = rows.map((row) => {
     const submission = row.submissions[0] ?? null;
     const submittedAt = submission?.submittedAt ?? null;
+    const grade = releasedGrade(submission?.grade);
     return {
       id: row.id,
       title: row.title,
@@ -67,9 +111,11 @@ export async function studentAssignments(
       courseCode: row.course.code,
       courseTitle: row.course.title,
       dueAt: row.dueAt!,
-      state: studentAssignmentState({ dueAt: row.dueAt! }, submittedAt, now),
+      state: studentAssignmentState({ dueAt: row.dueAt! }, submittedAt, now, grade !== null),
       submittedAt,
       hasDraft: submission !== null && submittedAt === null,
+      score: grade?.score ?? null,
+      points: totalPoints(row.questions),
     };
   });
   const open = (row: StudentAssignmentRow) => row.dueAt.getTime() > now.getTime();
@@ -133,6 +179,7 @@ export async function getStudentAssignment(
         submittedAt: true,
         updatedAt: true,
         answers: { select: { questionId: true, text: true } },
+        grade: { select: STUDENT_GRADE },
       },
     }),
     db.hintUsage.findMany({
@@ -148,13 +195,16 @@ export async function getStudentAssignment(
   ]);
   const submittedAt = submission?.submittedAt ?? null;
   const dueAt = assignment.dueAt!;
+  const grade = releasedGrade(submission?.grade);
   return {
     id: assignment.id,
     title: assignment.title,
     instructions: assignment.instructions,
     dueAt,
     open: isOpen(dueAt, now),
-    state: studentAssignmentState({ dueAt }, submittedAt, now),
+    state: studentAssignmentState({ dueAt }, submittedAt, now, grade !== null),
+    /** FR-055: the released final score, or null while nothing is released. */
+    grade: grade && { releasedAt: grade.releasedAt, score: grade.score },
     courseId: assignment.courseId,
     courseCode: assignment.course.code,
     courseTitle: assignment.course.title,
@@ -173,6 +223,8 @@ export async function getStudentAssignment(
         prompt: question.prompt,
         maxPoints: question.maxPoints,
         answer: submission?.answers.find((a) => a.questionId === question.id)?.text ?? "",
+        /** The instructor's released score and comment for this answer, or null. */
+        grade: grade?.items.find((item) => item.questionId === question.id) ?? null,
         /** Approved hints the student has asked for, in the order asked. */
         hints: shown,
         /** Approved hints not asked for yet. */

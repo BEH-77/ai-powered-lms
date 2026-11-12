@@ -5,15 +5,18 @@ import { createAssignment, publishAssignment, saveAssignment } from "@/server/as
 import { saveRubric } from "@/server/criteria";
 import {
   countDraftGrades,
+  countGradesToRelease,
   draftGrades,
   getGradingView,
+  getReleaseView,
   gradingOverview,
+  releaseGrades,
   reopenCorrection,
   saveCorrection,
   summarizeAnswer,
 } from "@/server/grading";
 import { getInstructorCourses, getReviewQueue } from "@/server/instructor-courses";
-import { saveSubmission } from "@/server/submissions";
+import { getStudentAssignment, saveSubmission, studentAssignments } from "@/server/submissions";
 import {
   HASSAN,
   LEILA,
@@ -373,6 +376,170 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
     assert.equal(crossed.ok, false);
   });
 
+  it("releases approved corrections only; drafts stay private (FR-054, FR-055, NFR-17)", async () => {
+    const a = await closed();
+    await draftGrades(irId, a.id, {}, a.late);
+    const ai = await itemsOf(a.sara);
+    const approve = (submissionId: string, first: string, comment: string) =>
+      saveCorrection(
+        irId,
+        a.id,
+        submissionId,
+        leilaId,
+        [
+          { questionId: a.q1, points: first, comment },
+          { questionId: a.q2, points: "4", comment: "" },
+        ],
+        { approve: true }
+      );
+    assert.equal((await approve(a.sara, "13", "Well argued.")).ok, true);
+
+    // Approved is not released: the student still sees no grade.
+    let sara = (await getStudentAssignment(saraId, a.id, a.late))!;
+    assert.equal(sara.grade, null);
+    assert.equal(sara.state, "CLOSED");
+    assert.equal(sara.questions.every((q) => q.grade === null), true);
+    assert.equal((await studentAssignments(saraId, a.late)).find((r) => r.id === a.id)!.score, null);
+
+    const before = (await getReleaseView(leilaId, a.id))!;
+    assert.deepEqual(before.counts, {
+      received: 2,
+      drafted: 2,
+      approved: 1,
+      awaiting: 1,
+      drafts: 1,
+      undrafted: 0,
+      ready: 1,
+      released: 0,
+    });
+    assert.deepEqual(
+      before.ready.map((r) => [r.studentName, r.finalScore]),
+      [["Sara Idrissi", 17]]
+    );
+    assert.equal(before.lastReleasedAt, null);
+
+    // Through a course the assignment does not belong to, nothing is released.
+    assert.deepEqual(await releaseGrades(introId, a.id, leilaId), {
+      ok: false,
+      error: "Assignment not found.",
+    });
+    assert.equal(await getReleaseView(hassanId, a.id), null);
+    assert.equal(await db.grade.count({ where: { releasedAt: { not: null }, submission: { assignmentId: a.id } } }), 0);
+
+    const releasedAt = new Date(a.late.getTime() + 3_600_000);
+    const release = await releaseGrades(irId, a.id, leilaId, releasedAt);
+    assert.equal(release.ok && release.released, 1);
+    assert.equal(release.ok && /1 approved grade of .* released to the student\. 1 draft remains private\./.test(release.message), true);
+
+    // Sara sees the instructor's final score and comment — nothing of the AI draft.
+    sara = (await getStudentAssignment(saraId, a.id, a.late))!;
+    assert.equal(sara.state, "GRADED");
+    assert.deepEqual(sara.grade, { releasedAt, score: 17 });
+    assert.deepEqual(
+      sara.questions.map((q) => q.grade && [q.grade.points, q.grade.comment]),
+      [
+        [13, "Well argued."],
+        [4, ""],
+      ]
+    );
+    const shown = JSON.stringify(sara);
+    assert.equal(shown.includes(ai[0].rationale), false);
+    assert.equal(shown.includes(ai[0].aiComment), false);
+    assert.equal(/aiPoints|aiComment|rationale|excerpt/.test(shown), false);
+    const row = (await studentAssignments(saraId, a.late)).find((r) => r.id === a.id)!;
+    assert.deepEqual([row.state, row.score, row.points], ["GRADED", 17, 20]);
+
+    // Lina's correction is still a draft: it is not released and she sees nothing.
+    const linaGrade = await db.grade.findUniqueOrThrow({ where: { submissionId: a.lina } });
+    assert.deepEqual([linaGrade.status, linaGrade.releasedAt], ["DRAFT", null]);
+    const lina = (await getStudentAssignment(linaId, a.id, a.late))!;
+    assert.equal(lina.grade, null);
+    assert.equal(lina.state, "CLOSED");
+    assert.equal(lina.questions.every((q) => q.grade === null), true);
+
+    // Nothing more to release until another correction is approved.
+    const again = await releaseGrades(irId, a.id, leilaId);
+    assert.equal(!again.ok && /No approved correction is waiting for release/.test(again.error), true);
+
+    // A released grade is final: no reopening, no revising, no redrafting.
+    const reopened = await reopenCorrection(irId, a.id, a.sara);
+    assert.deepEqual(reopened, {
+      ok: false,
+      error: "This grade is released to the student and can no longer be changed.",
+    });
+    assert.equal((await approve(a.sara, "1", "Changed")).ok, false);
+    const redraft = await draftGrades(irId, a.id, { redraft: true }, new Date(a.late.getTime() + DAY_MS));
+    assert.equal(redraft.ok && redraft.drafted, 1);
+    const saraGrade = await db.grade.findUniqueOrThrow({ where: { submissionId: a.sara } });
+    assert.deepEqual(
+      [saraGrade.status, saraGrade.releasedAt?.getTime(), saraGrade.releasedById],
+      ["APPROVED", releasedAt.getTime(), leilaId]
+    );
+    assert.equal((await itemsOf(a.sara))[0].finalPoints, 13);
+
+    const review = (await getGradingView(leilaId, a.id, a.sara, a.late))!;
+    assert.equal(review.selected!.stage, "RELEASED");
+    assert.deepEqual(review.release, { ready: 0, released: 1 });
+    assert.deepEqual(
+      review.submissions.map((s) => s.stage),
+      ["DRAFT", "RELEASED"]
+    );
+
+    // The second correction is approved and released later.
+    assert.equal((await approve(a.lina, "3", "Too short.")).ok, true);
+    const second = await releaseGrades(irId, a.id, leilaId, new Date(releasedAt.getTime() + DAY_MS));
+    assert.equal(second.ok && second.released, 1);
+    assert.equal(second.ok && /private/.test(second.message), false);
+    const after = (await getReleaseView(leilaId, a.id))!;
+    assert.deepEqual(
+      [after.counts.approved, after.counts.awaiting, after.counts.ready, after.counts.released],
+      [2, 0, 0, 2]
+    );
+    // Sara's release time did not move.
+    assert.equal(
+      (await db.grade.findUniqueOrThrow({ where: { submissionId: a.sara } })).releasedAt?.getTime(),
+      releasedAt.getTime()
+    );
+    assert.equal((await getStudentAssignment(linaId, a.id, a.late))!.grade?.score, 7);
+  });
+
+  it("the database refuses a release on a grade that is not approved (NFR-17)", async () => {
+    const a = await closed();
+    await draftGrades(irId, a.id, {}, a.late);
+    // Even a direct write cannot release a draft …
+    await assert.rejects(
+      db.grade.update({ where: { submissionId: a.lina }, data: { releasedAt: new Date() } })
+    );
+    await saveCorrection(
+      irId,
+      a.id,
+      a.sara,
+      leilaId,
+      [
+        { questionId: a.q1, points: "10", comment: "" },
+        { questionId: a.q2, points: "5", comment: "" },
+      ],
+      { approve: true }
+    );
+    assert.equal((await releaseGrades(irId, a.id, leilaId)).ok, true);
+    // … or turn a released grade back into a draft while it stays released.
+    await assert.rejects(
+      db.grade.update({ where: { submissionId: a.sara }, data: { status: "DRAFT" } })
+    );
+    const grades = await db.grade.findMany({
+      where: { submission: { assignmentId: a.id } },
+      orderBy: { submission: { student: { name: "asc" } } },
+      select: { status: true, releasedAt: true },
+    });
+    assert.deepEqual(
+      grades.map((g) => [g.status, g.releasedAt !== null]),
+      [
+        ["DRAFT", false],
+        ["APPROVED", true],
+      ]
+    );
+  });
+
   it("drafts 35 submissions of 2,000 words well inside the hour (NFR-05)", async () => {
     const course = await db.course.create({
       data: {
@@ -483,6 +650,42 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
     const queue = await getReviewQueue(courses);
     assert.equal(queue.items[0].href, "/instructor/grading");
     assert.match(queue.items[0].label, /draft corrections$/);
+    const hassanCourseIds = (await getInstructorCourses(hassanId)).map((c) => c.id);
+
+    // Phase 18: Amine's approved grade is released, Yasmine's still waits for its release.
+    assert.deepEqual([amine.stage, yasmine.stage], ["RELEASED", "APPROVED"]);
+    assert.deepEqual(view.release, { ready: 1, released: 1 });
+    assert.equal(row.released, 1);
+    const release = (await getReleaseView(leilaId, problemSet.id))!;
+    assert.deepEqual(release.counts, {
+      received: 7,
+      drafted: 7,
+      approved: 2,
+      awaiting: 5,
+      drafts: 5,
+      undrafted: 0,
+      ready: 1,
+      released: 1,
+    });
+    assert.deepEqual(
+      release.ready.map((r) => [r.studentName, r.finalScore]),
+      [["Yasmine Alaoui", 20]]
+    );
+    // (This file's own test assignments in IR 1301 may add to the count while it runs.)
+    assert.equal(await countGradesToRelease([problemSet.courseId]), 1);
+    assert.equal((await countGradesToRelease(courses.map((c) => c.id))) >= 1, true);
+    assert.equal(queue.items.some((item) => /approved grades? to release$/.test(item.label)), true);
+    assert.equal(await countGradesToRelease(hassanCourseIds), 0);
+    // Amine sees his released grade with the instructor's comment; Yasmine and Hamza see none.
+    const amineId = (await demoUser("amine.tazi@schola.test")).id;
+    const mine = (await getStudentAssignment(amineId, problemSet.id))!;
+    assert.equal(mine.grade?.score, 12.5);
+    assert.match(mine.questions[1].grade?.comment ?? "", /the calls never stop/);
+    for (const email of ["yasmine.alaoui@schola.test", "hamza.bennani@schola.test"]) {
+      const other = (await getStudentAssignment((await demoUser(email)).id, problemSet.id))!;
+      assert.equal(other.grade, null, email);
+      assert.equal(other.questions.every((q) => q.grade === null), true, email);
+    }
     // Dr. Mernissi teaches ACC 2301 only: no draft corrections are his.
     const hassanCourses = await getInstructorCourses(hassanId);
     assert.equal(await countDraftGrades(hassanCourses.map((c) => c.id)), 0);

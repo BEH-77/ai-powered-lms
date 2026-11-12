@@ -46,7 +46,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 15 | #16 | WF-14 | Grading criteria chat | FR-045, FR-046, FR-047 · NFR-13 | done |
 | 16 | #17 | WF-18 | Student submission | FR-048, FR-062 (+ FR-022, FR-024 on graded work) | done |
 | 17 | #18 | WF-15 | Draft AI grading and review | FR-049, FR-050, FR-051, FR-052, FR-053 · NFR-05 | done |
-| 18 | #19 | WF-16 | Grade approval and release | FR-054, FR-055 · NFR-17 | todo |
+| 18 | #19 | WF-16 | Grade approval and release | FR-054, FR-055 · NFR-17 | done |
 | 19 | #20 | WF-19 | Feedback review with evidence | FR-063, FR-064 (+ FR-052) | todo |
 | 20 | #21 | WF-17 | Resource coverage and course chat | FR-057, FR-058, FR-060 | todo |
 | 21 | #22 | all | Quality checks: security, privacy, accessibility, browsers, performance | NFR-01 … NFR-18 | todo |
@@ -696,3 +696,65 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
   AI 8.5), approved (moved to the next draft), opened it again (locked), reopened; no
   console errors. The demo data was then restored by re-seeding.
 - **Open question:** none.
+
+### Phase 18 (#19) — Grade approval and release (WF-16) — done
+- **Built:**
+  - `/instructor/grading/[assignmentId]/release` — the WF-16 screen, reached from "Release
+    grades" on the review screen:
+    - "Assignment grading status": Received, AI drafts generated, Approved by instructor,
+      Awaiting instructor review, Released to students, and "Review remaining n".
+    - "Release approved grades and feedback": "n approved items ready", "m drafts remain
+      private", what is already released, the students whose approved correction would be
+      released with their final score, and "Release approved items" (FR-055).
+  - Review screen (WF-15): corrections now show Draft / Approved / Released; a released one
+    says when it was released and can no longer be reopened.
+  - Student side (`/student/assignments`): once released, the assignment is "Graded" with
+    the final score in the list, "Your grade: x / y", the score of every question and
+    "Feedback from your instructor" (the approved grading comment) under each answer.
+  - Grade review list: "All approved · n to release", "All released". Instructor home:
+    "n approved grades to release" in the review queue.
+- **Schema:** `Grade.releasedAt`, `Grade.releasedById` — migration `grade_release`, which
+  also adds a hand-written check constraint `Grade_released_only_when_approved`
+  (`releasedAt IS NULL OR status = 'APPROVED'`).
+- **Rules — how FR-054 and NFR-17 are enforced, in three layers:**
+  1. One state machine (`nextStage` in `src/lib/grading.ts`): none → draft (AI) →
+     approved (instructor) → released (instructor). Released is only reachable from
+     approved; whatever the AI does, a grade stays a draft. Unit-tested over every
+     stage × action pair ("state-transition tests", the verification named by NFR-17).
+  2. The release is one conditional write that only matches approved, unreleased
+     corrections of that assignment in that course.
+  3. The database refuses a release time on a grade that is not approved, and refuses to
+     turn a released grade back into a draft — tested with direct writes.
+  - Students read a correction through one function (`releasedGrade` in
+    `src/server/submissions.ts`) that returns nothing unless the grade is released, and
+    only selects the instructor's final points and comment: the AI's score, comment,
+    rationale and excerpt are never sent to a student page (tested).
+  - NFR-08: the release page and action of a course not taught are "not found".
+- **Decisions / shortcuts:**
+  - **A released grade is final in v1:** no reopening, revising or redrafting after the
+    student has seen it (same rule as "no undo release" for assessments, Phase 8).
+  - Release is per assignment and can be repeated: each release publishes what is approved
+    at that moment; earlier release times do not move.
+  - No notification or email on release; the student sees "Graded" on the assignments page.
+  - "Feedback" is the approved grading comment per question. AI-drafted student-specific
+    feedback with its own evidence is Phase 19 (FR-063, FR-064) and must go through the
+    same approval and release.
+  - Releasing does not change mastery values (as for assessments).
+- **Seed:** Amine's approved correction of "Problem Set 3" is released (he sees 12.5 / 20
+  with the instructor's comments), Yasmine's is approved and waits for release, five are
+  drafts — so WF-16 shows "1 approved item ready · 5 drafts remain private".
+- **Shared UI kit:** `CountList` (labelled counts with dividers), `Text tone="inherit"`.
+  The release screen contains no class names.
+- **Tooling note:** with this Prisma version `prisma migrate dev` does not regenerate the
+  client; run `npm run db:generate` after a schema change.
+- **Checks:** type check, lint, 188 unit tests (4 new), 104 database tests (2 new), build,
+  smoke test 177 / 177 (15 new; three earlier checks moved from Amine to Yasmine / Hamza
+  because Amine's grade is now released) against a freshly started production server of
+  this build, no errors in its log. In a browser: the release screen as Dr. Benali,
+  "Release approved items" on Yasmine's correction (confirmation, counts updated), then as
+  Amine the released grade with scores and feedback; no console errors. The demo data was
+  restored by re-seeding.
+- **Still open from Phase 12:** released assignments in the "based on" filter of class
+  insights (FR-056) — done as a follow-up right after this phase, see below.
+- **Open question:** should an instructor be able to correct a grade after release (with
+  the student seeing that it changed)? Not in v1.

@@ -2,7 +2,7 @@ import { weakAlerts, type WeakAlert } from "@/lib/alerts";
 import { db } from "@/lib/db";
 import { canShowAggregate } from "@/lib/privacy";
 import { weakByConcept } from "@/server/class-stats";
-import { countDraftGrades } from "@/server/grading";
+import { countDraftGrades, countGradesToRelease } from "@/server/grading";
 import { countProposedInsights } from "@/server/insights";
 
 // What an instructor sees about their own courses (WF-08). Every query
@@ -159,6 +159,15 @@ export async function getReviewQueue(courses: InstructorCourse[]): Promise<Revie
     items.unshift({
       label: `${draftGrades} draft correction${draftGrades === 1 ? "" : "s"}`,
       count: draftGrades,
+      href: "/instructor/grading",
+    });
+  }
+  // Approved corrections reach the students only when they are released (FR-055).
+  const toRelease = await countGradesToRelease(courseIds);
+  if (toRelease > 0) {
+    items.push({
+      label: `${toRelease} approved grade${toRelease === 1 ? "" : "s"} to release`,
+      count: toRelease,
       href: "/instructor/grading",
     });
   }

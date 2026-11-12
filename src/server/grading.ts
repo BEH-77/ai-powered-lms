@@ -4,8 +4,10 @@ import { db } from "@/lib/db";
 import {
   cleanCorrections,
   draftingProblem,
+  gradeStage,
   sumPoints,
   type CorrectionInput,
+  type GradeStage,
   type GradeStatus,
 } from "@/lib/grading";
 
@@ -143,7 +145,10 @@ export type GradingRow = {
   submitted: number;
   /** Submissions with a correction (draft or approved). */
   corrected: number;
+  /** Approved by the instructor, released or not. */
   approved: number;
+  /** Released to the students (FR-055). */
+  released: number;
 };
 
 /** The published assignments of the given courses with how far their grading is. */
@@ -160,7 +165,7 @@ export async function gradingOverview(courseIds: string[], now = new Date()): Pr
       section: { select: { name: true } },
       submissions: {
         where: { submittedAt: { not: null } },
-        select: { grade: { select: { status: true } } },
+        select: { grade: { select: { status: true, releasedAt: true } } },
       },
     },
   });
@@ -175,6 +180,7 @@ export async function gradingOverview(courseIds: string[], now = new Date()): Pr
     submitted: row.submissions.length,
     corrected: row.submissions.filter((s) => s.grade !== null).length,
     approved: row.submissions.filter((s) => s.grade?.status === "APPROVED").length,
+    released: row.submissions.filter((s) => gradeStage(s.grade) === "RELEASED").length,
   }));
 }
 
@@ -216,6 +222,7 @@ export async function getGradingView(
             select: {
               status: true,
               generatedAt: true,
+              releasedAt: true,
               approvedAt: true,
               approvedBy: { select: { name: true } },
               items: true,
@@ -232,6 +239,7 @@ export async function getGradingView(
     id: s.id,
     studentName: s.student.name,
     status: (s.grade?.status ?? null) as GradeStatus | null,
+    stage: gradeStage(s.grade),
     aiScore: s.grade ? sumPoints(s.grade.items.map((i) => i.aiPoints)) : null,
     /** The instructor's score; equals the AI score until it is revised. */
     finalScore: s.grade ? sumPoints(s.grade.items.map((i) => i.finalPoints ?? i.aiPoints)) : null,
@@ -250,6 +258,9 @@ export async function getGradingView(
     studentEmail: chosen.student.email,
     submittedAt: chosen.submittedAt!,
     status: (chosen.grade?.status ?? null) as GradeStatus | null,
+    stage: gradeStage(chosen.grade),
+    /** When the grade was released to the student; from then on it is final. */
+    releasedAt: chosen.grade?.releasedAt ?? null,
     approvedAt: chosen.grade?.approvedAt ?? null,
     approvedBy: chosen.grade?.approvedBy?.name ?? null,
     aiScore: chosen.grade ? sumPoints(chosen.grade.items.map((i) => i.aiPoints)) : null,
@@ -300,6 +311,11 @@ export async function getGradingView(
       uncorrected: submissions.filter((s) => s.status === null).length,
       drafts: submissions.filter((s) => s.status === "DRAFT").length,
       approved: submissions.filter((s) => s.status === "APPROVED").length,
+    },
+    /** FR-055: approved corrections waiting for release, and those already released. */
+    release: {
+      ready: submissions.filter((s) => s.stage === "APPROVED").length,
+      released: submissions.filter((s) => s.stage === "RELEASED").length,
     },
     /** True when the rubric was approved again after some drafts were made. */
     rubricChanged:
@@ -389,16 +405,144 @@ export async function reopenCorrection(
   assignmentId: string,
   submissionId: string
 ): Promise<Result> {
+  const mine = { submissionId, submission: { assignmentId, assignment: { courseId } } };
+  // One conditional write: a correction released in the meantime is not touched.
   const { count } = await db.grade.updateMany({
-    where: {
-      submissionId,
-      status: "APPROVED",
-      submission: { assignmentId, assignment: { courseId } },
-    },
+    where: { ...mine, status: "APPROVED", releasedAt: null },
     data: { status: "DRAFT", approvedAt: null, approvedById: null },
   });
-  if (count === 0) return { ok: false, error: "Only an approved correction can be reopened." };
+  if (count === 0) {
+    const grade = await db.grade.findFirst({
+      where: mine,
+      select: { status: true, releasedAt: true },
+    });
+    return {
+      ok: false,
+      error:
+        gradeStage(grade) === "RELEASED"
+          ? "This grade is released to the student and can no longer be changed."
+          : "Only an approved correction can be reopened.",
+    };
+  }
   return { ok: true, message: "Correction reopened. It is a draft again." };
+}
+
+// ─── Release (WF-16: FR-054, FR-055 · NFR-17) ───────────────────────────────
+
+/**
+ * FR-055: releases the approved corrections of one assignment to their
+ * students. Drafts stay private (FR-054, NFR-17): the write only matches
+ * approved corrections, and the database refuses a release time on anything
+ * else. A released grade is final.
+ */
+export async function releaseGrades(
+  courseId: string,
+  assignmentId: string,
+  instructorId: string,
+  now = new Date()
+): Promise<Result & { released?: number }> {
+  const assignment = await db.assignment.findFirst({
+    where: { id: assignmentId, courseId },
+    select: { title: true },
+  });
+  if (!assignment) return { ok: false, error: "Assignment not found." };
+
+  const ofAssignment = { submission: { assignmentId, assignment: { courseId } } };
+  const { count } = await db.grade.updateMany({
+    where: { ...ofAssignment, status: "APPROVED", releasedAt: null },
+    data: { releasedAt: now, releasedById: instructorId },
+  });
+  if (count === 0) {
+    return {
+      ok: false,
+      error: "No approved correction is waiting for release. Approve a correction first.",
+    };
+  }
+  const drafts = await db.grade.count({ where: { ...ofAssignment, status: "DRAFT" } });
+  return {
+    ok: true,
+    message:
+      `${plural(count, "approved grade")} of “${assignment.title}” released to ` +
+      `${count === 1 ? "the student" : "the students"}.` +
+      (drafts > 0 ? ` ${plural(drafts, "draft")} ${drafts === 1 ? "remains" : "remain"} private.` : ""),
+    released: count,
+  };
+}
+
+/** The WF-16 screen: how far the grading of one assignment is, and what a release would publish. */
+export async function getReleaseView(instructorId: string, assignmentId: string) {
+  const assignment = await db.assignment.findFirst({
+    where: { id: assignmentId, course: { instructors: { some: { userId: instructorId } } } },
+    select: {
+      id: true,
+      title: true,
+      courseId: true,
+      course: { select: { code: true } },
+      section: { select: { name: true } },
+      questions: { select: { maxPoints: true } },
+      submissions: {
+        where: { submittedAt: { not: null } },
+        orderBy: { student: { name: "asc" } },
+        select: {
+          student: { select: { name: true } },
+          grade: {
+            select: {
+              status: true,
+              releasedAt: true,
+              items: { select: { finalPoints: true, aiPoints: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!assignment) return null;
+  const rows = assignment.submissions.map((s) => ({
+    studentName: s.student.name,
+    stage: gradeStage(s.grade),
+    finalScore: s.grade ? sumPoints(s.grade.items.map((i) => i.finalPoints ?? i.aiPoints)) : null,
+    releasedAt: s.grade?.releasedAt ?? null,
+  }));
+  const count = (...stages: GradeStage[]) => rows.filter((r) => stages.includes(r.stage)).length;
+  const releasedTimes = rows.flatMap((r) => (r.releasedAt ? [r.releasedAt.getTime()] : []));
+  return {
+    assignment: {
+      id: assignment.id,
+      title: assignment.title,
+      courseId: assignment.courseId,
+      courseCode: assignment.course.code,
+      sectionName: assignment.section.name,
+      maxPoints: sumPoints(assignment.questions.map((q) => q.maxPoints)),
+    },
+    counts: {
+      received: rows.length,
+      drafted: count("DRAFT", "APPROVED", "RELEASED"),
+      approved: count("APPROVED", "RELEASED"),
+      /** Not approved yet: drafts and submissions without a draft. They stay private. */
+      awaiting: count("NONE", "DRAFT"),
+      drafts: count("DRAFT"),
+      undrafted: count("NONE"),
+      /** Approved and not yet released: what "Release approved items" publishes. */
+      ready: count("APPROVED"),
+      released: count("RELEASED"),
+    },
+    /** The corrections a release would publish now, with the instructor's final score. */
+    ready: rows.filter((r) => r.stage === "APPROVED"),
+    lastReleasedAt: releasedTimes.length > 0 ? new Date(Math.max(...releasedTimes)) : null,
+  };
+}
+
+export type ReleaseView = NonNullable<Awaited<ReturnType<typeof getReleaseView>>>;
+
+/** Approved corrections not yet released, for the dashboard's review queue. */
+export async function countGradesToRelease(courseIds: string[]): Promise<number> {
+  return db.grade.count({
+    where: {
+      status: "APPROVED",
+      releasedAt: null,
+      submission: { assignment: { courseId: { in: courseIds } } },
+    },
+  });
 }
 
 /** FR-051: makes and keeps a concise summary of one student answer. */
