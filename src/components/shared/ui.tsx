@@ -40,7 +40,7 @@ export function PageHeader({
             {back.label}
           </Link>
         )}
-        <h1 className="text-[2rem] leading-tight font-semibold text-balance">{title}</h1>
+        <h1 className="text-[2.35rem] text-balance">{title}</h1>
         {subtitle && <p className="mt-1.5 text-muted-foreground">{subtitle}</p>}
         <InlayRule />
       </div>
@@ -56,6 +56,24 @@ function InlayRule() {
       <Ornament className="size-3" />
       <span className="h-px w-14 bg-gradient-to-r from-ornament/70 to-transparent" />
     </div>
+  );
+}
+
+/**
+ * Kinetic hero type: the title repeated as a huge outline, cropped by the
+ * banner's bottom edge and drifting slowly sideways (still with reduced motion).
+ * For brand surfaces (banner, sign-in panel): the outline takes their text colour.
+ * Decorative: hidden from screen readers, faint enough to leave the text at 4.5:1.
+ */
+export function TitleEcho({ text }: { text: string }) {
+  const line = `${text} · `.repeat(4);
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[0.32em] -z-10 overflow-hidden text-[7.5rem] select-none">
+      <span className="display-title motion-drift block w-max whitespace-nowrap text-transparent opacity-[0.14] [-webkit-text-stroke:1.5px_var(--sidebar-foreground)]">
+        {line}
+        {line}
+      </span>
+    </span>
   );
 }
 
@@ -104,8 +122,9 @@ function WelcomeBanner({
           </span>
         )}
       />
-      <div className="px-6 py-9 sm:px-9 sm:py-11 lg:max-w-[min(34rem,52%)]">
-        <h1 className="text-[2.15rem] leading-tight text-balance">{title}</h1>
+      <TitleEcho text={title} />
+      <div className="px-6 py-9 sm:px-9 sm:py-11 lg:max-w-[min(36rem,56%)]">
+        <h1 className="text-[clamp(2.4rem,4.2vw,3.6rem)] text-balance">{title}</h1>
         {subtitle && <p className="mt-2 text-sidebar-foreground/85">{subtitle}</p>}
         <div aria-hidden className="mt-5 flex items-center gap-2 text-sidebar-primary">
           <Ornament className="size-3" />

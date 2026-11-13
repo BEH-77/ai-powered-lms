@@ -558,7 +558,7 @@ function CoverFace({ cover, pages }: { cover: BookCover; pages: number }) {
       <h3
         data-page-heading
         tabIndex={-1}
-        className="relative mt-4 font-heading text-[2rem] leading-tight text-balance outline-none"
+        className="display-title relative mt-4 text-[2.6rem] text-balance outline-none"
       >
         {cover.title}
       </h3>

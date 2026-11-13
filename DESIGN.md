@@ -13,14 +13,24 @@ navigation of WF-01 to WF-19 stay as they are.
 | 3. Showcase pages + book prototype on one assessment | Done; waiting for review (and the style question below) |
 | 4. Roll-out to every page (+ book on all assessment flows) | Waiting for Step 3 review |
 
-## Open question (2026-11-13)
+## Style reference (2026-11-13)
 
-The user asked to match the style of a Dribbble shot ("Show" by Sava
-Stoic, an events brand identity): very heavy uppercase grotesque at poster
-scale, kinetic/cropped type, black-and-white photography, one vivid
-magenta accent, light grey grounds. Waiting for the user to say how it
-relates to the two themes (replace both, a third theme, or its type and
-photo treatment applied within both) before changing tokens.
+The user asked to match a Dribbble shot ("Show" by Sava Stoic, an events
+brand identity: very heavy uppercase grotesque at poster scale, kinetic
+cropped type, black-and-white photography, one vivid accent). Decision:
+**apply its language within both themes**, keeping each theme's colours.
+Done:
+- Display type, both themes: Archivo 900, width 112 %, capitals, tight
+  leading (`--app-font-display`; every `<h1>` and `.display-title`). Card
+  titles keep the theme serif; body text keeps the theme sans.
+- Photos: black and white with the theme accent laid over in `color`
+  mode (`--photo-filter`, `--photo-tint`, `--photo-tint-opacity`; cedar
+  in Cedar Hall, terracotta in Winter Quad), via the `photo-treated` utility.
+- Kinetic hero type: `TitleEcho`, the title as a huge outline cropped by
+  the banner edge, drifting slowly (`motion-drift`, off under reduced
+  motion); on the welcome banners and the sign-in panel.
+- Data pages stay calm: only their title changes.
+- The page backdrop keeps its colour (it sits under a 82–96 % veil).
 
 ## Decision (2026-11-13)
 
@@ -65,7 +75,9 @@ Per theme, besides colours:
 
 | Token | Cedar Hall | Winter Quad |
 |---|---|---|
+| `--app-font-display` (titles, heroes) | Archivo 900, capitals | Archivo 900, capitals |
 | `--app-font-heading` / body | Fraunces / Instrument Sans | Instrument Serif / Manrope |
+| `--photo-tint` | cedar ornament, 38 % | terracotta primary, 32 % |
 | `--heading-weight`, `--heading-size-adjust` | 600, none | 400, 0.5 |
 | `--radius` | 0.7rem | 0.3rem |
 | `--card-shadow` / `--raised-shadow` | warm low shadow | hairlines only / soft lift |

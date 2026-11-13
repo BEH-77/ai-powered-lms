@@ -22,8 +22,9 @@ const PHOTOS = {
 export type CampusPhotoName = keyof typeof PHOTOS;
 
 /**
- * One campus photo. Decorative, so it has an empty alt text. Lazy by default:
- * a photo hidden by the other theme is then never downloaded.
+ * One campus photo, in black and white with the theme's accent tint. Decorative,
+ * so it has an empty alt text. Lazy by default: a photo hidden by the other
+ * theme is then never downloaded. `className` sizes the photo's box.
  */
 export function CampusPhoto({
   name,
@@ -37,14 +38,16 @@ export function CampusPhoto({
 }) {
   const photo = PHOTOS[name];
   return (
-    <Image
-      src={photo.src}
-      width={photo.width}
-      height={photo.height}
-      sizes={sizes}
-      alt=""
-      className={cn("motion-reveal", className)}
-    />
+    <span className={cn("motion-reveal block overflow-hidden photo-treated", className)}>
+      <Image
+        src={photo.src}
+        width={photo.width}
+        height={photo.height}
+        sizes={sizes}
+        alt=""
+        className="size-full object-cover"
+      />
+    </span>
   );
 }
 

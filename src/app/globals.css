@@ -16,6 +16,7 @@
   --font-sans: var(--app-font-body);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--app-font-heading);
+  --font-display: var(--app-font-display);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -134,11 +135,17 @@
   --sidebar-border: oklch(0.37 0.045 163);
   --sidebar-ring: oklch(0.8 0.1 72);
 
-  /* Type: a scholarly serif with optical sizes over a clear sans. */
+  /* Type: page titles and heroes in a heavy grotesque, set in capitals (both
+     themes); card titles in a scholarly serif; body in a clear sans. */
+  --app-font-display: var(--font-archivo);
   --app-font-body: var(--font-instrument-sans);
   --app-font-heading: var(--font-fraunces);
   --heading-weight: 600;
   --heading-size-adjust: none;
+  /* Photos: black and white, tinted with the theme's accent (cedar here). */
+  --photo-filter: grayscale(1) contrast(1.12) brightness(1.03);
+  --photo-tint: var(--ornament);
+  --photo-tint-opacity: 0.38;
   /* Shape: soft corners, warm low light from above. */
   --radius: 0.7rem;
   --card-shadow: 0 1px 2px rgb(60 40 20 / 0.04), 0 8px 24px -14px rgb(60 40 20 / 0.16);
@@ -275,6 +282,9 @@
   --app-font-heading: var(--font-instrument-serif);
   --heading-weight: 400;
   --heading-size-adjust: 0.5;
+  /* Photos tinted with the terracotta of the roofs. */
+  --photo-tint: var(--primary);
+  --photo-tint-opacity: 0.32;
   /* Shape: crisp corners, hairlines instead of shadows. */
   --radius: 0.3rem;
   --card-shadow: 0 0 #0000;
@@ -403,7 +413,6 @@ html {
   body {
     @apply bg-background text-foreground;
   }
-  h1,
   h2 {
     font-family: var(--app-font-heading);
     font-optical-sizing: auto;
@@ -420,9 +429,42 @@ html {
  * Instrument Serif has a single 400 weight and a small x-height). Outside
  * the layers on purpose, so it wins over font-bold on older screens.
  */
-:is(h1, h2, .font-heading) {
+:is(h2, .font-heading) {
   font-weight: var(--heading-weight);
   font-size-adjust: var(--heading-size-adjust);
+}
+
+/*
+ * Display type, after the "Show" reference: every page title (the one <h1>)
+ * and the heroes, heavy and slightly wide, in capitals. Also outside the
+ * layers, so older screens that set their own heading classes follow it.
+ */
+:is(h1, .display-title) {
+  font-family: var(--app-font-display);
+  font-weight: 900;
+  font-stretch: 112%;
+  font-size-adjust: none;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+
+/* Campus photos: black and white with the theme's accent laid over in "color" mode. */
+@utility photo-treated {
+  position: relative;
+  isolation: isolate;
+  & > img {
+    filter: var(--photo-filter);
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--photo-tint);
+    mix-blend-mode: color;
+    opacity: var(--photo-tint-opacity);
+  }
 }
 
 /* Decorative pattern on brand surfaces (none in Winter Quad). */
@@ -463,6 +505,13 @@ html {
 @keyframes schola-fade {
   from {
     opacity: 0;
+  }
+}
+
+/* Kinetic hero type: an outlined echo of the title drifts slowly sideways. */
+@keyframes schola-drift {
+  to {
+    transform: translateX(-50%);
   }
 }
 
@@ -527,6 +576,9 @@ html {
   }
   .motion-pop {
     animation: schola-pop 180ms var(--motion-ease) both;
+  }
+  .motion-drift {
+    animation: schola-drift 60s linear infinite;
   }
   /* Switching theme or mode cross-fades the whole page (View Transitions). */
   ::view-transition-old(root),
