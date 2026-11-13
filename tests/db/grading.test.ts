@@ -130,6 +130,7 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
     db.feedback.findMany({
       where: { item: { grade: { submissionId } } },
       orderBy: { item: { question: { position: "asc" } } },
+      include: { item: { select: { excerpt: true } } },
     });
 
   before(async () => {
@@ -574,8 +575,8 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
       [a.q1]
     );
     const [item] = await itemsOf(a.lina);
-    assert.equal(lina[0].excerpt, item.excerpt);
-    assert.equal(THIN.includes(lina[0].excerpt) && lina[0].excerpt.length > 0, true);
+    assert.equal(lina[0].item.excerpt, item.excerpt);
+    assert.equal(THIN.includes(lina[0].item.excerpt) && lina[0].item.excerpt.length > 0, true);
     assert.deepEqual(
       [lina[0].status, lina[0].finalText, lina[0].approvedAt, lina[0].releasedAt],
       ["DRAFT", null, null, null]
@@ -713,7 +714,7 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
 
     // Lina sees the instructor's text beside the passage — nothing of the AI draft.
     const lina = (await getStudentAssignment(linaId, a.id, a.late))!;
-    assert.deepEqual(lina.questions[0].grade?.feedback, { passage: drafted.excerpt, text });
+    assert.deepEqual(lina.questions[0].grade?.feedback, { passage: drafted.item.excerpt, text });
     assert.equal(lina.questions[1].grade?.feedback, null);
     const shown = JSON.stringify(lina);
     assert.equal(shown.includes(drafted.aiText), false);
@@ -741,7 +742,7 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
     sara = (await getStudentAssignment(saraId, a.id, a.late))!;
     assert.deepEqual(
       sara.questions.find((q) => q.id === late.questionId)!.grade?.feedback,
-      { passage: late.excerpt, text: "Name the page you rely on." }
+      { passage: late.item.excerpt, text: "Name the page you rely on." }
     );
     assert.deepEqual((await getFeedbackQueue(leilaId, a.id))!.counts, {
       total,
@@ -882,6 +883,36 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
     // NFR-05 allows 60 minutes; the simulated AI needs seconds. One minute is the test's ceiling.
     assert.equal(elapsedMs < 60_000, true, `drafting took ${elapsedMs} ms`);
     console.log(`    NFR-05: 35 draft corrections of 2,000-word answers in ${elapsedMs} ms`);
+
+    // NFR-06: the class-wide report for these 35 submissions once their corrections are
+    // approved (class insights based on the assignment, FR-056), within 60 seconds.
+    const concept = await db.concept.create({
+      data: { courseId: course.id, name: "Cooperation", status: "PUBLISHED" },
+    });
+    await db.assignmentQuestion.update({
+      where: { id: assignment.questions[0].id },
+      data: { conceptId: concept.id },
+    });
+    await db.$executeRaw`
+      UPDATE "GradeItem" AS gi SET "finalPoints" = gi."aiPoints"
+      FROM "Grade" AS g JOIN "Submission" AS s ON s.id = g."submissionId"
+      WHERE gi."gradeId" = g.id AND s."assignmentId" = ${assignment.id}`;
+    await db.grade.updateMany({
+      where: { submission: { assignmentId: assignment.id } },
+      data: { status: "APPROVED", approvedAt: new Date(), approvedById: leilaId },
+    });
+    const reportStarted = Date.now();
+    const report = await getClassOverview(course.id, { assignmentId: assignment.id });
+    const reportMs = Date.now() - reportStarted;
+    assert.equal(report.work, "assignment");
+    assert.deepEqual(
+      report.weak.map((r) => [r.conceptName, r.students]),
+      [["Cooperation", 35]]
+    );
+    assert.equal(report.weak[0].percentWeak !== null && report.weak[0].percentLost !== null, true);
+    assert.equal(report.questions[0].percentCorrect !== null, true);
+    assert.equal(reportMs < 60_000, true, `report took ${reportMs} ms`);
+    console.log(`    NFR-06: class-wide report for 35 approved corrections in ${reportMs} ms`);
   });
 
   it("has the seeded corrections and counts them in the review queue", async () => {

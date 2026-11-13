@@ -115,13 +115,12 @@ export async function draftGrades(
           aiComment: draft.comment,
           rationale: draft.rationale,
           excerpt: draft.excerpt,
-          // FR-063: draft feedback for the student about the same passage.
+          // FR-063: draft feedback for the student about the same passage (the excerpt above).
           ...(draft.feedback
             ? {
                 feedback: {
                   create: {
                     category: draft.feedback.category,
-                    excerpt: draft.excerpt,
                     aiText: draft.feedback.text,
                   },
                 },

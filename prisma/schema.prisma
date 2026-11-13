@@ -820,8 +820,9 @@ enum FeedbackStatus {
   APPROVED
 }
 
-/// Feedback for one student on one answer, drafted by the AI with the line or
-/// passage it is about. The instructor edits and approves it; it reaches the
+/// Feedback for one student on one answer, drafted by the AI about the line or
+/// passage its correction rests on (GradeItem.excerpt, FR-063 — not copied
+/// here, NFR-18). The instructor edits and approves it; it reaches the
 /// student only when it is approved and released (FR-054). The database
 /// refuses a release time on feedback that is not approved (check constraint
 /// "Feedback_released_only_when_approved", NFR-17).
@@ -830,8 +831,6 @@ model Feedback {
   questionId   String
   /// The kind of issue, used to group the review queue (e.g. "Missing base case").
   category     String
-  /// The line or passage of the student's answer the feedback is about (FR-063).
-  excerpt      String
   /// The AI's draft, written once and never changed.
   aiText       String
   /// The text the instructor saved or approved (FR-064); null until then.

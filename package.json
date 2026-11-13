@@ -11,6 +11,7 @@
     "test": "node --import tsx --test \"tests/*.test.ts\"",
     "test:db": "node --import tsx --import dotenv/config --test --test-concurrency=1 \"tests/db/**/*.test.ts\"",
     "smoke": "tsx scripts/smoke.ts",
+    "load": "tsx scripts/load.ts",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

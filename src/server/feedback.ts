@@ -51,10 +51,10 @@ export async function getFeedbackQueue(
                 select: {
                   questionId: true,
                   rationale: true,
+                  excerpt: true,
                   feedback: {
                     select: {
                       category: true,
-                      excerpt: true,
                       aiText: true,
                       finalText: true,
                       status: true,
@@ -91,7 +91,7 @@ export async function getFeedbackQueue(
           answer: submission.answers.find((a) => a.questionId === question.id)?.text ?? "",
           category: feedback.category,
           /** FR-063: the line or passage of the answer the feedback is about. */
-          excerpt: feedback.excerpt,
+          excerpt: item.excerpt,
           /** Why the AI picked this passage, for the instructor. */
           rationale: item.rationale,
           aiText: feedback.aiText,

@@ -30,8 +30,10 @@ const STUDENT_GRADE = {
       questionId: true,
       finalPoints: true,
       finalComment: true,
-      // FR-063 / FR-064: the passage and the text the instructor approved — never the AI draft.
-      feedback: { select: { status: true, releasedAt: true, excerpt: true, finalText: true } },
+      // FR-063 / FR-064: the passage (a part of the student's own answer) and the text the
+      // instructor approved — never the AI's draft text, score or rationale.
+      excerpt: true,
+      feedback: { select: { status: true, releasedAt: true, finalText: true } },
     },
   },
 } as const;
@@ -55,10 +57,10 @@ function releasedGrade(
           questionId: string;
           finalPoints: number | null;
           finalComment: string | null;
+          excerpt: string;
           feedback: {
             status: "DRAFT" | "APPROVED";
             releasedAt: Date | null;
-            excerpt: string;
             finalText: string | null;
           } | null;
         }[];
@@ -80,7 +82,7 @@ function releasedGrade(
        */
       feedback:
         item.feedback && visibleToStudent(item.feedback) && item.feedback.finalText
-          ? { passage: item.feedback.excerpt, text: item.feedback.finalText }
+          ? { passage: item.excerpt, text: item.feedback.finalText }
           : null,
     })),
   };

@@ -69,6 +69,13 @@ export function ShellFrame({
 
   return (
     <div className="flex min-h-dvh flex-1">
+      {/* WCAG 2.4.1: keyboard users can jump past the menu to the page. */}
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
       {menuOpen && (
         <div
           aria-hidden
@@ -81,7 +88,9 @@ export function ShellFrame({
         id="app-sidebar"
         className={cn(
           "fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r bg-card px-3 py-6 transition-transform md:sticky md:top-0 md:h-dvh md:w-56 md:translate-x-0",
-          menuOpen ? "translate-x-0" : "-translate-x-full"
+          // Closed on a small screen, the menu is also hidden from the keyboard
+          // and screen readers, not only moved off-screen (WCAG 2.4.3).
+          menuOpen ? "translate-x-0" : "-translate-x-full max-md:invisible"
         )}
       >
         <div className="mb-9 flex items-start justify-between px-3">
@@ -148,7 +157,7 @@ export function ShellFrame({
           <div className="ml-auto shrink-0">{userSlot}</div>
         </header>
 
-        <main className="flex-1 px-4 py-8 md:px-9">
+        <main id="main" tabIndex={-1} className="flex-1 px-4 py-8 outline-none md:px-9">
           {notice}
           {children}
         </main>

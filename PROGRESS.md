@@ -49,7 +49,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 18 | #19 | WF-16 | Grade approval and release | FR-054, FR-055 · NFR-17 | done |
 | 19 | #20 | WF-19 | Feedback review with evidence | FR-063, FR-064 (+ FR-052) | done |
 | 20 | #21 | WF-17 | Resource coverage and course chat | FR-057, FR-058, FR-060 | done |
-| 21 | #22 | all | Quality checks: security, privacy, accessibility, browsers, performance | NFR-01 … NFR-18 | todo |
+| 21 | #22 | all | Quality checks: security, privacy, accessibility, browsers, performance | NFR-01 … NFR-18 | done |
 
 ## Build-wide decisions (made before Phase 2)
 - **Tests without a new package:** Node's built-in test runner (`node --test`)
@@ -930,3 +930,63 @@ Since Phase 12 this only worked for imported assessments; the to-do is now close
   removed and the demo data re-seeded.
 - **Open question:** should an accepted suggestion be tracked (for example "resource added")
   so the gap shows as handled?
+
+### Phase 21 (#22) — Quality checks across NFR-01 … NFR-18 — done
+- **Built (checks, plus the fixes they found):**
+  - `npm run smoke` now also: audits every HTML page it opens for accessibility
+    (`scripts/a11y-audit.ts`: page language, title, one `<h1>`, unique ids, labelled form
+    controls, named buttons and links, image alt text, no positive tabindex); fails when a
+    page or file route under `/student`, `/instructor` or `/api/materials` has no check that
+    someone without access is refused (found 7, now covered); checks the security headers.
+  - `npm run load` (`scripts/load.ts`) — the NFR-03 load test, see below. `LOAD_TRACE=<csv>`
+    writes every request with its start time and duration.
+  - `scripts/session-cookie.ts` — the demo-account session cookie, shared by smoke and load.
+  - Tests: `tests/contrast.test.ts` (theme colours, and NFR-10), `tests/a11y-audit.test.ts`,
+    `tests/db/performance.test.ts` (NFR-04), NFR-06 added to the NFR-05 grading test.
+- **Fixes found by the checks:**
+  - Form field borders were 1.53:1 against the card (WCAG 1.4.11 asks 3:1): the `--input`
+    theme token is darker (one place, every field).
+  - "Skip to content" link and `<main id="main">` (WCAG 2.4.1); the closed mobile menu is
+    hidden from the keyboard and screen readers, not only moved off-screen (2.4.3).
+  - Security headers on every response (`next.config.ts`): nosniff, frame DENY, referrer
+    policy, permissions policy; HSTS from the production server only.
+  - NFR-18: `Feedback.excerpt` duplicated `GradeItem.excerpt` (same key; all 13 rows were
+    identical). Column dropped (migration `feedback_excerpt_from_item`); feedback reads the
+    passage from its correction.
+- **NFR by NFR** (numbers from this build on this machine, simulated AI):
+  | NFR | How it is checked | Result |
+  |---|---|---|
+  | 01, 02 Usability | Observed usability test with first-time users | **Not done here** — needs 5 students and 5 instructors (team task) |
+  | 03 Screens ≤ 3 s, 100 users | `npm run load` against `next start` | **Met**: 1,800 screens, 95th percentile 126 ms, slowest 510 ms, 100% within 3 s |
+  | 04 300-word feedback ≤ 10 s | DB test: 100 concurrent check answers | **Met**: 95th percentile ~2.1 s (mock AI; a real model adds its own time) |
+  | 05 35 corrections ≤ 60 min | DB test: 35 × 2,000 words | **Met**: ~0.5 s (mock AI) |
+  | 06 Class report ≤ 60 s | DB test: insights on 35 approved corrections | **Met**: 14 ms |
+  | 07, 08 Authorization | Smoke (every protected route has a refusal check) + DB tests per phase | **Met**: 260 / 260 smoke checks |
+  | 09 TLS ≥ 1.2 | HSTS header in production; TLS itself is the hosting's job | **Partly**: v1 runs on localhost over HTTP; TLS to be configured at deployment |
+  | 10 Password hashing | Test: no password column, no credentials provider | **Met by design**: no passwords stored (email link, 15-minute expiry) |
+  | 11 Small groups | DB tests and smoke since Phase 2 (ACC 2301, 4 students) | **Met** |
+  | 12 99% availability | Monthly monitoring of production | **Not verifiable in v1** (no production deployment) |
+  | 13 No lost writes | DB tests of Phases 15 and 17 (AI fails after the save) | **Met** |
+  | 14 WCAG 2.1 AA | Automated audit on 43 pages + contrast test | **Automated part met**; a manual screen-reader / keyboard pass is still a team task |
+  | 15 Browsers, ≥ 360 px | Browser / viewport matrix | **Not done here**: Chrome could not be narrowed from this session (window resize and pop-ups had no effect); Firefox, Safari, Edge not available to the agent |
+  | 16 Evidence in ≤ 2 actions | Smoke checks of Phases 12, 17, 19 (evidence on the same screen) | **Met** |
+  | 17 Approval before release | State-transition tests and DB constraint (Phase 18, 19) | **Met** |
+  | 18 Third normal form | Schema review of every model | **Met** after the `Feedback.excerpt` fix; derived values (ratings, status, levels) are never stored |
+- **NFR-03 decision (user, 2026-11-13):** an "active user" reads each screen for 5–15 s
+  (random, seeded) before opening the next, and the 100 users start within 10 s. The script
+  also prints, for information only, the same users with no pause at all: one `next start`
+  process then renders ~18–49 screens per second depending on warm-up, and only 54–76% come
+  back within 3 s. More traffic than the reference load means more server processes.
+  Seen along the way: each screen costs ~60–100 ms of server CPU, mostly rendering (data
+  ~12 ms, session ~5 ms); the server grows to ~750 MB under load.
+- **Found when resuming:** the interrupted session had left its server running on port 3300
+  (stopped first). Its smoke run had 8 failures: the 7 routes above, and an audit false
+  positive — React streams part of a row link (`<template id="P:n">` filled from
+  `<div hidden id="S:n">`), which the audit now resolves like the browser.
+  My first version of the load test's random generator started all 100 users in the same
+  instant (fixed; it was the cause of an apparent failure at the reference load).
+- **Checks:** type check, lint, 218 unit tests, 115 database tests, build, smoke test
+  260 / 260 (225 page checks, 43 pages audited) against a freshly started production server,
+  no errors in its log; load test as above.
+- **Open questions:** who runs the usability tests (NFR-01, NFR-02) and the browser matrix
+  (NFR-15) before submission; where v1 is deployed (TLS, NFR-09; monitoring, NFR-12).

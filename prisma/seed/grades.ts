@@ -129,7 +129,6 @@ export async function seedGrades(people: SeedPeople) {
       const reviewed = FEEDBACK_APPROVED[submission.student];
       const row = {
         category: draft.feedback.category,
-        excerpt: draft.excerpt,
         aiText: draft.feedback.text,
         finalText: reviewed ? (reviewed.edits[position] ?? draft.feedback.text) : null,
         status: reviewed ? ("APPROVED" as const) : ("DRAFT" as const),

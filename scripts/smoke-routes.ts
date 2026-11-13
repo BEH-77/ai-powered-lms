@@ -325,5 +325,14 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "an assignment of another course is ignored in class insights (NFR-08)", path: `/instructor/insights?course=${acc2301}&assessment=assignment:${problemSet}`, as: HASSAN, expect: "ok", contains: "Class performance insights", absent: ["Problem Set 3", "of the points lost"] },
     { label: "assignment page shows the concept a question tests (FR-056)", path: `/instructor/assignments/${problemSet}`, as: LEILA, expect: "ok", contains: "Concept tested: Nested loops" },
     { label: "assignment draft offers the concept tested per question (FR-056)", path: `/instructor/assignments/${labDraft}`, as: LEILA, expect: "ok", contains: "Concept tested (optional)" },
+
+    // ── Phase 21 · every protected route refuses someone (NFR-07, NFR-08) ──
+    { label: "instructor cannot open the student course list", path: "/student/courses", as: LEILA, expect: "redirect", to: "/instructor" },
+    { label: "signed-out visitor cannot open student progress", path: "/student/progress", as: "anonymous", expect: "redirect", to: "/sign-in" },
+    { label: "instructor cannot open student settings", path: "/student/settings", as: LEILA, expect: "redirect", to: "/instructor" },
+    { label: "student cannot open the instructor course list", path: "/instructor/courses", as: AMINE, expect: "redirect", to: "/student" },
+    { label: "assessments of a course not taught are refused (NFR-08)", path: `/instructor/courses/${csc2302}/assessments`, as: HASSAN, expect: "denied", absent: ["Add an assessment", "Quiz 2"] },
+    { label: "student cannot open the grade review list", path: "/instructor/grading", as: SARA, expect: "redirect", to: "/student" },
+    { label: "signed-out visitor cannot open instructor settings", path: "/instructor/settings", as: "anonymous", expect: "redirect", to: "/sign-in" },
   ];
 }
