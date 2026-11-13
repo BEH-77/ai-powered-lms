@@ -10,6 +10,7 @@ import { seedAssigned } from "./seed/assigned";
 import { seedAssignments } from "./seed/assignments";
 import { seedClassPractice } from "./seed/class-practice";
 import { seedCriteria } from "./seed/criteria";
+import { seedCourseChat } from "./seed/course-chat";
 import { seedGrades } from "./seed/grades";
 import { db } from "./seed/db";
 import { seedLearning } from "./seed/learning";
@@ -32,6 +33,8 @@ async function main() {
   const criteria = await seedCriteria(people);
   const submissions = await seedSubmissions(people);
   const grades = await seedGrades(people);
+  // Last: its answers are made from the statistics seeded above.
+  const courseChat = await seedCourseChat(people);
 
   const [users, courses, enrollments, concepts, assessments] = await Promise.all([
     db.user.count(),
@@ -52,7 +55,8 @@ async function main() {
       `${criteria.chats} criteria conversations (${criteria.messages} messages, ${criteria.rubrics} approved rubrics), ` +
       `${submissions.submitted} submissions and ${submissions.drafts} saved drafts, ` +
       `${grades.drafts} draft corrections and ${grades.approved} approved (${grades.released} released), ` +
-      `${grades.feedback.drafts} feedback drafts, ${grades.feedback.approved} approved and ${grades.feedback.released} released.`
+      `${grades.feedback.drafts} feedback drafts, ${grades.feedback.approved} approved and ${grades.feedback.released} released, ` +
+      `${courseChat.messages} course chat messages.`
   );
 }
 

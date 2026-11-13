@@ -1,4 +1,5 @@
 import { catalogConcept, catalogCourse } from "@/lib/ai/catalog";
+import { answerCourseQuestion, suggestAddition } from "@/lib/ai/course-assistant";
 import { nextCriteriaQuestion, proposeRubric } from "@/lib/ai/criteria";
 import { draftCorrection, summarizeAnswer } from "@/lib/ai/grading";
 import {
@@ -70,6 +71,18 @@ export const mockAi: AiService = {
 
   async summarizeAnswer(input) {
     return summarizeAnswer(input);
+  },
+
+  async suggestResourceAddition(input) {
+    // Without a saved class insight, the simulated AI uses what it knows about a demo concept.
+    return suggestAddition({
+      ...input,
+      misconception: input.misconception ?? catalogConcept(input.concept.name)?.misconception ?? null,
+    });
+  },
+
+  async answerCourseQuestion(input) {
+    return answerCourseQuestion(input);
   },
 
   async explainLostPoints({ conceptName, earned, max }) {

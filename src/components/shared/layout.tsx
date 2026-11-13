@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -240,6 +241,18 @@ export function ExternalLink({ href, children }: { href: string; children: React
     >
       {children}
     </a>
+  );
+}
+
+/** A text link to another page of the app, e.g. the evidence behind an answer. */
+export function TextLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline"
+    >
+      {children}
+    </Link>
   );
 }
 

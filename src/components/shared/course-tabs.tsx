@@ -8,6 +8,7 @@ const TABS = [
   { key: "materials", label: "Materials and concepts", path: "/materials" },
   { key: "questions", label: "Question review", path: "/questions" },
   { key: "assessments", label: "Assessments", path: "/assessments" },
+  { key: "assistant", label: "Teaching assistant", path: "/assistant" },
 ] as const;
 
 export type CourseTab = (typeof TABS)[number]["key"];

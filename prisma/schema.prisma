@@ -53,6 +53,7 @@ model User {
   gradesReleased     Grade[]              @relation("GradeReleasedBy")
   feedbackApproved   Feedback[]           @relation("FeedbackApprovedBy")
   rubricsApproved    Assignment[]         @relation("RubricApprovedBy")
+  courseChat         CourseChatMessage[]
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -106,6 +107,7 @@ model Course {
   insights    Insight[]
   assigned    AssignedPractice[]
   assignments Assignment[]
+  chat        CourseChatMessage[]
 }
 
 /// Which instructors may manage a course (NFR-08).
@@ -179,6 +181,7 @@ model Concept {
   assigned            AssignedPractice[]
   assignments         AssignmentConcept[]
   assignmentQuestions AssignmentQuestion[]
+  chatMessages        CourseChatMessage[]
 
   @@unique([courseId, name])
 }
@@ -842,4 +845,34 @@ model Feedback {
   approvedBy User?     @relation("FeedbackApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
 
   @@id([gradeId, questionId])
+}
+
+// ─── Course chat (WF-17: FR-060) ────────────────────────────────────────────
+
+/// One message of an instructor's conversation with Schola about one course.
+/// Append-only and ordered by `seq`. Each instructor of a course has their own
+/// conversation. Schola's answers are built from the course's saved statistics
+/// and evidence; they never name a student.
+model CourseChatMessage {
+  id        String         @id @default(cuid())
+  seq       Int            @unique @default(autoincrement())
+  courseId  String
+  /// The instructor whose conversation this message belongs to.
+  userId    String
+  author    CriteriaAuthor
+  text      String
+  /// Schola's answers only: the finding in one line, shown first.
+  headline  String?
+  /// Schola's answers only: a link to the evidence behind the answer.
+  linkLabel String?
+  linkHref  String?
+  /// The concept the answer was about, so a follow-up can refer to it.
+  conceptId String?
+  createdAt DateTime       @default(now())
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  concept Concept? @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+
+  @@index([courseId, userId, seq])
 }

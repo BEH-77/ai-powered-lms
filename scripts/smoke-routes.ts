@@ -302,6 +302,22 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "student cannot open the feedback queue (NFR-07)", path: feedbackQueue, as: AMINE, expect: "redirect", to: "/student" },
     { label: "signed-out visitor cannot open the feedback queue", path: feedbackQueue, as: "anonymous", expect: "redirect", to: "/sign-in" },
 
+    // ── Phase 20 · Resource coverage and course chat (WF-17) ──
+    { label: "course teaching assistant", path: `/instructor/courses/${csc2302}/assistant`, as: LEILA, expect: "ok", contains: "Inspect content gaps using evidence" },
+    { label: "course pages have a teaching assistant tab", path: `/instructor/courses/${csc2302}`, as: LEILA, expect: "ok", contains: "Teaching assistant" },
+    { label: "coverage compares an assignment's concepts with the resources (FR-057)", path: `/instructor/courses/${csc2302}/assistant`, as: LEILA, expect: "ok", contains: "Lecture 07 - Algorithm analysis, slides 4–9" },
+    { label: "coverage names the gap it found (FR-057)", path: `/instructor/courses/${csc2302}/assistant`, as: LEILA, expect: "ok", contains: "Explained, but without applied material" },
+    { label: "coverage suggests an addition to the resources (FR-058)", path: `/instructor/courses/${csc2302}/assistant`, as: LEILA, expect: "ok", contains: "Add an applied example on Time complexity" },
+    { label: "suggested improvements can be reviewed on their own (FR-058)", path: `/instructor/courses/${csc2302}/assistant?assignment=${problemSet}&show=gaps`, as: LEILA, expect: "ok", contains: "Add a course resource", absent: ["Exercise sheet 4, pages 4–5"] },
+    { label: "course chat shows the saved conversation (FR-060)", path: `/instructor/courses/${csc2302}/assistant`, as: LEILA, expect: "ok", contains: "4 of 8 students made this error." },
+    { label: "course chat answers from earlier graded work (FR-060)", path: `/instructor/courses/${csc2302}/assistant`, as: LEILA, expect: "ok", contains: "2 of 5 students were weak on Nested loops in Problem Set 3." },
+    { label: "course chat links to the anonymized evidence (NFR-16)", path: `/instructor/courses/${csc2302}/assistant`, as: LEILA, expect: "ok", contains: "View 3 highlighted, anonymized answers", absent: ["Amine Tazi", "Hamza Bennani"] },
+    { label: "small course offers no class-statistics question (NFR-11)", path: `/instructor/courses/${acc2301}/assistant`, as: HASSAN, expect: "ok", contains: "Café case study", absent: ["Why are students missing", "4 of 8 students"] },
+    { label: "a conversation belongs to its instructor", path: `/instructor/courses/${acc2301}/assistant`, as: LEILA, expect: "ok", contains: "Ask Schola about this course", absent: ["4 of 8 students made this error."] },
+    { label: "co-instructor cannot open the assistant of a course not taught (NFR-08)", path: `/instructor/courses/${csc2302}/assistant`, as: HASSAN, expect: "denied", absent: ["Problem Set 3", "made this error"] },
+    { label: "student cannot open the course assistant (NFR-07)", path: `/instructor/courses/${csc2302}/assistant`, as: AMINE, expect: "redirect", to: "/student" },
+    { label: "signed-out visitor cannot open the course assistant", path: `/instructor/courses/${csc2302}/assistant`, as: "anonymous", expect: "redirect", to: "/sign-in" },
+
     // ── FR-056 follow-up · assignment statistics in class insights ──
     { label: "class insights offer a graded assignment as basis (FR-056)", path: `/instructor/insights?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Problem Set 3 · Section A · assignment, approved grades" },
     { label: "class insights show the concepts on which marks were lost in an assignment (FR-056)", path: `/instructor/insights?course=${csc2302}&assessment=assignment:${problemSet}`, as: LEILA, expect: "ok", contains: "28% of the points lost on average" },

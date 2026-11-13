@@ -48,7 +48,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 17 | #18 | WF-15 | Draft AI grading and review | FR-049, FR-050, FR-051, FR-052, FR-053 · NFR-05 | done |
 | 18 | #19 | WF-16 | Grade approval and release | FR-054, FR-055 · NFR-17 | done |
 | 19 | #20 | WF-19 | Feedback review with evidence | FR-063, FR-064 (+ FR-052) | done |
-| 20 | #21 | WF-17 | Resource coverage and course chat | FR-057, FR-058, FR-060 | todo |
+| 20 | #21 | WF-17 | Resource coverage and course chat | FR-057, FR-058, FR-060 | done |
 | 21 | #22 | all | Quality checks: security, privacy, accessibility, browsers, performance | NFR-01 … NFR-18 | todo |
 
 ## Build-wide decisions (made before Phase 2)
@@ -865,3 +865,68 @@ Since Phase 12 this only worked for imported assessments; the to-do is now close
   (AI draft shown under it), approved (locked, "waits for this student's correction"),
   reopened; no console errors. The demo data was then restored by re-seeding.
 - **Open question:** should the instructor be able to rename or merge the AI's categories?
+
+### Phase 20 (#21) — Resource coverage and course chat (WF-17) — done
+- **Built:** `/instructor/courses/[courseId]/assistant` — the WF-17 screen, a new
+  "Teaching assistant" tab on every instructor course page:
+  - "Resource coverage comparison" (FR-057): choose an assignment of the course; for each
+    concept it covers, "Assignment topic", "Covered source" (the mapped resources with their
+    slide or page range, each opening the file at that page, and "not linked to this
+    assignment" where that applies), "Gap identified" and "Suggested improvement" (FR-058),
+    plus one line of class evidence for the concept. A summary names the concepts no course
+    resource covers. "Review suggested improvements" shows only the concepts with a gap.
+  - "Ask Schola about this course" (FR-060): a saved conversation per instructor and
+    course. Each answer has a one-line finding, the details, and a link to where the
+    evidence can be inspected (class insights on the right work, the coverage comparison,
+    Students). One-click questions when the conversation is empty; "Clear conversation".
+- **Schema:** `CourseChatMessage` (course, instructor, author, text, headline, link, the
+  concept the answer was about; append-only, ordered by a database sequence) — migration
+  `course_chat`. The comparison stores nothing: it is computed from the concept ↔ resource
+  mapping (Phase 5) and the assignment's resources and concepts (FR-044) on every view.
+- **Rules** (`src/lib/coverage.ts`, `src/server/course-assistant.ts`):
+  - Gaps, most serious first: **no course resource covers the concept** (the FR-057 list);
+    **covered in the course, but by no resource linked to the assignment**; **explained,
+    but without applied material** (no exercise, lab, case study, problem set … among its
+    resources, recognised by file name). Only processed resources count.
+  - The chat answers only from the course's saved data: current mastery per concept, class
+    insights that were not dismissed (with their anonymized evidence), the statistics of
+    imported assessments and of assignments with approved grades (the same numbers as class
+    insights, FR-056), and the coverage gaps.
+  - NFR-11: for a course under five students no class number is read at all; the chat says
+    the statistics are hidden and still answers about resources. Graded work under five
+    students stays "hidden" per piece. No question naming a concept is suggested there.
+  - The chat never names a student: a question about one person ("How is Amine doing?",
+    "who …", "which students …") is answered with a pointer to Students (WF-12).
+  - NFR-08: a course not taught is "not found"; a conversation is read, written and
+    cleared only by its own instructor. The question and its answer are saved in one
+    transaction; if the AI fails nothing is saved and the page says to ask again.
+- **AI (mock):** `src/lib/ai/course-assistant.ts` — `suggestAddition` (FR-058, wording per
+  gap kind, naming the typical error from the class insight or the demo catalogue) and
+  `answerCourseQuestion` (FR-060): recognises the concept a question names (word forms
+  included), questions about resources, earlier graded work ("what about earlier
+  assignments?" continues with the concept of the previous answer and shows the trend),
+  the weakest concepts, and one person. Every number comes from the facts it is given.
+  Deterministic.
+- **Seed:** `prisma/seed/course-chat.ts` — Dr. Benali's CSC 2302 conversation from the
+  wireframe ("Why are students missing nested-loop complexity?" → "4 of 8 students made this
+  error." and a follow-up about earlier work), answered by the same code from the seeded
+  statistics. Re-seeding puts these four messages back; messages added in the app stay.
+  Demo coverage: Problem Set 3 has one gap (Time complexity: lecture only), Response Paper 2
+  two, Café case study one, Lab 4 report none.
+- **Shared UI kit:** `TextLink` (in-app text link) and `PromptButton` (a one-click
+  question). The screen contains no class names.
+- **Decisions / shortcuts:**
+  - "Applied material" is judged from the file name; a real model would read the files.
+  - The chat recognises a fixed set of question kinds; anything else gets a short list of
+    what it can answer. It does not remember more than the last concept discussed.
+  - Suggestions are proposals only: nothing is added to the course resources
+    automatically; "Add a course resource" opens the materials page.
+  - The page shows the 40 most recent chat messages.
+- **Checks:** type check, lint, 211 unit tests (16 new), 114 database tests (4 new), build,
+  smoke test 218 / 218 (14 new) against a freshly started production server of this build,
+  no errors in its log. In a browser as Dr. Benali: the tab, the comparison, the seeded
+  conversation, a typed question sent with Enter (answered and saved), "Clear
+  conversation", a one-click question; no console errors. The two test messages were then
+  removed and the demo data re-seeded.
+- **Open question:** should an accepted suggestion be tracked (for example "resource added")
+  so the gap shows as handled?

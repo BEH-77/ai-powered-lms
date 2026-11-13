@@ -3,6 +3,7 @@
 // API from the server. Whatever the AI returns is stored as a proposal or a
 // draft: an instructor always decides what students see.
 
+import type { CourseAnswer, CourseFacts, SuggestionInput } from "@/lib/ai/course-assistant";
 import type {
   DraftCorrection,
   GradingConcept,
@@ -178,4 +179,18 @@ export interface AiService {
     answer: string;
     concepts: GradingConcept[];
   }): Promise<string>;
+
+  /** FR-058: what to add to the course resources for a concept with a coverage gap. */
+  suggestResourceAddition(input: SuggestionInput): Promise<string>;
+
+  /**
+   * FR-060: answers an instructor's question about one course, using only the
+   * saved statistics and evidence it is given. It never names a student.
+   */
+  answerCourseQuestion(input: {
+    question: string;
+    facts: CourseFacts;
+    /** The concept of the previous answer, for follow-up questions. */
+    topicConceptId?: string | null;
+  }): Promise<CourseAnswer>;
 }
