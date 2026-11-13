@@ -6,7 +6,6 @@ import {
   useId,
   useRef,
   useState,
-  useSyncExternalStore,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -55,8 +54,8 @@ type SaveState =
 const TURN_MS = 520;
 const SLIDE_MS = 260;
 const FADE_MS = 180;
-/** Wide enough for two pages side by side. */
-const SPREAD_QUERY = "(min-width: 1280px)";
+/** The book shows two pages side by side when it is at least this wide (px). */
+const SPREAD_MIN_WIDTH = 880;
 
 const ease = (t: number) => 1 - (1 - t) ** 3;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -68,12 +67,6 @@ function isEditable(target: EventTarget | null): boolean {
 
 function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function subscribeSpread(onChange: () => void) {
-  const query = window.matchMedia(SPREAD_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
 }
 
 export function Book({
@@ -95,11 +88,9 @@ export function Book({
   /** An end page listing the unfinished items. */
   end?: { title: string; note?: ReactNode };
 }) {
-  const spread = useSyncExternalStore(
-    subscribeSpread,
-    () => window.matchMedia(SPREAD_QUERY).matches,
-    () => true
-  );
+  // Two-page spread when the book itself is wide enough (measured, so a book
+  // beside a side panel or on a phone shows one page at a time).
+  const [spread, setSpread] = useState(true);
   // Sheets: cover, items, end page, and a blank endpaper to complete the last spread.
   const content = pages.length + 1 + (end ? 1 : 0);
   const total = spread && content % 2 === 1 ? content + 1 : content;
@@ -291,6 +282,14 @@ export function Book({
   );
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const observer = new ResizeObserver(([entry]) => setSpread(entry.contentRect.width >= SPREAD_MIN_WIDTH));
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
 
   // Wheel: sideways always turns; up/down turns only while the whole book is
   // on screen (otherwise it scrolls the page as usual). A native listener,
