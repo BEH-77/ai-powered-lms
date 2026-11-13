@@ -15,6 +15,12 @@ export type Check = {
   contains?: string;
   /** Text that must not appear (e.g. another student's data). */
   absent?: string[];
+  /**
+   * Checks `contains` and `absent` on one page of a book only (the element
+   * marked data-page-id="<id>"), e.g. one submission in the grade review book,
+   * which shows every submission on the same screen.
+   */
+  within?: string;
   /** For "redirect": part of the target URL. */
   to?: string;
 };
@@ -251,9 +257,9 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "draft shows the excerpt's rationale (FR-050)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "AI rationale:" },
     { label: "an answer can be summarized (FR-051)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Summarize this answer" },
     { label: "a draft can be revised and approved (FR-052)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Approve correction" },
-    { label: "AI score is kept next to the instructor's final score (FR-053)", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "AI score • 13.5 / 20" },
-    { label: "approved correction shows the final score and can be reopened", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Final score • 12.5 / 20" },
-    { label: "approved correction is locked until reopened", path: `/instructor/grading/${problemSet}?s=${yasmineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Reopen correction", absent: ["Approve correction"] },
+    { label: "AI score is kept next to the instructor's final score (FR-053)", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "AI score • 13.5 / 20" , within: amineProblemSet.id },
+    { label: "approved correction shows the final score and can be reopened", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Final score • 12.5 / 20" , within: amineProblemSet.id },
+    { label: "approved correction is locked until reopened", path: `/instructor/grading/${problemSet}?s=${yasmineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Reopen correction", absent: ["Approve correction"] , within: yasmineProblemSet.id },
     { label: "no drafts before the deadline (FR-049)", path: `/instructor/grading/${paper}`, as: LEILA, expect: "ok", contains: "Draft corrections are made after the submission deadline.", absent: ["Approve correction"] },
     { label: "instructor home counts draft corrections to review", path: "/instructor", as: LEILA, expect: "ok", contains: "2 draft corrections" },
     { label: "co-instructor sees no grading of courses not taught (NFR-08)", path: "/instructor/grading", as: HASSAN, expect: "ok", contains: "Grade review", absent: ["Problem Set 3", "Response Paper 2"] },
@@ -269,7 +275,7 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "release page lists the approved correction and offers the release", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "Release approved items", absent: ["Hamza Bennani"] },
     { label: "release page shows what is already released", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "1 already released" },
     { label: "review screen links to the release (FR-055)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Release grades (4 ready)" },
-    { label: "a released grade is final for the instructor", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "A released grade is final.", absent: ["Reopen correction", "Approve correction"] },
+    { label: "a released grade is final for the instructor", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "A released grade is final.", absent: ["Reopen correction", "Approve correction"] , within: amineProblemSet.id },
     { label: "nothing to release before any approval", path: `/instructor/grading/${paper}/release`, as: LEILA, expect: "ok", contains: "0 approved items ready" },
     { label: "instructor home counts approved grades to release", path: "/instructor", as: LEILA, expect: "ok", contains: "4 approved grades to release" },
     { label: "student sees the released final score (FR-055)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "Your grade: 12.5 / 20" },

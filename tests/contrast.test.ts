@@ -25,16 +25,15 @@ const THEMES = {
 } as const;
 
 /**
- * Lowest page veil per theme at which every text colour keeps 4.5:1 over
- * every pixel of the blurred campus backdrop (computed from
- * public/images/campus/backdrop-snow-960.webp, see DESIGN.md).
+ * The darkest and brightest colours of the campus background as seen through
+ * frosted glass: the per-channel minimum and maximum of
+ * public/images/campus/backdrop-snow-960.webp blurred by 12 px (less than the
+ * panels' own backdrop blur, so on the safe side). See DESIGN.md.
  */
-const MIN_VEIL: Record<keyof typeof THEMES, number> = {
-  "Cedar Hall light": 87,
-  "Cedar Hall dark": 82,
-  "Winter Quad light": 92,
-  "Winter Quad dark": 83,
-};
+const PHOTO_EXTREMES: Rgb[] = [
+  [13 / 255, 20 / 255, 15 / 255],
+  [235 / 255, 239 / 255, 248 / 255],
+];
 
 function block(selector: string): string {
   const body = blocks.get(selector);
@@ -151,14 +150,37 @@ describe("theme colour contrast (NFR-14, WCAG 1.4.3 / 1.4.11)", () => {
         assert.equal(contrast(primary, card) >= 3, true);
       });
 
-      it("keeps the page backdrop veil at or above its measured minimum", () => {
-        const veil = (kind: string) => {
-          const value = body.match(new RegExp(`--veil-${kind}:\\s*(\\d+)%`)) ?? block(":root").match(new RegExp(`--veil-${kind}:\\s*(\\d+)%`));
-          assert.ok(value, `--veil-${kind} not found`);
-          return Number(value[1]);
-        };
-        assert.equal(veil("vivid") >= MIN_VEIL[name], true, `vivid veil below ${MIN_VEIL[name]}%`);
-        assert.equal(veil("quiet") >= veil("vivid"), true, "quiet veil weaker than vivid");
+      // Text on frosted glass: the panel colour at --glass-* over the page
+      // colour at --overlay over the darkest and brightest parts of the photo.
+      const percent = (tokenName: string) => {
+        const value = body.match(new RegExp(`--${tokenName}:\\s*(\\d+)%`));
+        assert.ok(value, `--${tokenName} not found in ${name}`);
+        return Number(value[1]) / 100;
+      };
+      const throughGlass = (panel: Rgb, glass: number, pixel: Rgb) =>
+        over(panel, glass, over(token("background"), percent("overlay"), pixel));
+
+      it("keeps all text on the frosted cards at 4.5:1 over any part of the photo", () => {
+        for (const pixel of PHOTO_EXTREMES) {
+          const glass = throughGlass(card, percent("glass-card"), pixel);
+          // Plain card, and the tinted and selected rows inside it.
+          for (const surface of [glass, over(primary, 0.05, glass), over(primary, 0.1, glass)]) {
+            for (const text of ["foreground", "muted-foreground", "primary", "ornament-ink", "destructive"]) {
+              const ratio = contrast(token(text), surface);
+              assert.equal(ratio >= 4.5, true, `${text} on a glass card: ${ratio.toFixed(2)}:1`);
+            }
+          }
+        }
+      });
+
+      it("keeps the text of the frosted shell (sidebar, top bar, headers) at 4.5:1", () => {
+        for (const pixel of PHOTO_EXTREMES) {
+          const glass = throughGlass(token("sidebar"), percent("glass-shell"), pixel);
+          for (const text of ["sidebar-foreground", "sidebar-muted", "sidebar-primary"]) {
+            const ratio = contrast(token(text), glass);
+            assert.equal(ratio >= 4.5, true, `${text} on the glass shell: ${ratio.toFixed(2)}:1`);
+          }
+        }
       });
     });
   }

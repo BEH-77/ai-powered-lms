@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireCourseInstructor } from "@/lib/authz";
 import { field, withFlash } from "@/lib/flash";
+import type { AutosaveResult } from "@/lib/book";
 import type { CorrectionInput } from "@/lib/grading";
 import { reopenFeedback, saveFeedback } from "@/server/feedback";
 import {
@@ -71,6 +72,25 @@ export async function saveCorrectionAction(formData: FormData) {
 /** FR-052, FR-053, NFR-13: approve the correction with the instructor's final scores. */
 export async function approveCorrectionAction(formData: FormData) {
   await save(formData, true);
+}
+
+/**
+ * Autosave from the review book on every page turn: the instructor's revised
+ * scores and comments are kept and the correction stays a draft (FR-052),
+ * exactly as "Save changes" does, without leaving the page.
+ */
+export async function autosaveCorrectionAction(formData: FormData): Promise<AutosaveResult> {
+  const courseId = field(formData, "courseId");
+  const user = await requireCourseInstructor(courseId);
+  const result = await saveCorrection(
+    courseId,
+    field(formData, "assignmentId"),
+    field(formData, "submissionId"),
+    user.id,
+    readCorrections(formData),
+    { approve: false }
+  );
+  return result.ok ? { ok: true, savedAt: new Date().toISOString() } : { ok: false, error: result.error };
 }
 
 export async function reopenCorrectionAction(formData: FormData) {

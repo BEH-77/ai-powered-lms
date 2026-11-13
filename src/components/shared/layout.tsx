@@ -19,7 +19,10 @@ export function Stack({
   as?: "div" | "ul" | "ol";
   children: ReactNode;
 }) {
-  return <Tag className={STACK_GAP[gap]}>{children}</Tag>;
+  // Lists reveal their items one after another.
+  return (
+    <Tag className={cn(STACK_GAP[gap], Tag !== "div" && "motion-stagger")}>{children}</Tag>
+  );
 }
 
 const SPLIT_RATIO = {
@@ -36,7 +39,9 @@ export function Split({
   ratio?: keyof typeof SPLIT_RATIO;
   children: ReactNode;
 }) {
-  return <div className={cn("grid items-start gap-4", SPLIT_RATIO[ratio])}>{children}</div>;
+  return (
+    <div className={cn("motion-stagger grid items-start gap-4", SPLIT_RATIO[ratio])}>{children}</div>
+  );
 }
 
 const COLUMN_COUNT = {

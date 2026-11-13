@@ -125,15 +125,15 @@
   --info-soft: oklch(0.95 0.016 240);
   --info-ink: oklch(0.42 0.06 245);
   --info-line: oklch(0.86 0.03 240);
-  --sidebar: oklch(0.285 0.05 163);
-  --sidebar-foreground: oklch(0.95 0.018 85);
-  --sidebar-muted: oklch(0.8 0.03 120);
-  --sidebar-primary: oklch(0.8 0.1 72);
-  --sidebar-primary-foreground: oklch(0.255 0.03 160);
-  --sidebar-accent: oklch(0.35 0.05 163);
-  --sidebar-accent-foreground: oklch(0.97 0.015 85);
-  --sidebar-border: oklch(0.37 0.045 163);
-  --sidebar-ring: oklch(0.8 0.1 72);
+  --sidebar: oklch(0.995 0.004 85);
+  --sidebar-foreground: oklch(0.255 0.03 160);
+  --sidebar-muted: oklch(0.47 0.03 65);
+  --sidebar-primary: oklch(0.43 0.095 158);
+  --sidebar-primary-foreground: oklch(0.985 0.01 85);
+  --sidebar-accent: oklch(0.93 0.035 158);
+  --sidebar-accent-foreground: oklch(0.36 0.09 158);
+  --sidebar-border: oklch(0.89 0.018 80);
+  --sidebar-ring: oklch(0.43 0.095 158);
 
   /* Type: page titles and heroes in a heavy grotesque, set in capitals (both
      themes); card titles in a scholarly serif; body in a clear sans. */
@@ -150,24 +150,50 @@
   --radius: 0.7rem;
   --card-shadow: 0 1px 2px rgb(60 40 20 / 0.04), 0 8px 24px -14px rgb(60 40 20 / 0.16);
   --raised-shadow: 0 1px 2px rgb(60 40 20 / 0.05), 0 16px 40px -14px rgb(60 40 20 / 0.24);
-  /* The eight-point star lattice of the carved ceiling, on brand surfaces. */
-  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23f4eee1' stroke-opacity='.06' stroke-width='1'%3E%3Cpath d='M28 16l12 12-12 12-12-12z'/%3E%3Cpath d='M19.5 19.5h17v17h-17z'/%3E%3Cpath d='M0 28h12M44 28h12M28 0v12M28 44v12'/%3E%3C/g%3E%3C/svg%3E");
-  /* Motion: short and settled. */
+  /* The eight-point star lattice of the carved ceiling: a faint watermark. */
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%230d5f3b' stroke-opacity='.035' stroke-width='1'%3E%3Cpath d='M28 16l12 12-12 12-12-12z'/%3E%3Cpath d='M19.5 19.5h17v17h-17z'/%3E%3Cpath d='M0 28h12M44 28h12M28 0v12M28 44v12'/%3E%3C/g%3E%3C/svg%3E");
+  /* Motion: quick and light (page entry about 220 ms, ease-out). */
   --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --motion-rise: 550ms;
-  --motion-grow: 900ms;
-  --motion-reveal: 1400ms;
-  --motion-step: 50ms;
+  --motion-rise: 220ms;
+  --motion-grow: 600ms;
+  --motion-reveal: 700ms;
+  --motion-step: 35ms;
   /*
-   * Page backdrop (Winter Quad only; "none" here). The veil is the page
-   * colour laid over the photo: the lowest strength at which every text
-   * colour still has 4.5:1 against every pixel of the blurred photo
-   * (computed from the image, see DESIGN.md). Vivid on sign-in and home
-   * pages, quiet on data-heavy pages.
+   * Page background, both themes: the snowy campus, fixed behind everything,
+   * under an overlay of the page colour. Content sits on frosted glass:
+   * cards (forms, rows, tints) and the shell (sidebar, top bar, headers,
+   * banners, plain text only). The strengths are the lowest at which every
+   * text colour keeps 4.5:1 over the darkest and brightest parts of the
+   * photo as seen through the glass (computed from the image, see
+   * DESIGN.md; checked in tests/contrast.test.ts).
    */
-  --page-photo: none;
-  --veil-vivid: 87%;
-  --veil-quiet: 96%;
+  --page-photo: image-set(
+    url("/images/campus/backdrop-snow-1920.avif") type("image/avif"),
+    url("/images/campus/backdrop-snow-1920.webp") type("image/webp")
+  );
+  --overlay: 40%;
+  --glass-card: 86%;
+  --glass-shell: 72%;
+  --glass-edge: rgb(255 255 255 / 0.55);
+}
+
+/* Smaller copies of the background for smaller windows. */
+@media (max-width: 1440px) {
+  :root {
+    --page-photo: image-set(
+      url("/images/campus/backdrop-snow-1440.avif") type("image/avif"),
+      url("/images/campus/backdrop-snow-1440.webp") type("image/webp")
+    );
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --page-photo: image-set(
+      url("/images/campus/backdrop-snow-960.avif") type("image/avif"),
+      url("/images/campus/backdrop-snow-960.webp") type("image/webp")
+    );
+  }
 }
 
 /* Cedar Hall · dark */
@@ -211,20 +237,23 @@
   --info-soft: oklch(0.28 0.03 240);
   --info-ink: oklch(0.86 0.05 240);
   --info-line: oklch(0.43 0.04 240);
-  --sidebar: oklch(0.15 0.02 160);
+  --sidebar: oklch(0.22 0.025 160);
   --sidebar-foreground: oklch(0.94 0.015 85);
   --sidebar-muted: oklch(0.76 0.025 110);
-  --sidebar-primary: oklch(0.8 0.1 72);
-  --sidebar-primary-foreground: oklch(0.2 0.03 160);
-  --sidebar-accent: oklch(0.23 0.03 160);
-  --sidebar-accent-foreground: oklch(0.97 0.015 85);
-  --sidebar-border: oklch(0.27 0.03 160);
-  --sidebar-ring: oklch(0.8 0.1 72);
+  --sidebar-primary: oklch(0.77 0.11 158);
+  --sidebar-primary-foreground: oklch(0.2 0.035 160);
+  --sidebar-accent: oklch(0.3 0.05 158);
+  --sidebar-accent-foreground: oklch(0.9 0.07 158);
+  --sidebar-border: oklch(0.32 0.03 160);
+  --sidebar-ring: oklch(0.77 0.11 158);
 
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -16px rgb(0 0 0 / 0.6);
   --raised-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 18px 44px -16px rgb(0 0 0 / 0.7);
-  --veil-vivid: 82%;
-  --veil-quiet: 92%;
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23f4eee1' stroke-opacity='.03' stroke-width='1'%3E%3Cpath d='M28 16l12 12-12 12-12-12z'/%3E%3Cpath d='M19.5 19.5h17v17h-17z'/%3E%3Cpath d='M0 28h12M44 28h12M28 0v12M28 44v12'/%3E%3C/g%3E%3C/svg%3E");
+  --overlay: 60%;
+  --glass-card: 78%;
+  --glass-shell: 50%;
+  --glass-edge: rgb(255 255 255 / 0.09);
 }
 
 /* Winter Quad · light */
@@ -290,28 +319,15 @@
   --card-shadow: 0 0 #0000;
   --raised-shadow: 0 18px 40px -24px rgb(29 39 51 / 0.4);
   --pattern: none;
-  /* Motion: slower, softer, like falling snow. */
+  /* Motion: a touch softer, like falling snow, still quick. */
   --motion-ease: cubic-bezier(0.25, 0.6, 0.25, 1);
-  --motion-rise: 700ms;
-  --motion-grow: 1100ms;
-  --motion-reveal: 1700ms;
-  --motion-step: 70ms;
-  /* The snowy campus behind every page: pre-blurred, 9 KB (AVIF) at 1920 px. */
-  --page-photo: image-set(
-    url("/images/campus/backdrop-snow-1920.avif") type("image/avif"),
-    url("/images/campus/backdrop-snow-1920.webp") type("image/webp")
-  );
-  --veil-vivid: 92%;
-  --veil-quiet: 96%;
-}
-
-@media (max-width: 767px) {
-  [data-theme="winter"] {
-    --page-photo: image-set(
-      url("/images/campus/backdrop-snow-960.avif") type("image/avif"),
-      url("/images/campus/backdrop-snow-960.webp") type("image/webp")
-    );
-  }
+  --motion-rise: 240ms;
+  --motion-grow: 700ms;
+  --motion-reveal: 800ms;
+  --motion-step: 40ms;
+  --overlay: 40%;
+  --glass-card: 91%;
+  --glass-shell: 81%;
 }
 
 /* Winter Quad · dark */
@@ -354,7 +370,7 @@
   --info-soft: oklch(0.28 0.025 245);
   --info-ink: oklch(0.86 0.04 245);
   --info-line: oklch(0.43 0.03 245);
-  --sidebar: oklch(0.2 0.013 250);
+  --sidebar: oklch(0.22 0.015 250);
   --sidebar-foreground: oklch(0.95 0.005 250);
   --sidebar-muted: oklch(0.74 0.02 250);
   --sidebar-primary: oklch(0.73 0.12 42);
@@ -365,32 +381,39 @@
   --sidebar-ring: oklch(0.73 0.12 42);
 
   --raised-shadow: 0 18px 44px -20px rgb(0 0 0 / 0.7);
-  --veil-vivid: 83%;
-  --veil-quiet: 93%;
+  --overlay: 60%;
+  --glass-card: 78%;
+  --glass-shell: 62%;
 }
 
-/* Sign-in and home pages mark themselves with data-backdrop="vivid". */
-:root {
-  --veil: var(--veil-quiet);
-}
-:root:has([data-backdrop="vivid"]) {
-  --veil: var(--veil-vivid);
-}
-
-/* The page backdrop: fixed behind all content, under the veil. */
+/* The page background: fixed behind all content (it never scrolls), covering the window. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
+  min-height: 100lvh;
   z-index: -1;
   pointer-events: none;
   background:
     linear-gradient(
-      color-mix(in srgb, var(--background) var(--veil), transparent),
-      color-mix(in srgb, var(--background) var(--veil), transparent)
+      color-mix(in srgb, var(--background) var(--overlay), transparent),
+      color-mix(in srgb, var(--background) var(--overlay), transparent)
     ),
-    var(--page-photo) center / cover no-repeat;
-  transition: background-color 300ms;
+    var(--page-photo) center / cover no-repeat,
+    var(--background);
+}
+
+/* Frosted glass: content cards, and the shell around them (plain text only). */
+@utility glass-card {
+  background-color: color-mix(in srgb, var(--card) var(--glass-card), transparent);
+  border-color: var(--glass-edge);
+  backdrop-filter: blur(24px) saturate(1.15);
+}
+
+@utility glass-shell {
+  background-color: color-mix(in srgb, var(--sidebar) var(--glass-shell), transparent);
+  border-color: var(--glass-edge);
+  backdrop-filter: blur(24px) saturate(1.15);
 }
 
 /* Fixed colours for the theme pickers, so each option previews its own theme. */
@@ -449,6 +472,15 @@ html {
   line-height: 0.95;
 }
 
+/* Welcome titles: the display face at a calmer size, in normal case. */
+.title-plain {
+  text-transform: none;
+  font-weight: 800;
+  font-stretch: 100%;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
 /* Campus photos: black and white with the theme's accent laid over in "color" mode. */
 @utility photo-treated {
   position: relative;
@@ -485,7 +517,7 @@ html {
 @keyframes schola-rise {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
 }
 
@@ -498,20 +530,13 @@ html {
 @keyframes schola-reveal {
   from {
     opacity: 0;
-    transform: scale(1.05);
+    transform: scale(1.02);
   }
 }
 
 @keyframes schola-fade {
   from {
     opacity: 0;
-  }
-}
-
-/* Kinetic hero type: an outlined echo of the title drifts slowly sideways. */
-@keyframes schola-drift {
-  to {
-    transform: translateX(-50%);
   }
 }
 
@@ -575,15 +600,40 @@ html {
     animation: schola-fade 800ms ease-out both;
   }
   .motion-pop {
-    animation: schola-pop 180ms var(--motion-ease) both;
+    animation: schola-pop 160ms var(--motion-ease) both;
   }
-  .motion-drift {
-    animation: schola-drift 60s linear infinite;
+  /* Soft lift on hover for things you can click. */
+  .motion-lift {
+    transition:
+      transform 160ms var(--motion-ease),
+      box-shadow 160ms var(--motion-ease),
+      background-color 160ms,
+      border-color 160ms;
+  }
+  .motion-lift:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--raised-shadow);
   }
   /* Switching theme or mode cross-fades the whole page (View Transitions). */
   ::view-transition-old(root),
   ::view-transition-new(root) {
-    animation-duration: 450ms;
+    animation-duration: 250ms;
     animation-timing-function: var(--motion-ease);
+  }
+}
+
+/* Reduced motion: nothing moves; things only fade in, quickly. */
+@media (prefers-reduced-motion: reduce) {
+  #main > *,
+  .motion-rise,
+  .motion-stagger > *,
+  .motion-pop,
+  .motion-reveal,
+  .motion-fade {
+    animation: schola-fade 150ms ease-out both;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 150ms;
   }
 }

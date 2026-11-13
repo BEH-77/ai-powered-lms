@@ -12,9 +12,10 @@
 export function resolveStreamedSegments(html: string): string {
   let out = html;
   for (;;) {
-    const start = out.search(/<div hidden(?:="")? id="S:\d+">/);
+    // React numbers the parts in hexadecimal: S:9 is followed by S:a, S:b …
+    const start = out.search(/<div hidden(?:="")? id="S:[0-9a-f]+">/);
     if (start < 0) return out;
-    const open = out.slice(start).match(/^<div[^>]*id="S:(\d+)">/)!;
+    const open = out.slice(start).match(/^<div[^>]*id="S:([0-9a-f]+)">/)!;
     // Find the matching </div>, counting nested divs.
     const tags = /<div\b[^>]*>|<\/div>/gi;
     tags.lastIndex = start + open[0].length;

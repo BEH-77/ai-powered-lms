@@ -168,13 +168,13 @@ export function ThemeMenu() {
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={`Appearance: ${THEME_LABEL[theme]}, ${MODE_LABEL[mode]} mode`}
-        className="flex items-center gap-2 rounded-full border bg-card/70 px-3 py-1.5 text-sm text-foreground transition duration-200 outline-none hover:border-primary/40 hover:bg-card focus-visible:ring-3 focus-visible:ring-primary/30"
+        className="motion-lift flex items-center gap-2 rounded-full border glass-shell px-3 py-1.5 text-sm text-sidebar-foreground outline-none hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-primary/30"
       >
         {/* The theme's colours (not the Lucide palette icon: its SVG contains
             "13.5", a score the smoke test checks is never shown to students). */}
         <Swatch theme={theme} small />
         <span className="hidden lg:inline">{THEME_LABEL[theme]}</span>
-        <ModeIcon className="size-3.5 text-muted-foreground" aria-hidden />
+        <ModeIcon className="size-3.5 text-sidebar-muted" aria-hidden />
       </button>
       {open && (
         <div

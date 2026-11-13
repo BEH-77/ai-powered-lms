@@ -33,7 +33,7 @@ export default async function InstructorHome() {
         photo="instructorHome"
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+      <div className="motion-stagger grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <Card title="My courses">
           {courses.length === 0 ? (
             <EmptyState title="No courses yet">
@@ -99,7 +99,7 @@ export default async function InstructorHome() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.25fr_1.35fr]">
+      <div className="motion-stagger mt-4 grid gap-4 lg:grid-cols-[1.25fr_1.35fr]">
         <Card
           title={
             queue.total === 0

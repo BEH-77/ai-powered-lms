@@ -27,7 +27,8 @@ export function PageHeader({
 }) {
   if (photo) return <WelcomeBanner title={title} subtitle={subtitle} place={photo} />;
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    // On the shell glass, so the title reads over the campus background.
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4 rounded-2xl border glass-shell px-6 py-5 shadow-card sm:px-7">
       <div className="min-w-0">
         {back && (
           <Link
@@ -40,7 +41,7 @@ export function PageHeader({
             {back.label}
           </Link>
         )}
-        <h1 className="text-[2.35rem] text-balance">{title}</h1>
+        <h1 className="text-[2.1rem] text-balance">{title}</h1>
         {subtitle && <p className="mt-1.5 text-muted-foreground">{subtitle}</p>}
         <InlayRule />
       </div>
@@ -56,24 +57,6 @@ function InlayRule() {
       <Ornament className="size-3" />
       <span className="h-px w-14 bg-gradient-to-r from-ornament/70 to-transparent" />
     </div>
-  );
-}
-
-/**
- * Kinetic hero type: the title repeated as a huge outline, cropped by the
- * banner's bottom edge and drifting slowly sideways (still with reduced motion).
- * For brand surfaces (banner, sign-in panel): the outline takes their text colour.
- * Decorative: hidden from screen readers, faint enough to leave the text at 4.5:1.
- */
-export function TitleEcho({ text }: { text: string }) {
-  const line = `${text} · `.repeat(4);
-  return (
-    <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[0.32em] -z-10 overflow-hidden text-[7.5rem] select-none">
-      <span className="display-title motion-drift block w-max whitespace-nowrap text-transparent opacity-[0.14] [-webkit-text-stroke:1.5px_var(--sidebar-foreground)]">
-        {line}
-        {line}
-      </span>
-    </span>
   );
 }
 
@@ -97,23 +80,19 @@ function WelcomeBanner({
   place: "studentHome" | "instructorHome";
 }) {
   return (
-    // data-backdrop: this page shows the campus backdrop more strongly (globals.css).
-    <header
-      data-backdrop="vivid"
-      className="relative isolate mb-8 overflow-hidden rounded-2xl border border-sidebar-border bg-sidebar text-sidebar-foreground shadow-card"
-    >
+    <header className="relative isolate mb-6 overflow-hidden rounded-2xl border glass-shell text-sidebar-foreground shadow-card">
       <div aria-hidden className="absolute inset-0 -z-10 pattern" />
-      {/* Narrow screens: the photo is a faint texture behind the text. Wide
-          screens: it fills the right side, never wider than the file itself,
-          and fades into the brand colour under a veil that keeps the text at 4.5:1. */}
+      {/* Wide screens only (the campus background already shows on phones): the
+          photo fills the right side, never wider than the file itself, and
+          fades out before the text column, which keeps the text at 4.5:1. */}
       <ThemedPhoto
         place={place}
-        sizes="(min-width: 1024px) 600px, 100vw"
-        className="size-full object-cover opacity-20 lg:opacity-100"
+        sizes="(min-width: 1024px) 600px, 0px"
+        className="size-full"
         frame={(name, image) => (
           <span
             className={cn(
-              "absolute inset-0 -z-20 lg:left-auto lg:w-[60%] lg:mask-l-from-50% lg:mask-l-to-100%",
+              "absolute inset-y-0 right-0 -z-20 hidden w-[56%] mask-l-from-50% mask-l-to-100% lg:block",
               BANNER_MAX_WIDTH[name]
             )}
           >
@@ -122,11 +101,10 @@ function WelcomeBanner({
           </span>
         )}
       />
-      <TitleEcho text={title} />
-      <div className="px-6 py-9 sm:px-9 sm:py-11 lg:max-w-[min(36rem,56%)]">
-        <h1 className="text-[clamp(2.4rem,4.2vw,3.6rem)] text-balance">{title}</h1>
-        {subtitle && <p className="mt-2 text-sidebar-foreground/85">{subtitle}</p>}
-        <div aria-hidden className="mt-5 flex items-center gap-2 text-sidebar-primary">
+      <div className="px-6 py-6 sm:px-8 sm:py-7 lg:max-w-[min(34rem,46%)]">
+        <h1 className="title-plain text-[clamp(1.5rem,2.2vw,1.85rem)] text-balance">{title}</h1>
+        {subtitle && <p className="mt-1.5 text-sidebar-muted">{subtitle}</p>}
+        <div aria-hidden className="mt-4 flex items-center gap-2 text-sidebar-primary">
           <Ornament className="size-3" />
           <span className="h-px w-16 bg-gradient-to-r from-sidebar-primary/80 to-transparent" />
         </div>
@@ -147,7 +125,7 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("rounded-2xl border bg-card p-5 shadow-card sm:p-6", className)}>
+    <section className={cn("rounded-2xl border glass-card p-5 shadow-card sm:p-6", className)}>
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {title && <h2 className="text-xl leading-snug">{title}</h2>}
@@ -262,7 +240,7 @@ export function RowLink({
       href={href}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border px-3.5 py-2.5 text-sm transition duration-200 outline-none hover:border-primary/40 hover:bg-primary/5 hover:shadow-sm focus-visible:ring-3 focus-visible:ring-primary/30",
+        "motion-lift flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border px-3.5 py-2.5 text-sm outline-none hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-primary/30",
         active
           ? "border-primary bg-primary/10 font-semibold"
           : "bg-background",
@@ -339,6 +317,7 @@ export function LinkButton({
       className={cn(
         buttonVariants({ variant }),
         BUTTON_SIZE,
+        "motion-lift",
         variant === "outline" && "bg-card text-primary hover:border-primary/40 hover:bg-primary/5 hover:text-primary",
         className
       )}

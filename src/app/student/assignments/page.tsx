@@ -9,7 +9,6 @@ import {
   Inline,
   Panel,
   RowText,
-  Split,
   Stack,
   Subheading,
   Text,
@@ -19,6 +18,7 @@ import {
   Card,
   EmptyState,
   Flash,
+  LinkButton,
   PageHeader,
   Pill,
   RowLink,
@@ -78,55 +78,112 @@ export default async function StudentAssignmentsPage({
     getStudentCourses(user.id, now),
     releasedAssessmentsFor(user.id),
   ]);
-  // Opens the assignment asked for, otherwise the first one still open.
+  // One assignment is opened from the book (?open=); only the student's own
+  // published assignments can be opened (NFR-07).
   const asked = param(query.open);
-  const openId = asked ?? (rows.find((row) => row.dueAt > now) ?? rows[0])?.id;
-  // Only the student's own published assignments can be opened (NFR-07).
-  const selected = openId ? await getStudentAssignment(user.id, openId, now) : null;
+  const selected = asked ? await getStudentAssignment(user.id, asked, now) : null;
+  const initialPage = Number(param(query.page) ?? 0) || 0;
   const codeOf = new Map(courses.map((course) => [course.courseId, course.courseCode]));
   const quizzes = upcoming.filter((item) => item.kind === "ASSESSMENT");
+
+  if (asked) {
+    return (
+      <>
+        <PageHeader
+          title="Course assignments"
+          subtitle="Prepare and submit original work"
+          back={{ href: "/student/assignments", label: "All assignments" }}
+        />
+        <Flash notice={param(query.notice)} error={param(query.error)} />
+        {selected ? (
+          <Stack>
+            <AssignmentCard assignment={selected} now={now} initialPage={initialPage} />
+            {selected.open && (
+              <Card title="Ask Schola">
+                <Stack gap="sm">
+                  <Text tone="muted">
+                    This is graded work. Schola points you to where to look; it does not write or
+                    solve any part of it.
+                  </Text>
+                  <AskSchola action={askAssignmentHelpAction} fields={{ assignmentId: selected.id }} />
+                </Stack>
+              </Card>
+            )}
+          </Stack>
+        ) : (
+          <Card>
+            <EmptyState title="Assignment not available">
+              That assignment is not published for one of your sections.
+            </EmptyState>
+          </Card>
+        )}
+      </>
+    );
+  }
+
+  const openCount = rows.filter((row) => row.dueAt > now).length;
+  const gradedCount = rows.filter((row) => row.score !== null).length;
 
   return (
     <>
       <PageHeader title="Course assignments" subtitle="Prepare and submit original work" />
       <Flash notice={param(query.notice)} error={param(query.error)} />
 
-      <Split ratio="aside-main">
+      <Stack>
         <Card title="Your assignments">
-          <Stack>
-            {rows.length === 0 ? (
-              <EmptyState title="No assignments yet">
-                Assignments appear here when your instructors publish them.
-              </EmptyState>
-            ) : (
-              <Stack gap="sm" as="ul">
-                {rows.map((row) => (
-                  <li key={row.id}>
-                    <RowLink
-                      href={`/student/assignments?open=${row.id}`}
-                      active={row.id === selected?.id}
-                    >
-                      <RowText
-                        title={row.title}
-                        detail={`${row.courseCode} · ${
-                          row.dueAt > now
-                            ? `due ${dueLabel(row.dueAt, now)}`
-                            : `closed ${shortDate(row.dueAt)}`
-                        }${row.hasDraft ? " · draft saved" : ""}${
-                          row.score === null ? "" : ` · ${row.score} / ${row.points}`
-                        }`}
-                      />
-                      <Pill tone={STATE_TONE[row.state]}>{STUDENT_STATE_LABEL[row.state]}</Pill>
-                    </RowLink>
-                  </li>
-                ))}
-              </Stack>
-            )}
+          {rows.length === 0 ? (
+            <EmptyState title="No assignments yet">
+              Assignments appear here when your instructors publish them.
+            </EmptyState>
+          ) : (
+            // One assignment per page; open one to read it and start it.
+            <Book
+              cover={{
+                eyebrow: [...new Set(rows.map((row) => row.courseCode))].join(" · "),
+                title: "Your assignments",
+                details: [
+                  { label: "Assignments", value: String(rows.length) },
+                  { label: "Open", value: String(openCount) },
+                  { label: "Graded", value: String(gradedCount) },
+                ],
+                note: "Turn the page with the arrow keys, the buttons below, or by dragging a page corner.",
+              }}
+              initialPage={initialPage}
+              pages={rows.map((row) => ({
+                id: row.id,
+                label: row.title,
+                meta: <Pill tone={STATE_TONE[row.state]}>{STUDENT_STATE_LABEL[row.state]}</Pill>,
+                unfinished: row.state === "ACTIVE",
+                content: (
+                  <Stack>
+                    <DetailList
+                      items={[
+                        { label: "Course", value: row.courseCode },
+                        row.dueAt > now
+                          ? { label: "Due", value: `${dateTime(row.dueAt)} (${inDays(row.dueAt, now)})` }
+                          : { label: "Closed", value: shortDate(row.dueAt) },
+                        { label: "Status", value: STUDENT_STATE_LABEL[row.state] },
+                        ...(row.score === null
+                          ? []
+                          : [{ label: "Score", value: `${row.score} / ${row.points}` }]),
+                        ...(row.hasDraft ? [{ label: "Draft", value: "saved, not submitted" }] : []),
+                      ]}
+                    />
+                    <Inline>
+                      <LinkButton href={`/student/assignments?open=${row.id}`}>
+                        {row.dueAt > now ? "Open assignment" : "See your work"}
+                      </LinkButton>
+                    </Inline>
+                  </Stack>
+                ),
+              }))}
+            />
+          )}
+        </Card>
 
-            {(quizzes.length > 0 || released.length > 0) && (
-              <>
-                <Subheading divider>Quizzes and exams</Subheading>
-                <Stack gap="sm" as="ul">
+        {(quizzes.length > 0 || released.length > 0) && (
+          <Card title="Quizzes and exams">
+            <Stack gap="sm" as="ul">
                   {quizzes.map((quiz) => (
                     <li key={quiz.id}>
                       <RowLink href={quiz.href}>
@@ -149,41 +206,10 @@ export default async function StudentAssignmentsPage({
                       </RowLink>
                     </li>
                   ))}
-                </Stack>
-              </>
-            )}
-          </Stack>
-        </Card>
-
-        {selected ? (
-          <Stack>
-            <AssignmentCard
-              assignment={selected}
-              now={now}
-              initialPage={Number(param(query.page) ?? 0) || 0}
-            />
-            {selected.open && (
-              <Card title="Ask Schola">
-                <Stack gap="sm">
-                  <Text tone="muted">
-                    This is graded work. Schola points you to where to look; it does not write or
-                    solve any part of it.
-                  </Text>
-                  <AskSchola action={askAssignmentHelpAction} fields={{ assignmentId: selected.id }} />
-                </Stack>
-              </Card>
-            )}
-          </Stack>
-        ) : (
-          <Card>
-            <EmptyState title={asked ? "Assignment not available" : "Nothing to open yet"}>
-              {asked
-                ? "That assignment is not published for one of your sections."
-                : "Choose an assignment from the list when one is published."}
-            </EmptyState>
+            </Stack>
           </Card>
         )}
-      </Split>
+      </Stack>
     </>
   );
 }
@@ -305,18 +331,23 @@ function OpenForm({
               { label: "Questions", value: plural(assignment.questions.length, "question") },
               { label: "Worth", value: plural(assignment.points, "point") },
             ],
+            note: "One question per page. Your answers are saved as a draft whenever you turn the page.",
           }}
           initialPage={initialPage}
           autosave={autosaveDraftAction}
-          endNote={
-            <Text tone="muted">
-              Save a draft or submit your answers with the buttons below the book.
-            </Text>
-          }
+          ribbonFollowsAnswer
+          end={{
+            title: "End of the questions",
+            note: (
+              <Text tone="muted">
+                Save a draft or submit your answers with the buttons below the book.
+              </Text>
+            ),
+          }}
           pages={assignment.questions.map((question, index) => ({
             id: question.id,
             label: `Question ${index + 1}`,
-            answered: question.answer.trim() !== "",
+            unfinished: question.answer.trim() === "",
             meta: <QuestionHeader assignment={assignment} index={index} />,
             content: (
               <Stack gap="sm">

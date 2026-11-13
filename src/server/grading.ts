@@ -276,7 +276,8 @@ export async function getGradingView(
     assignment.submissions.find((s) => s.grade?.status === "DRAFT") ??
     assignment.submissions[0] ??
     null;
-  const selected = chosen && {
+  /** Everything the review shows for one submission (also one page of the review book). */
+  const detail = (chosen: (typeof assignment.submissions)[number]) => ({
     id: chosen.id,
     position: assignment.submissions.indexOf(chosen) + 1,
     studentName: chosen.student.name,
@@ -312,7 +313,8 @@ export async function getGradingView(
         },
       };
     }),
-  };
+  });
+  const selected = chosen && detail(chosen);
 
   const drafts = assignment.submissions.flatMap((s) =>
     s.grade?.status === "DRAFT" ? [s.grade.generatedAt] : []
@@ -334,6 +336,8 @@ export async function getGradingView(
     /** Why drafts cannot be made yet (open, no rubric …), or null. */
     blocked: draftingProblem(assignment, now),
     submissions,
+    /** Every submission in full, in list order: the pages of the review book. */
+    pages: assignment.submissions.map(detail),
     counts: {
       submitted: submissions.length,
       uncorrected: submissions.filter((s) => s.status === null).length,

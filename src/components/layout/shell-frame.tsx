@@ -88,7 +88,8 @@ export function ShellFrame({
       <aside
         id="app-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-x-hidden overflow-y-auto bg-sidebar px-3 py-7 text-sidebar-foreground transition-transform duration-300 ease-(--ease-soft) md:sticky md:top-0 md:h-dvh md:w-60 md:translate-x-0",
+          // Frosted glass over the campus; opaque when it slides over the page on a phone.
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-x-hidden overflow-y-auto border-r glass-shell px-3 py-7 text-sidebar-foreground transition-transform duration-300 ease-(--ease-soft) max-md:bg-sidebar md:sticky md:top-0 md:h-dvh md:w-60 md:translate-x-0",
           // Closed on a small screen, the menu is also hidden from the keyboard
           // and screen readers, not only moved off-screen (WCAG 2.4.3).
           menuOpen ? "translate-x-0" : "-translate-x-full max-md:invisible"
@@ -137,7 +138,7 @@ export function ShellFrame({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-[72px] items-center gap-3 border-b bg-card/80 px-4 backdrop-blur-md md:px-9">
+        <header className="sticky top-0 z-20 flex h-[72px] items-center gap-3 border-b glass-shell px-4 text-sidebar-foreground md:px-9">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
@@ -193,15 +194,22 @@ function NavList({
   pathname: string | null;
   onNavigate: () => void;
 }) {
+  const items = NAV[role];
+  const current = pathname === null ? -1 : items.findIndex((item) => isActive(item, pathname));
   return (
-    <ul className="space-y-1">
-      {NAV[role].map((item) => (
-        <li key={item.label}>
-          <NavLink
-            item={item}
-            active={pathname !== null && isActive(item, pathname)}
-            onNavigate={onNavigate}
-          />
+    <ul className="relative space-y-1">
+      {/* The highlight glides to the selected item: every item is 2.75rem
+          tall with 0.25rem between, so item n sits n × 3rem down. */}
+      {current >= 0 && (
+        <li
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-11 rounded-lg bg-sidebar-accent transition-transform duration-250 ease-(--ease-soft) before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-sidebar-primary motion-reduce:transition-none"
+          style={{ transform: `translateY(${current * 3}rem)` }}
+        />
+      )}
+      {items.map((item, index) => (
+        <li key={item.label} className="relative">
+          <NavLink item={item} active={index === current} onNavigate={onNavigate} />
         </li>
       ))}
     </ul>
@@ -227,7 +235,7 @@ function NavLink({
 }) {
   const Icon = item.icon;
   const base =
-    "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition-colors duration-200";
+    "relative flex h-11 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors duration-200";
 
   if (!item.href) {
     return (
@@ -252,9 +260,9 @@ function NavLink({
       className={cn(
         base,
         "outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-        // Active: a lighter brand surface with an accent bar, like a lit lobby panel.
+        // Active: on the gliding highlight (see NavList).
         active
-          ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-sidebar-primary"
+          ? "font-semibold text-sidebar-accent-foreground"
           : "text-sidebar-muted hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
       )}
     >

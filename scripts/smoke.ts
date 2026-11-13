@@ -13,7 +13,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { auditHtml } from "./a11y-audit";
+import { auditHtml, resolveStreamedSegments } from "./a11y-audit";
 import { sessionCookie as cookieFor } from "./session-cookie";
 import { buildChecks, type Check, type SmokeContext } from "./smoke-routes";
 
@@ -27,6 +27,18 @@ const sessionCookie = (email: string) => cookieFor(db, email);
 
 /** Pages already audited for accessibility, by path (NFR-14). */
 const audited = new Set<string>();
+
+/**
+ * The HTML of one page of a book (data-page-id="<id>"), up to the next page;
+ * null when the page is not there.
+ */
+function bookPage(html: string, id: string): string | null {
+  const page = resolveStreamedSegments(html);
+  const start = page.indexOf(`data-page-id="${id}"`);
+  if (start < 0) return null;
+  const next = page.indexOf("data-page-id=", start + 1);
+  return page.slice(start, next < 0 ? undefined : next);
+}
 
 async function run(check: Check, cookies: Record<string, string>): Promise<string | null> {
   const headers: Record<string, string> = {};
@@ -46,11 +58,13 @@ async function run(check: Check, cookies: Record<string, string>): Promise<strin
       const problems = auditHtml(raw);
       if (problems.length > 0) return `accessibility: ${problems.join("; ")}`;
     }
-    if (check.contains && !body.includes(check.contains)) {
+    const scope = check.within ? bookPage(body, check.within) : body;
+    if (scope === null) return `book page "${check.within}" not found`;
+    if (check.contains && !scope.includes(check.contains)) {
       return `page does not contain "${check.contains}"`;
     }
     for (const forbidden of check.absent ?? []) {
-      if (body.includes(forbidden)) return `page must not contain "${forbidden}"`;
+      if (scope.includes(forbidden)) return `page must not contain "${forbidden}"`;
     }
     return null;
   }
