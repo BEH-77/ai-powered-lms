@@ -51,6 +51,7 @@ model User {
   submissions        Submission[]
   gradesApproved     Grade[]              @relation("GradeApprovedBy")
   gradesReleased     Grade[]              @relation("GradeReleasedBy")
+  feedbackApproved   Feedback[]           @relation("FeedbackApprovedBy")
   rubricsApproved    Assignment[]         @relation("RubricApprovedBy")
 }
 
@@ -804,6 +805,41 @@ model GradeItem {
 
   grade    Grade              @relation(fields: [gradeId], references: [id], onDelete: Cascade)
   question AssignmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  feedback Feedback?
+
+  @@id([gradeId, questionId])
+}
+
+// ─── Student-specific feedback with its evidence (FR-063, FR-064) ───────────
+
+enum FeedbackStatus {
+  DRAFT
+  APPROVED
+}
+
+/// Feedback for one student on one answer, drafted by the AI with the line or
+/// passage it is about. The instructor edits and approves it; it reaches the
+/// student only when it is approved and released (FR-054). The database
+/// refuses a release time on feedback that is not approved (check constraint
+/// "Feedback_released_only_when_approved", NFR-17).
+model Feedback {
+  gradeId      String
+  questionId   String
+  /// The kind of issue, used to group the review queue (e.g. "Missing base case").
+  category     String
+  /// The line or passage of the student's answer the feedback is about (FR-063).
+  excerpt      String
+  /// The AI's draft, written once and never changed.
+  aiText       String
+  /// The text the instructor saved or approved (FR-064); null until then.
+  finalText    String?
+  status       FeedbackStatus @default(DRAFT)
+  approvedAt   DateTime?
+  approvedById String?
+  releasedAt   DateTime?
+
+  item       GradeItem @relation(fields: [gradeId, questionId], references: [gradeId, questionId], onDelete: Cascade)
+  approvedBy User?     @relation("FeedbackApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
 
   @@id([gradeId, questionId])
 }

@@ -37,6 +37,11 @@ export type DraftCorrection = {
   /** The passage of the answer the rationale is about, copied verbatim ("" without an answer). */
   excerpt: string;
   levels: { criterion: string; percent: number }[];
+  /**
+   * FR-063: draft feedback for the student about the excerpt, with the kind of
+   * issue it belongs to. Null when nothing was lost or nothing was answered.
+   */
+  feedback: { category: string; text: string } | null;
 };
 
 export type CriterionKind = "ACCURACY" | "EVIDENCE" | "COUNTER" | "MISTAKES" | "STYLE";
@@ -140,6 +145,15 @@ type Finding = {
   excerpt: string;
   /** True when the passage shows a typical error rather than a gap. */
   misconception?: boolean;
+  /** The kind of issue, for the feedback review queue (FR-063). */
+  category?: string;
+  /** What the student can do about it, for the draft feedback. */
+  advice?: string;
+  /**
+   * The draft feedback in full, when the grading note (written for the
+   * instructor, about every concept) would not read well to the student.
+   */
+  message?: string;
 };
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -175,6 +189,8 @@ function accuracyOfText(input: GradingInput, parts: string[]): Finding {
       note: level >= 0.9 ? "" : "The answer does not fully address what the question asks.",
       reason: "no required concept is set for this assignment, so the answer is compared with the question itself",
       excerpt: bestPassage(parts, input.question.prompt),
+      category: "Question not fully addressed",
+      advice: "Read the question again and answer each part of it.",
     };
   }
   const answer = input.answer.toLowerCase();
@@ -190,6 +206,12 @@ function accuracyOfText(input: GradingInput, parts: string[]): Finding {
         reason: `this passage shows a typical error for ${concept.name} (${label.charAt(0).toLowerCase()}${label.slice(1)})`,
         excerpt: wrong,
         misconception: true,
+        category: `Typical error: ${concept.name}`,
+        advice: `Review ${concept.name} in the course resources and correct this passage.`,
+        message:
+          `A typical error with ${concept.name} shows in this passage: ` +
+          `${label.charAt(0).toLowerCase()}${label.slice(1)}. ` +
+          `Review ${concept.name} in the course resources and correct it.`,
       };
     }
     // With known wording: one correct phrase shows the idea, two or more explain it.
@@ -217,6 +239,9 @@ function accuracyOfText(input: GradingInput, parts: string[]): Finding {
         note: `${concept.name} is not really addressed.`,
         reason: `${concept.name} is required by the rubric but is not addressed in the answer`,
         excerpt: bestPassage(parts, reference(concept)),
+        category: `${concept.name} not addressed`,
+        advice: `Add what ${concept.name} means for this question.`,
+        message: `${concept.name} is needed for this question, but the answer does not address it. Add what it means here.`,
       };
     }
     return {
@@ -224,6 +249,9 @@ function accuracyOfText(input: GradingInput, parts: string[]): Finding {
       note: `${concept.name} is named but not explained${gaps.length > 0 ? ` (nothing on ${listWords(gaps)})` : ""}.`,
       reason: `${concept.name} is mentioned here without the explanation the rubric asks for`,
       excerpt: (signs && passageWith(parts, signs.right)) ?? bestPassage(parts, reference(concept)),
+      category: `${concept.name} not explained`,
+      advice: `Explain ${concept.name} in your own words instead of only naming it.`,
+      message: `${concept.name} is named here but not explained. Say in your own words why it applies to this question.`,
     };
   });
   // The weakest concept decides what is shown. A typical error decides the
@@ -262,6 +290,8 @@ function accuracyOfCode(input: GradingInput, parts: string[]): Finding {
       note: "The answer contains no code.",
       reason: "the question asks for code and this answer has none",
       excerpt: first(parts),
+      category: "No code",
+      advice: "Write the function the question asks for.",
     };
   }
   let level = 1;
@@ -275,6 +305,8 @@ function accuracyOfCode(input: GradingInput, parts: string[]): Finding {
       note: `The function is not called ${name} as asked.`,
       reason: `the question asks for a function named ${name}, which this code does not define`,
       excerpt: first(parts),
+      category: "Function name",
+      advice: `Name the function ${name}, as the question asks.`,
     });
   }
   const loop = parts.find((part) => /^(for|while)\b/.test(part));
@@ -286,6 +318,8 @@ function accuracyOfCode(input: GradingInput, parts: string[]): Finding {
       reason: "this line is a loop, which the question rules out",
       excerpt: loop,
       misconception: true,
+      category: "Loop instead of recursion",
+      advice: "Replace the loop with a call of the function on a shorter input.",
     });
   }
   if (/recursi/.test(prompt)) {
@@ -297,6 +331,8 @@ function accuracyOfCode(input: GradingInput, parts: string[]): Finding {
         reason: "a recursive solution is asked for, and this code contains no recursive call",
         excerpt: loop ?? parts.find((part) => /\breturn\b/.test(part)) ?? first(parts),
         misconception: true,
+        category: "No recursive call",
+        advice: "Let the function call itself on a smaller input.",
       });
     } else if (!parts.some((part) => /^if\b/.test(part))) {
       level *= 0.6;
@@ -306,6 +342,8 @@ function accuracyOfCode(input: GradingInput, parts: string[]): Finding {
         reason: "the recursion has no base case that stops the calls",
         excerpt: parts.find((part) => /\breturn\b/.test(part)) ?? first(parts),
         misconception: true,
+        category: "Missing base case",
+        advice: "Add the case that stops the calls, before the recursive call.",
       });
     }
   }
@@ -316,6 +354,8 @@ function accuracyOfCode(input: GradingInput, parts: string[]): Finding {
       note: "Nothing is returned.",
       reason: "the code computes a value but never returns it",
       excerpt: last(parts),
+      category: "Missing return statement",
+      advice: "Return the value the function computes.",
     });
   }
   if (problems.length === 0) {
@@ -327,11 +367,15 @@ function accuracyOfCode(input: GradingInput, parts: string[]): Finding {
     };
   }
   const worst = problems[problems.length - 1];
+  // The feedback is filed under the first real error, e.g. the loop rather than what follows from it.
+  const named = problems.find((p) => p.misconception) ?? worst;
   return {
     ...worst,
     level: clamp(level),
     note: problems.map((p) => p.note).join(" "),
     misconception: problems.some((p) => p.misconception),
+    category: named.category,
+    advice: named.advice,
   };
 }
 
@@ -366,12 +410,20 @@ function evidence(
           ? "no course resource is cited in this passage or anywhere else in the answer"
           : "the answer relies on a single course resource",
       excerpt: sources === 0 ? last(parts) : (parts.find((part) => SOURCE_MARK.test(part)) ?? last(parts)),
+      category: sources === 0 ? "No course resource cited" : "Single course resource",
+      advice:
+        sources === 0
+          ? "Name the reading, lecture or page your argument relies on."
+          : "Support the argument with a second course resource.",
     };
   }
   let level = reasoned ? 1 : 0.3;
   let note = reasoned ? "" : "The answer gives a result without a reason.";
   let reason = "the result is stated here without the reason the rubric asks for";
   let excerpt = last(parts);
+  let category = "No reason given";
+  let advice = "Add one sentence that says why.";
+  let message: string | undefined;
   const edge = question.type === "CODE" ? requiredCase(input.criteria) : null;
   if (edge) {
     const handled =
@@ -381,6 +433,8 @@ function evidence(
       note = `${note} The ${edge} is not handled.`.trim();
       reason = `the rubric requires the ${edge} to work, and this base case does not cover it`;
       excerpt = parts.find((part) => /^if\b/.test(part)) ?? first(parts);
+      category = `${edge.charAt(0).toUpperCase()}${edge.slice(1)} not handled`;
+      advice = `Make sure the function also works for an ${edge}.`;
     }
   }
   // A reason that supports a wrong result earns little.
@@ -389,8 +443,11 @@ function evidence(
     note = "The reasoning supports a result that is not correct.";
     reason = "the reason given here leads to the incorrect result";
     excerpt = accuracy.excerpt;
+    category = accuracy.category ?? "Reasoning supports a wrong result";
+    advice = accuracy.advice ?? "Check the result first, then rebuild the reason.";
+    message = accuracy.message;
   }
-  return { level, note, reason, excerpt };
+  return { level, note, reason, excerpt, category, advice, message };
 }
 
 function counter(input: GradingInput, parts: string[]): Finding {
@@ -402,6 +459,8 @@ function counter(input: GradingInput, parts: string[]): Finding {
         note: "No counterargument is stated and answered.",
         reason: "the answer ends without stating or answering an opposing view",
         excerpt: last(parts),
+        category: "No counterargument",
+        advice: "State one objection to your position and answer it.",
       };
 }
 
@@ -414,6 +473,8 @@ function style(input: GradingInput, parts: string[]): Finding {
       note: laidOut ? "" : "The code is not laid out on separate, indented lines.",
       reason: "the code is written on one line, which makes it hard to follow",
       excerpt: first(parts),
+      category: "Code layout",
+      advice: "Put each statement on its own indented line.",
     };
   }
   const expected = input.question.type === "WRITTEN" ? 40 : 12;
@@ -423,6 +484,8 @@ function style(input: GradingInput, parts: string[]): Finding {
     note: level === 1 ? "" : "The answer is very short for what is asked.",
     reason: `the whole answer is ${words} words, short for this question`,
     excerpt: first(parts),
+    category: "Very short answer",
+    advice: "Develop the answer: the question asks for more than this.",
   };
 }
 
@@ -438,6 +501,7 @@ export function draftCorrection(input: GradingInput): DraftCorrection {
       rationale: "The student left this question empty.",
       excerpt: "",
       levels: input.criteria.map((criterion) => ({ criterion: criterion.name, percent: 0 })),
+      feedback: null,
     };
   }
   const code = input.question.type === "CODE";
@@ -460,6 +524,9 @@ export function draftCorrection(input: GradingInput): DraftCorrection {
                   note: accuracy.misconception ? "A typical mistake of this topic appears." : "",
                   reason: accuracy.reason,
                   excerpt: accuracy.excerpt,
+                  category: accuracy.category,
+                  advice: accuracy.advice,
+                  message: accuracy.message,
                 };
     return { criterion, finding };
   });
@@ -498,6 +565,21 @@ export function draftCorrection(input: GradingInput): DraftCorrection {
       criterion: f.criterion.name,
       percent: Math.round(f.finding.level * 100),
     })),
+    // FR-063: feedback for the student about the same passage, to be edited and approved.
+    feedback:
+      lost && main.finding.excerpt !== ""
+        ? {
+            category: main.finding.category ?? main.criterion.name,
+            text:
+              main.finding.message ??
+              [
+                main.finding.note || `This passage does not fully meet “${main.criterion.name}”.`,
+                main.finding.advice ?? "",
+              ]
+                .join(" ")
+                .trim(),
+          }
+        : null,
   };
 }
 

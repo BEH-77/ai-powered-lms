@@ -35,7 +35,7 @@ export default async function ReleaseGradesPage({
   // The grades of a course the instructor does not teach do not exist for them.
   const view = await getReleaseView(user.id, assignmentId);
   if (!view) notFound();
-  const { assignment, counts } = view;
+  const { assignment, counts, feedback } = view;
   const review = `/instructor/grading/${assignment.id}`;
 
   return (
@@ -92,6 +92,26 @@ export default async function ReleaseGradesPage({
               </Panel>
             )}
 
+            {/* FR-063 / FR-064: individual feedback goes out with the grades, once approved. */}
+            <Subheading divider>Individual feedback</Subheading>
+            <Panel tone="tint">{plural(feedback.ready, "approved feedback item")} ready</Panel>
+            <Panel>
+              {feedback.drafts} feedback {feedback.drafts === 1 ? "draft remains" : "drafts remain"}{" "}
+              private
+            </Panel>
+            {feedback.waiting > 0 && (
+              <Panel>
+                {feedback.waiting} approved, waiting for{" "}
+                {feedback.waiting === 1 ? "its correction" : "their corrections"} to be approved
+              </Panel>
+            )}
+            {feedback.released > 0 && <Panel>{feedback.released} feedback already released</Panel>}
+            {feedback.drafts > 0 && (
+              <LinkButton href={`${review}/feedback`} variant="outline">
+                Review feedback drafts
+              </LinkButton>
+            )}
+
             {view.ready.length > 0 && (
               <>
                 <Subheading divider>Ready to release</Subheading>
@@ -112,13 +132,16 @@ export default async function ReleaseGradesPage({
 
             <Text tone="muted">
               No grade or student-facing feedback is released without instructor approval.
-              Students see your final score and comments, never the AI draft. A released grade
-              is final: it can no longer be reopened.
+              Students see your final score, comments and approved feedback, never the AI
+              draft. A released grade is final: it can no longer be reopened.
             </Text>
             <form action={releaseGradesAction}>
               <input type="hidden" name="courseId" value={assignment.courseId} />
               <input type="hidden" name="assignmentId" value={assignment.id} />
-              <SubmitButton disabled={counts.ready === 0} pendingLabel="Releasing…">
+              <SubmitButton
+                disabled={counts.ready === 0 && feedback.ready === 0}
+                pendingLabel="Releasing…"
+              >
                 Release approved items
               </SubmitButton>
             </form>

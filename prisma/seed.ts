@@ -51,7 +51,8 @@ async function main() {
       `${assignments.assignments} assignments (${assignments.published} published), ` +
       `${criteria.chats} criteria conversations (${criteria.messages} messages, ${criteria.rubrics} approved rubrics), ` +
       `${submissions.submitted} submissions and ${submissions.drafts} saved drafts, ` +
-      `${grades.drafts} draft corrections and ${grades.approved} approved (${grades.released} released).`
+      `${grades.drafts} draft corrections and ${grades.approved} approved (${grades.released} released), ` +
+      `${grades.feedback.drafts} feedback drafts, ${grades.feedback.approved} approved and ${grades.feedback.released} released.`
   );
 }
 

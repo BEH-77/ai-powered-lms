@@ -55,6 +55,10 @@ export default async function GradingPage() {
                             : `open until ${dateTime(row.dueAt)}`
                         } · ${row.submitted} submitted${
                           row.rubricApproved ? "" : " · rubric not approved"
+                        }${
+                          row.feedbackDrafts > 0
+                            ? ` · ${row.feedbackDrafts} feedback draft${row.feedbackDrafts === 1 ? "" : "s"}`
+                            : ""
                         }`}
                       />
                       <Pill tone={state.tone}>{state.label}</Pill>

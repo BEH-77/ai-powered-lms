@@ -25,7 +25,15 @@ import { enrolledSections } from "@/server/access";
 const STUDENT_GRADE = {
   status: true,
   releasedAt: true,
-  items: { select: { questionId: true, finalPoints: true, finalComment: true } },
+  items: {
+    select: {
+      questionId: true,
+      finalPoints: true,
+      finalComment: true,
+      // FR-063 / FR-064: the passage and the text the instructor approved — never the AI draft.
+      feedback: { select: { status: true, releasedAt: true, excerpt: true, finalText: true } },
+    },
+  },
 } as const;
 
 export type Result<T = object> = ({ ok: true; message: string } & T) | { ok: false; error: string };
@@ -43,7 +51,17 @@ function releasedGrade(
     | {
         status: "DRAFT" | "APPROVED";
         releasedAt: Date | null;
-        items: { questionId: string; finalPoints: number | null; finalComment: string | null }[];
+        items: {
+          questionId: string;
+          finalPoints: number | null;
+          finalComment: string | null;
+          feedback: {
+            status: "DRAFT" | "APPROVED";
+            releasedAt: Date | null;
+            excerpt: string;
+            finalText: string | null;
+          } | null;
+        }[];
       }
     | null
     | undefined
@@ -56,6 +74,14 @@ function releasedGrade(
       questionId: item.questionId,
       points: item.finalPoints ?? 0,
       comment: item.finalComment ?? "",
+      /**
+       * Individual feedback on one passage of the answer: only once the
+       * instructor approved it and it was released, and only their text.
+       */
+      feedback:
+        item.feedback && visibleToStudent(item.feedback) && item.feedback.finalText
+          ? { passage: item.feedback.excerpt, text: item.feedback.finalText }
+          : null,
     })),
   };
 }

@@ -115,10 +115,23 @@ export async function draftGrades(
           aiComment: draft.comment,
           rationale: draft.rationale,
           excerpt: draft.excerpt,
+          // FR-063: draft feedback for the student about the same passage.
+          ...(draft.feedback
+            ? {
+                feedback: {
+                  create: {
+                    category: draft.feedback.category,
+                    excerpt: draft.excerpt,
+                    aiText: draft.feedback.text,
+                  },
+                },
+              }
+            : {}),
         };
       })
     );
     // One write per submission: a draft is complete or absent, never half-made.
+    // Replacing a draft correction replaces its feedback with it.
     await db.$transaction([
       db.grade.deleteMany({ where: { submissionId: submission.id, status: "DRAFT" } }),
       db.grade.create({
@@ -149,6 +162,8 @@ export type GradingRow = {
   approved: number;
   /** Released to the students (FR-055). */
   released: number;
+  /** Individual feedback drafts waiting for the instructor (FR-064). */
+  feedbackDrafts: number;
 };
 
 /** The published assignments of the given courses with how far their grading is. */
@@ -165,7 +180,15 @@ export async function gradingOverview(courseIds: string[], now = new Date()): Pr
       section: { select: { name: true } },
       submissions: {
         where: { submittedAt: { not: null } },
-        select: { grade: { select: { status: true, releasedAt: true } } },
+        select: {
+          grade: {
+            select: {
+              status: true,
+              releasedAt: true,
+              items: { select: { feedback: { select: { status: true } } } },
+            },
+          },
+        },
       },
     },
   });
@@ -181,6 +204,9 @@ export async function gradingOverview(courseIds: string[], now = new Date()): Pr
     corrected: row.submissions.filter((s) => s.grade !== null).length,
     approved: row.submissions.filter((s) => s.grade?.status === "APPROVED").length,
     released: row.submissions.filter((s) => gradeStage(s.grade) === "RELEASED").length,
+    feedbackDrafts: row.submissions
+      .flatMap((s) => s.grade?.items ?? [])
+      .filter((item) => item.feedback?.status === "DRAFT").length,
   }));
 }
 
@@ -225,7 +251,7 @@ export async function getGradingView(
               releasedAt: true,
               approvedAt: true,
               approvedBy: { select: { name: true } },
-              items: true,
+              items: { include: { feedback: { select: { status: true } } } },
             },
           },
         },
@@ -292,6 +318,9 @@ export async function getGradingView(
   const drafts = assignment.submissions.flatMap((s) =>
     s.grade?.status === "DRAFT" ? [s.grade.generatedAt] : []
   );
+  const feedback = assignment.submissions.flatMap((s) =>
+    (s.grade?.items ?? []).flatMap((item) => (item.feedback ? [item.feedback.status] : []))
+  );
   return {
     assignment: {
       id: assignment.id,
@@ -316,6 +345,11 @@ export async function getGradingView(
     release: {
       ready: submissions.filter((s) => s.stage === "APPROVED").length,
       released: submissions.filter((s) => s.stage === "RELEASED").length,
+    },
+    /** FR-063: the individual feedback drafted with the corrections (reviewed on WF-19). */
+    feedback: {
+      total: feedback.length,
+      drafts: feedback.filter((status) => status === "DRAFT").length,
     },
     /** True when the rubric was approved again after some drafts were made. */
     rubricChanged:
@@ -440,7 +474,7 @@ export async function releaseGrades(
   assignmentId: string,
   instructorId: string,
   now = new Date()
-): Promise<Result & { released?: number }> {
+): Promise<Result & { released?: number; feedbackReleased?: number }> {
   const assignment = await db.assignment.findFirst({
     where: { id: assignmentId, courseId },
     select: { title: true },
@@ -448,24 +482,49 @@ export async function releaseGrades(
   if (!assignment) return { ok: false, error: "Assignment not found." };
 
   const ofAssignment = { submission: { assignmentId, assignment: { courseId } } };
-  const { count } = await db.grade.updateMany({
-    where: { ...ofAssignment, status: "APPROVED", releasedAt: null },
-    data: { releasedAt: now, releasedById: instructorId },
-  });
-  if (count === 0) {
+  // One transaction: the approved grades first, then the approved feedback of
+  // grades that are released (now or earlier). Feedback never goes out ahead
+  // of its grade, and unapproved feedback is not matched at all (FR-054).
+  const [grades, feedback] = await db.$transaction([
+    db.grade.updateMany({
+      where: { ...ofAssignment, status: "APPROVED", releasedAt: null },
+      data: { releasedAt: now, releasedById: instructorId },
+    }),
+    db.feedback.updateMany({
+      where: {
+        status: "APPROVED",
+        releasedAt: null,
+        item: { grade: { ...ofAssignment, status: "APPROVED", releasedAt: { not: null } } },
+      },
+      data: { releasedAt: now },
+    }),
+  ]);
+  const count = grades.count;
+  if (count === 0 && feedback.count === 0) {
     return {
       ok: false,
-      error: "No approved correction is waiting for release. Approve a correction first.",
+      error: "No approved correction or feedback is waiting for release. Approve one first.",
     };
   }
-  const drafts = await db.grade.count({ where: { ...ofAssignment, status: "DRAFT" } });
+  const [drafts, feedbackDrafts] = await Promise.all([
+    db.grade.count({ where: { ...ofAssignment, status: "DRAFT" } }),
+    db.feedback.count({ where: { status: "DRAFT", item: { grade: ofAssignment } } }),
+  ]);
+  const parts = [
+    count > 0
+      ? `${plural(count, "approved grade")} of “${assignment.title}” released to ${count === 1 ? "the student" : "the students"}.`
+      : "",
+    feedback.count > 0 ? `${plural(feedback.count, "approved feedback item")} released.` : "",
+    drafts > 0 ? `${plural(drafts, "draft")} ${drafts === 1 ? "remains" : "remain"} private.` : "",
+    feedbackDrafts > 0
+      ? `${plural(feedbackDrafts, "feedback draft")} ${feedbackDrafts === 1 ? "remains" : "remain"} private.`
+      : "",
+  ];
   return {
     ok: true,
-    message:
-      `${plural(count, "approved grade")} of “${assignment.title}” released to ` +
-      `${count === 1 ? "the student" : "the students"}.` +
-      (drafts > 0 ? ` ${plural(drafts, "draft")} ${drafts === 1 ? "remains" : "remain"} private.` : ""),
+    message: parts.filter(Boolean).join(" "),
     released: count,
+    feedbackReleased: feedback.count,
   };
 }
 
@@ -489,7 +548,13 @@ export async function getReleaseView(instructorId: string, assignmentId: string)
             select: {
               status: true,
               releasedAt: true,
-              items: { select: { finalPoints: true, aiPoints: true } },
+              items: {
+                select: {
+                  finalPoints: true,
+                  aiPoints: true,
+                  feedback: { select: { status: true, releasedAt: true } },
+                },
+              },
             },
           },
         },
@@ -497,6 +562,12 @@ export async function getReleaseView(instructorId: string, assignmentId: string)
     },
   });
   if (!assignment) return null;
+  // Feedback items with the stage of their own approval and of their grade.
+  const feedback = assignment.submissions.flatMap((s) =>
+    (s.grade?.items ?? []).flatMap((item) =>
+      item.feedback ? [{ stage: gradeStage(item.feedback), grade: gradeStage(s.grade) }] : []
+    )
+  );
   const rows = assignment.submissions.map((s) => ({
     studentName: s.student.name,
     stage: gradeStage(s.grade),
@@ -525,6 +596,15 @@ export async function getReleaseView(instructorId: string, assignmentId: string)
       /** Approved and not yet released: what "Release approved items" publishes. */
       ready: count("APPROVED"),
       released: count("RELEASED"),
+    },
+    /** FR-063 / FR-064: the individual feedback items of this assignment. */
+    feedback: {
+      drafts: feedback.filter((f) => f.stage === "DRAFT").length,
+      /** Approved and released with the next release: their grade is approved too. */
+      ready: feedback.filter((f) => f.stage === "APPROVED" && f.grade !== "DRAFT").length,
+      /** Approved, but their grade is still a draft: they wait for it. */
+      waiting: feedback.filter((f) => f.stage === "APPROVED" && f.grade === "DRAFT").length,
+      released: feedback.filter((f) => f.stage === "RELEASED").length,
     },
     /** The corrections a release would publish now, with the instructor's final score. */
     ready: rows.filter((r) => r.stage === "APPROVED"),

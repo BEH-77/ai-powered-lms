@@ -268,6 +268,14 @@ export default async function GradingReviewPage({
                       : "Release grades"}
                   </LinkButton>
                 )}
+                {/* FR-063, FR-064: the individual feedback has its own queue (WF-19). */}
+                {view.feedback.total > 0 && (
+                  <LinkButton href={`/instructor/grading/${assignment.id}/feedback`} variant="outline">
+                    {view.feedback.drafts > 0
+                      ? `Review individual feedback (${view.feedback.drafts} to review)`
+                      : "Review individual feedback"}
+                  </LinkButton>
+                )}
                 {assignment.rubric.length > 0 && (
                   <>
                     <Subheading divider>Approved rubric</Subheading>

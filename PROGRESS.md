@@ -47,7 +47,7 @@ Numbering: Phase N covers issue #(N+1) — Phase 0 was #1, Phase 1 was #2.
 | 16 | #17 | WF-18 | Student submission | FR-048, FR-062 (+ FR-022, FR-024 on graded work) | done |
 | 17 | #18 | WF-15 | Draft AI grading and review | FR-049, FR-050, FR-051, FR-052, FR-053 · NFR-05 | done |
 | 18 | #19 | WF-16 | Grade approval and release | FR-054, FR-055 · NFR-17 | done |
-| 19 | #20 | WF-19 | Feedback review with evidence | FR-063, FR-064 (+ FR-052) | todo |
+| 19 | #20 | WF-19 | Feedback review with evidence | FR-063, FR-064 (+ FR-052) | done |
 | 20 | #21 | WF-17 | Resource coverage and course chat | FR-057, FR-058, FR-060 | todo |
 | 21 | #22 | all | Quality checks: security, privacy, accessibility, browsers, performance | NFR-01 … NFR-18 | todo |
 
@@ -795,3 +795,73 @@ Since Phase 12 this only worked for imported assessments; the to-do is now close
   test 183 / 183 (6 new) against a freshly started production server of this build, no
   errors in its log. Not looked at in a browser (the new field uses the same shared
   `Field` / `Select` as "Question type"; the smoke test checks both pages' content).
+
+### Phase 19 (#20) — Feedback review with evidence (WF-19) — done
+- **Built:**
+  - `/instructor/grading/[assignmentId]/feedback` — the WF-19 screen, reached from "Review
+    individual feedback" on the review screen (WF-15) and from the release screen (WF-16):
+    - "Feedback review queue": the assignment ("Programming • 7 submissions"), then the
+      feedback grouped by kind of issue with its count ("Empty list not handled • 3"), and
+      the items of the chosen group with Draft / Approved / Released.
+    - FR-063 — "Draft feedback with code evidence" (or "answer evidence"): the line or
+      passage the feedback is about, the AI's reason for picking it, and the same passage
+      marked inside the student's whole answer, beside the draft comment.
+    - FR-064 — the draft comment is an editable field: "Save edited draft" keeps it a draft,
+      "Approve feedback" approves it and moves to the next draft. Approved feedback is
+      locked until "Reopen feedback". Once edited, the AI's own draft is shown under it.
+  - Release screen (WF-16): "Individual feedback" — n approved items ready, n drafts remain
+    private, n approved but waiting for their correction, n already released.
+  - Student side (WF-18): a released answer shows the passage marked in the student's own
+    text and "About the marked passage" with the instructor's approved wording.
+  - Grade review list and instructor home: "n feedback drafts".
+- **Schema:** `Feedback` (one per graded answer at most: category, excerpt, `aiText` written
+  once, `finalText`, DRAFT / APPROVED, approved at / by, released at), enum
+  `FeedbackStatus` — migration `feedback_items`, with the hand-written check constraint
+  `Feedback_released_only_when_approved`.
+- **Rules** (`src/lib/feedback.ts`, `src/server/feedback.ts`, release in `src/server/grading.ts`):
+  - Feedback is drafted together with a correction, for every answer that lost points, about
+    the passage that cost the most. Full marks or an empty answer: no feedback item.
+  - The AI's text is never changed; the instructor's text is stored next to it. Approving
+    always stores the text as the instructor left it (1 to 1,000 characters).
+  - **FR-054 / NFR-17 for feedback:** it goes out with "Release approved items" only — one
+    transaction releases the approved grades, then the approved feedback of released
+    grades. So feedback never reaches a student ahead of the grade, unapproved feedback is
+    not matched, and the database refuses a release time on a draft (tested with direct
+    writes). Feedback approved after its grade was released goes out with the next release.
+  - Students read feedback through the same `releasedGrade` function as grades: only the
+    marked passage (their own words) and the instructor's text. The AI draft, the category
+    and the rationale are never selected for a student page (tested).
+  - Released feedback is final, like a released grade.
+  - NFR-08: the queue and every change are checked against the course, the assignment and
+    the submission together; another instructor gets "not found".
+- **AI (mock):** `draftCorrection` now also returns `feedback: { category, text } | null`.
+  The category names the issue ("Loop instead of recursion", "Missing base case",
+  "Recursion not explained", "Typical error: Time complexity", "No course resource cited" …);
+  the text says what is wrong in the passage and what to do about it. Deterministic.
+- **Seed:** the seven corrections of "Problem Set 3" carry 13 feedback items: Amine's three
+  are released with his grade (one in the instructor's own words), Karim's one is approved
+  and waits for the release, nine are drafts. Re-seeding puts them back as written.
+- **Decisions / shortcuts:**
+  - One feedback item per answer (the passage that cost the most), not one per issue.
+  - The category is chosen by the AI and cannot be renamed by the instructor in v1.
+  - Redrafting an unapproved correction replaces its feedback too, even feedback that was
+    already approved (the answer is being corrected again). Approved corrections and their
+    feedback are never redrafted.
+  - Feedback can be approved while its correction is still a draft; it then waits ("n
+    approved, waiting for their corrections").
+  - No bulk "approve all in this group" in v1; each item is read and approved on its own.
+- **Found when resuming** (the session before stopped after the schema, the migration and
+  the server functions): the screen, its actions, the student side, the seed, the tests and
+  the smoke checks were still missing and were built in this session. The simulated AI's
+  feedback text reused the grading note written for the instructor ("Check Time
+  complexity: keeps constants…"); it now has its own student-facing wording.
+- **Found in the browser, fixed:** the right-hand card was titled "Draft feedback …" for
+  approved and released items too.
+- **Checks:** type check, lint, 195 unit tests (7 new), 110 database tests (4 new), build,
+  smoke test 204 / 204 (21 new) against a freshly started production server of the final
+  build, no errors in its log. In a browser (signed in through the email link), on the
+  build before the title fix: as Amine the released feedback beside the marked passage; as
+  Dr. Benali the queue narrowed to "Loop instead of recursion", edited the draft and saved
+  (AI draft shown under it), approved (locked, "waits for this student's correction"),
+  reopened; no console errors. The demo data was then restored by re-seeding.
+- **Open question:** should the instructor be able to rename or merge the AI's categories?

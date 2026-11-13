@@ -35,6 +35,22 @@ const APPROVED: Record<string, { question: number; points: number; comment: stri
 /** Approved corrections that are already released to the student. */
 const RELEASED = ["amine.tazi@schola.test"];
 
+/**
+ * Individual feedback (FR-063, FR-064) the instructor already approved; every
+ * other feedback item is still the AI's draft. `edits` holds the instructor's
+ * own wording per question (position); without it the draft was approved as written.
+ */
+const FEEDBACK_APPROVED: Record<string, { edits: Record<number, string> }> = {
+  // Released with Amine's grade: he sees it beside the passage it is about.
+  "amine.tazi@schola.test": {
+    edits: {
+      0: "Here the costs of the two loops are added. The inner loop runs n times for each of the n passes of the outer loop, so the costs multiply: n × n, which is O(n²). Constants are dropped only at the very end.",
+    },
+  },
+  // Approved; goes out with Karim's grade at the next release.
+  "karim.fassi@schola.test": { edits: {} },
+};
+
 export async function seedGrades(people: SeedPeople) {
   const assignment = ASSIGNMENTS.find((a) => a.key === GRADED)!;
   const chat = CRITERIA_CHATS.find((c) => c.key === GRADED)!;
@@ -58,6 +74,7 @@ export async function seedGrades(people: SeedPeople) {
   let drafts = 0;
   let approved = 0;
   let released = 0;
+  const feedback = { drafts: 0, approved: 0, released: 0 };
   for (const submission of SUBMISSIONS) {
     if (submission.key !== GRADED || !submission.submitted) continue;
     const decided = APPROVED[submission.student];
@@ -103,9 +120,33 @@ export async function seedGrades(people: SeedPeople) {
         update: item,
         create: { ...key, ...item },
       });
+
+      // FR-063: the draft feedback about the same passage. Re-seeding puts it back as written.
+      if (!draft.feedback) {
+        await db.feedback.deleteMany({ where: key });
+        continue;
+      }
+      const reviewed = FEEDBACK_APPROVED[submission.student];
+      const row = {
+        category: draft.feedback.category,
+        excerpt: draft.excerpt,
+        aiText: draft.feedback.text,
+        finalText: reviewed ? (reviewed.edits[position] ?? draft.feedback.text) : null,
+        status: reviewed ? ("APPROVED" as const) : ("DRAFT" as const),
+        approvedAt: reviewed ? approvedAt : null,
+        approvedById: reviewed ? approver : null,
+        // Feedback is released with its grade, never ahead of it.
+        releasedAt: reviewed ? grade.releasedAt : null,
+      };
+      await db.feedback.upsert({
+        where: { gradeId_questionId: key },
+        update: row,
+        create: { ...key, ...row },
+      });
+      feedback[row.releasedAt ? "released" : reviewed ? "approved" : "drafts"] += 1;
     }
     if (decided) approved += 1;
     else drafts += 1;
   }
-  return { drafts, approved, released };
+  return { drafts, approved, released, feedback };
 }

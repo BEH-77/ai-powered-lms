@@ -15,6 +15,7 @@ import {
   saveCorrection,
   summarizeAnswer,
 } from "@/server/grading";
+import { countFeedbackDrafts, getFeedbackQueue, reopenFeedback, saveFeedback } from "@/server/feedback";
 import { getClassOverview } from "@/server/insights";
 import { getInstructorCourses, getReviewQueue } from "@/server/instructor-courses";
 import { getStudentAssignment, saveSubmission, studentAssignments } from "@/server/submissions";
@@ -123,6 +124,12 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
     db.gradeItem.findMany({
       where: { grade: { submissionId } },
       orderBy: { question: { position: "asc" } },
+    });
+
+  const feedbackOf = (submissionId: string) =>
+    db.feedback.findMany({
+      where: { item: { grade: { submissionId } } },
+      orderBy: { item: { question: { position: "asc" } } },
     });
 
   before(async () => {
@@ -466,7 +473,7 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
 
     // Nothing more to release until another correction is approved.
     const again = await releaseGrades(irId, a.id, leilaId);
-    assert.equal(!again.ok && /No approved correction is waiting for release/.test(again.error), true);
+    assert.equal(!again.ok && /No approved correction or feedback is waiting for release/.test(again.error), true);
 
     // A released grade is final: no reopening, no revising, no redrafting.
     const reopened = await reopenCorrection(irId, a.id, a.sara);
@@ -496,7 +503,7 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
     assert.equal((await approve(a.lina, "3", "Too short.")).ok, true);
     const second = await releaseGrades(irId, a.id, leilaId, new Date(releasedAt.getTime() + DAY_MS));
     assert.equal(second.ok && second.released, 1);
-    assert.equal(second.ok && /private/.test(second.message), false);
+    assert.equal(second.ok && / [0-9]+ drafts? remains? private/.test(second.message), false);
     const after = (await getReleaseView(leilaId, a.id))!;
     assert.deepEqual(
       [after.counts.approved, after.counts.awaiting, after.counts.ready, after.counts.released],
@@ -555,6 +562,249 @@ describe("draft AI grading and review (FR-049 – FR-053 · NFR-05, NFR-13)", ()
         ["APPROVED", true],
       ]
     );
+  });
+
+  it("drafts individual feedback beside the passage it is about (FR-063)", async () => {
+    const a = await closed();
+    await draftGrades(irId, a.id, {}, a.late);
+    const lina = await feedbackOf(a.lina);
+    // Lina's thin first answer gets feedback; her empty second answer gets none.
+    assert.deepEqual(
+      lina.map((f) => f.questionId),
+      [a.q1]
+    );
+    const [item] = await itemsOf(a.lina);
+    assert.equal(lina[0].excerpt, item.excerpt);
+    assert.equal(THIN.includes(lina[0].excerpt) && lina[0].excerpt.length > 0, true);
+    assert.deepEqual(
+      [lina[0].status, lina[0].finalText, lina[0].approvedAt, lina[0].releasedAt],
+      ["DRAFT", null, null, null]
+    );
+    assert.equal(lina[0].category.length > 0 && lina[0].aiText.length > 0, true);
+
+    const total = await db.feedback.count({ where: { item: { grade: { submission: { assignmentId: a.id } } } } });
+    const queue = (await getFeedbackQueue(leilaId, a.id))!;
+    assert.deepEqual(queue.counts, { total, drafts: total, approved: 0, released: 0 });
+    assert.deepEqual([queue.assignment.kind, queue.assignment.submissions], ["Written work", 2]);
+    assert.equal(queue.groups.reduce((sum, g) => sum + g.total, 0), total);
+    assert.equal(queue.items.length, total);
+    // The item opened shows the passage inside the student's own answer, and why it was picked.
+    const opened = (await getFeedbackQueue(leilaId, a.id, { open: `${a.lina}.${a.q1}` }))!.selected!;
+    assert.deepEqual(
+      [opened.studentName, opened.questionNumber, opened.stage, opened.answer, opened.edited],
+      ["Lina Amrani", 1, "DRAFT", THIN, false]
+    );
+    assert.equal(opened.answer.includes(opened.excerpt), true);
+    assert.equal(opened.rationale, item.rationale);
+    assert.equal(opened.text, lina[0].aiText);
+    // One kind of issue at a time.
+    const narrowed = (await getFeedbackQueue(leilaId, a.id, { category: lina[0].category }))!;
+    assert.equal(narrowed.category, lina[0].category);
+    assert.equal(narrowed.items.length > 0 && narrowed.items.every((i) => i.category === lina[0].category), true);
+    assert.equal((await getFeedbackQueue(leilaId, a.id, { category: "No such issue" }))!.category, null);
+    // NFR-08: the queue of a course not taught does not exist.
+    assert.equal(await getFeedbackQueue(hassanId, a.id), null);
+    assert.equal(await countFeedbackDrafts([introId]), 0);
+  });
+
+  it("lets the instructor edit, approve and reopen feedback; the AI draft is kept (FR-064)", async () => {
+    const a = await closed();
+    await draftGrades(irId, a.id, {}, a.late);
+    const [drafted] = await feedbackOf(a.lina);
+    const save = (text: string, approve: boolean) =>
+      saveFeedback(irId, a.id, a.lina, a.q1, leilaId, text, { approve });
+
+    const edited = await save("  Say what follows from power: why do realists distrust promises?  ", false);
+    assert.deepEqual(edited, {
+      ok: true,
+      message: "Feedback draft saved for Lina Amrani. It is not approved yet.",
+    });
+    let [row] = await feedbackOf(a.lina);
+    assert.deepEqual(
+      [row.status, row.finalText, row.aiText, row.approvedById],
+      ["DRAFT", "Say what follows from power: why do realists distrust promises?", drafted.aiText, null]
+    );
+    const opened = (await getFeedbackQueue(leilaId, a.id, { open: `${a.lina}.${a.q1}` }))!.selected!;
+    assert.deepEqual([opened.edited, opened.text, opened.aiText], [true, row.finalText, drafted.aiText]);
+
+    // Empty text, another course, another assignment, an answer without feedback: nothing changes.
+    assert.equal((await save("   ", true)).ok, false);
+    const none = { ok: false, error: "There is no feedback draft for this answer." };
+    assert.deepEqual(await saveFeedback(introId, a.id, a.lina, a.q1, leilaId, "x", { approve: true }), none);
+    const other = await closed();
+    assert.deepEqual(await saveFeedback(irId, other.id, a.lina, a.q1, leilaId, "x", { approve: true }), none);
+    assert.deepEqual(await saveFeedback(irId, a.id, a.lina, a.q2, leilaId, "x", { approve: true }), none);
+    assert.equal((await feedbackOf(a.lina))[0].status, "DRAFT");
+
+    const approved = await save("Say what follows from power.", true);
+    assert.equal(approved.ok && /Feedback approved for Lina Amrani/.test(approved.message), true);
+    [row] = await feedbackOf(a.lina);
+    assert.deepEqual(
+      [row.status, row.finalText, row.aiText, row.approvedById, row.approvedAt !== null, row.releasedAt],
+      ["APPROVED", "Say what follows from power.", drafted.aiText, leilaId, true, null]
+    );
+    // Approved feedback is locked until it is reopened.
+    assert.deepEqual(await save("Changed", false), {
+      ok: false,
+      error: "This feedback is approved. Reopen it to change it.",
+    });
+    assert.equal((await reopenFeedback(introId, a.id, a.lina, a.q1)).ok, false);
+    assert.equal((await reopenFeedback(irId, a.id, a.lina, a.q1)).ok, true);
+    [row] = await feedbackOf(a.lina);
+    assert.deepEqual(
+      [row.status, row.finalText, row.approvedAt, row.approvedById],
+      ["DRAFT", "Say what follows from power.", null, null]
+    );
+    assert.deepEqual(await reopenFeedback(irId, a.id, a.lina, a.q1), {
+      ok: false,
+      error: "Only approved feedback can be reopened.",
+    });
+
+    // Redrafting an unapproved correction replaces its feedback with a fresh draft.
+    const redraft = await draftGrades(irId, a.id, { redraft: true }, new Date(a.late.getTime() + DAY_MS));
+    assert.equal(redraft.ok && redraft.drafted, 2);
+    [row] = await feedbackOf(a.lina);
+    assert.deepEqual([row.status, row.finalText, row.aiText], ["DRAFT", null, drafted.aiText]);
+  });
+
+  it("releases feedback only when it is approved, and only with its grade (FR-054, FR-064, NFR-17)", async () => {
+    const a = await closed();
+    await draftGrades(irId, a.id, {}, a.late);
+    const [drafted] = await feedbackOf(a.lina);
+    const total = await db.feedback.count({ where: { item: { grade: { submission: { assignmentId: a.id } } } } });
+    const releasedCount = () =>
+      db.feedback.count({
+        where: { releasedAt: { not: null }, item: { grade: { submission: { assignmentId: a.id } } } },
+      });
+    const approveGrade = (submissionId: string) =>
+      saveCorrection(
+        irId,
+        a.id,
+        submissionId,
+        leilaId,
+        [
+          { questionId: a.q1, points: "6", comment: "" },
+          { questionId: a.q2, points: "0", comment: "" },
+        ],
+        { approve: true }
+      );
+
+    // Approved feedback whose correction is still a draft waits for it.
+    const text = "Develop this: what follows from power for cooperation?";
+    assert.equal((await saveFeedback(irId, a.id, a.lina, a.q1, leilaId, text, { approve: true })).ok, true);
+    assert.deepEqual((await getReleaseView(leilaId, a.id))!.feedback, {
+      drafts: total - 1,
+      ready: 0,
+      waiting: 1,
+      released: 0,
+    });
+    const nothing = await releaseGrades(irId, a.id, leilaId);
+    assert.equal(!nothing.ok && /No approved correction or feedback is waiting/.test(nothing.error), true);
+    assert.equal(await releasedCount(), 0);
+
+    // With the approved grade, the approved feedback goes out; drafts stay private.
+    assert.equal((await approveGrade(a.lina)).ok, true);
+    assert.equal((await getReleaseView(leilaId, a.id))!.feedback.ready, 1);
+    const releasedAt = new Date(a.late.getTime() + 3_600_000);
+    const release = await releaseGrades(irId, a.id, leilaId, releasedAt);
+    assert.deepEqual(release.ok && [release.released, release.feedbackReleased], [1, 1]);
+    assert.equal(release.ok && /1 approved feedback item released\./.test(release.message), true);
+    assert.equal(await releasedCount(), 1);
+
+    // Lina sees the instructor's text beside the passage — nothing of the AI draft.
+    const lina = (await getStudentAssignment(linaId, a.id, a.late))!;
+    assert.deepEqual(lina.questions[0].grade?.feedback, { passage: drafted.excerpt, text });
+    assert.equal(lina.questions[1].grade?.feedback, null);
+    const shown = JSON.stringify(lina);
+    assert.equal(shown.includes(drafted.aiText), false);
+    assert.equal(/aiText|category|rationale/.test(shown), false);
+
+    // Sara's grade is released next; her feedback is still a draft, so she sees none of it.
+    const saraDrafts = await feedbackOf(a.sara);
+    assert.equal(saraDrafts.length > 0, true);
+    assert.equal((await approveGrade(a.sara)).ok, true);
+    const second = await releaseGrades(irId, a.id, leilaId, new Date(releasedAt.getTime() + 60_000));
+    assert.deepEqual(second.ok && [second.released, second.feedbackReleased], [1, 0]);
+    let sara = (await getStudentAssignment(saraId, a.id, a.late))!;
+    assert.equal(sara.grade !== null, true);
+    assert.equal(sara.questions.every((q) => q.grade?.feedback === null), true);
+    assert.equal(saraDrafts.some((f) => JSON.stringify(sara).includes(f.aiText)), false);
+
+    // Feedback approved after the grade's release goes out with the next release.
+    const late = saraDrafts[0];
+    assert.equal(
+      (await saveFeedback(irId, a.id, a.sara, late.questionId, leilaId, "Name the page you rely on.", { approve: true })).ok,
+      true
+    );
+    const third = await releaseGrades(irId, a.id, leilaId, new Date(releasedAt.getTime() + 120_000));
+    assert.deepEqual(third.ok && [third.released, third.feedbackReleased], [0, 1]);
+    sara = (await getStudentAssignment(saraId, a.id, a.late))!;
+    assert.deepEqual(
+      sara.questions.find((q) => q.id === late.questionId)!.grade?.feedback,
+      { passage: late.excerpt, text: "Name the page you rely on." }
+    );
+    assert.deepEqual((await getFeedbackQueue(leilaId, a.id))!.counts, {
+      total,
+      drafts: total - 2,
+      approved: 0,
+      released: 2,
+    });
+
+    // Released feedback is final.
+    const final = { ok: false, error: "This feedback is released to the student and can no longer be changed." };
+    assert.deepEqual(await saveFeedback(irId, a.id, a.lina, a.q1, leilaId, "Changed", { approve: false }), final);
+    assert.deepEqual(await reopenFeedback(irId, a.id, a.lina, a.q1), final);
+
+    // The database itself refuses to release a draft, or to turn released feedback into a draft.
+    const key = { gradeId_questionId: { gradeId: drafted.gradeId, questionId: drafted.questionId } };
+    await assert.rejects(db.feedback.update({ where: key, data: { status: "DRAFT" } }));
+    const other = await closed();
+    await draftGrades(irId, other.id, {}, other.late);
+    await assert.rejects(
+      db.feedback.updateMany({
+        where: { item: { grade: { submissionId: other.lina } } },
+        data: { releasedAt: new Date() },
+      })
+    );
+  });
+
+  it("has the seeded feedback: drafts, one approved, and Amine's released", async () => {
+    const problemSet = await db.assignment.findFirstOrThrow({ where: { title: "Problem Set 3" } });
+    const queue = (await getFeedbackQueue(leilaId, problemSet.id))!;
+    assert.deepEqual(queue.counts, { total: 13, drafts: 9, approved: 1, released: 3 });
+    assert.deepEqual([queue.assignment.kind, queue.assignment.submissions], ["Programming", 7]);
+    assert.deepEqual(
+      queue.groups.find((g) => g.category === "Empty list not handled"),
+      { category: "Empty list not handled", total: 3, drafts: 1 }
+    );
+    assert.equal(queue.selected!.stage, "DRAFT");
+    assert.deepEqual((await getReleaseView(leilaId, problemSet.id))!.feedback, {
+      drafts: 9,
+      ready: 1,
+      waiting: 0,
+      released: 3,
+    });
+    assert.deepEqual((await getGradingView(leilaId, problemSet.id))!.feedback, { total: 13, drafts: 9 });
+    const courses = await getInstructorCourses(leilaId);
+    const row = (await gradingOverview(courses.map((c) => c.id))).find((r) => r.id === problemSet.id)!;
+    assert.equal(row.feedbackDrafts, 9);
+    assert.equal(await countFeedbackDrafts([problemSet.courseId]), 9);
+    assert.equal(
+      (await getReviewQueue(courses)).items.some((item) => /feedback drafts$/.test(item.label)),
+      true
+    );
+    assert.equal(await countFeedbackDrafts((await getInstructorCourses(hassanId)).map((c) => c.id)), 0);
+
+    // Amine reads the instructor's own wording beside the passage; the AI draft stays out.
+    const amine = (await getStudentAssignment((await demoUser("amine.tazi@schola.test")).id, problemSet.id))!;
+    assert.equal(amine.questions[0].grade?.feedback?.passage, "O(2n), which is O(n).");
+    assert.match(amine.questions[0].grade?.feedback?.text ?? "", /the costs multiply/);
+    assert.equal(amine.questions.every((q) => q.grade?.feedback), true);
+    assert.equal(JSON.stringify(amine).includes("A typical error with"), false);
+    // Karim's feedback is approved but not released: he sees nothing yet.
+    const karim = (await getStudentAssignment((await demoUser("karim.fassi@schola.test")).id, problemSet.id))!;
+    assert.equal(karim.grade, null);
+    assert.equal(karim.questions.every((q) => q.grade === null), true);
   });
 
   it("drafts 35 submissions of 2,000 words well inside the hour (NFR-05)", async () => {

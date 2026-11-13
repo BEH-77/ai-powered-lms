@@ -25,6 +25,7 @@ export const LEILA = "leila.benali@schola.test"; // instructor: all four courses
 export const HASSAN = "hassan.mernissi@schola.test"; // instructor: ACC 2301 only
 const YASMINE = "yasmine.alaoui@schola.test"; // student: Problem Set 3 approved, not released
 const HAMZA = "hamza.bennani@schola.test"; // student: Problem Set 3 still a draft correction
+const KARIM = "karim.fassi@schola.test"; // student: Problem Set 3 grade and feedback approved, not released
 
 export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
   const course = async (code: string) =>
@@ -58,6 +59,11 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     where: { assignmentId: problemSet, student: { email: YASMINE } },
     select: { id: true },
   });
+  const problemSetFirstQuestion = await db.assignmentQuestion.findFirstOrThrow({
+    where: { assignmentId: problemSet, position: 0 },
+    select: { id: true },
+  });
+  const feedbackQueue = `/instructor/grading/${problemSet}/feedback`;
 
   return [
     // ── Access (Phase 1) ──
@@ -272,6 +278,29 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "co-instructor cannot open the release of a course not taught (NFR-08)", path: `/instructor/grading/${problemSet}/release`, as: HASSAN, expect: "denied", absent: ["Yasmine Alaoui", "approved item"] },
     { label: "student cannot open the release page (NFR-07)", path: `/instructor/grading/${problemSet}/release`, as: AMINE, expect: "redirect", to: "/student" },
     { label: "signed-out visitor cannot open the release page", path: `/instructor/grading/${problemSet}/release`, as: "anonymous", expect: "redirect", to: "/sign-in" },
+
+    // ── Phase 19 · Feedback review with evidence (WF-19) ──
+    { label: "feedback review queue", path: feedbackQueue, as: LEILA, expect: "ok", contains: "Verify, edit and release individual responses" },
+    { label: "queue starts with the assignment and its submissions", path: feedbackQueue, as: LEILA, expect: "ok", contains: "Programming • 7 submissions" },
+    { label: "queue is grouped by kind of issue", path: feedbackQueue, as: LEILA, expect: "ok", contains: "Empty list not handled • 3" },
+    { label: "draft feedback is shown beside the passage it is about (FR-063)", path: feedbackQueue, as: LEILA, expect: "ok", contains: "Passage the feedback is about" },
+    { label: "code feedback is shown beside the line it is about (FR-063)", path: `${feedbackQueue}?category=${encodeURIComponent("Loop instead of recursion")}`, as: LEILA, expect: "ok", contains: "Line the feedback is about" },
+    { label: "draft feedback can be edited before approval (FR-064)", path: feedbackQueue, as: LEILA, expect: "ok", contains: "Save edited draft" },
+    { label: "draft feedback can be approved (FR-064)", path: feedbackQueue, as: LEILA, expect: "ok", contains: "Approve feedback" },
+    { label: "queue can be narrowed to one kind of issue", path: `${feedbackQueue}?category=${encodeURIComponent("Loop instead of recursion")}`, as: LEILA, expect: "ok", contains: "for v in values:", absent: ["Karim Fassi", "Imane Lahlou"] },
+    { label: "released feedback is final for the instructor", path: `${feedbackQueue}?open=${amineProblemSet.id}.${problemSetFirstQuestion.id}`, as: LEILA, expect: "ok", contains: "Released feedback is final.", absent: ["Approve feedback", "Reopen feedback"] },
+    { label: "the AI draft is kept beside the instructor's edited text", path: `${feedbackQueue}?open=${amineProblemSet.id}.${problemSetFirstQuestion.id}`, as: LEILA, expect: "ok", contains: "AI draft, kept unchanged: A typical error with Time complexity" },
+    { label: "review screen links to the feedback queue", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Review individual feedback (9 to review)" },
+    { label: "grade review lists feedback drafts", path: "/instructor/grading", as: LEILA, expect: "ok", contains: "9 feedback drafts" },
+    { label: "release page counts approved feedback (FR-064)", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "1 approved feedback item ready" },
+    { label: "release page says feedback drafts stay private (FR-054)", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "9 feedback drafts remain private" },
+    { label: "instructor home counts feedback drafts", path: "/instructor", as: LEILA, expect: "ok", contains: "9 feedback drafts" },
+    { label: "student sees released feedback beside the passage (FR-063)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "About the marked passage" },
+    { label: "student reads the instructor's wording, not the AI draft (FR-064)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "so the costs multiply", absent: ["A typical error with", "AI draft", "AI rationale"] },
+    { label: "approved feedback is not shown before release (FR-054)", path: `/student/assignments?open=${problemSet}`, as: KARIM, expect: "ok", contains: "once your instructor has reviewed and released them", absent: ["About the marked passage", "Make sure the function also works"] },
+    { label: "co-instructor cannot open the feedback of a course not taught (NFR-08)", path: feedbackQueue, as: HASSAN, expect: "denied", absent: ["Hamza Bennani", "Approve feedback"] },
+    { label: "student cannot open the feedback queue (NFR-07)", path: feedbackQueue, as: AMINE, expect: "redirect", to: "/student" },
+    { label: "signed-out visitor cannot open the feedback queue", path: feedbackQueue, as: "anonymous", expect: "redirect", to: "/sign-in" },
 
     // ── FR-056 follow-up · assignment statistics in class insights ──
     { label: "class insights offer a graded assignment as basis (FR-056)", path: `/instructor/insights?course=${csc2302}`, as: LEILA, expect: "ok", contains: "Problem Set 3 · Section A · assignment, approved grades" },

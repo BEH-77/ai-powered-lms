@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AnswerBox } from "@/components/shared/answer-box";
+import { AnswerText } from "@/components/shared/answer-text";
 import { AskSchola } from "@/components/shared/ask-schola";
 import {
   Callout,
@@ -388,10 +389,23 @@ function ClosedAnswers({ assignment }: { assignment: StudentAssignment }) {
             <Text preserve strong>
               {question.prompt}
             </Text>
-            {question.answer ? (
+            {question.grade?.feedback ? (
+              // FR-063: the passage the released feedback is about, marked in the answer.
+              <AnswerText
+                text={question.answer}
+                excerpt={question.grade.feedback.passage}
+                code={question.type === "CODE"}
+              />
+            ) : question.answer ? (
               <Text preserve>{question.answer}</Text>
             ) : (
               <Text tone="muted">No answer.</Text>
+            )}
+            {question.grade?.feedback && (
+              <Callout>
+                <Text strong>About the marked passage</Text>
+                <Text preserve>{question.grade.feedback.text}</Text>
+              </Callout>
             )}
             {question.grade?.comment && (
               <Callout>

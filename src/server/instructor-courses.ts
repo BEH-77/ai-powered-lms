@@ -2,6 +2,7 @@ import { weakAlerts, type WeakAlert } from "@/lib/alerts";
 import { db } from "@/lib/db";
 import { canShowAggregate } from "@/lib/privacy";
 import { weakByConcept } from "@/server/class-stats";
+import { countFeedbackDrafts } from "@/server/feedback";
 import { countDraftGrades, countGradesToRelease } from "@/server/grading";
 import { countProposedInsights } from "@/server/insights";
 
@@ -159,6 +160,15 @@ export async function getReviewQueue(courses: InstructorCourse[]): Promise<Revie
     items.unshift({
       label: `${draftGrades} draft correction${draftGrades === 1 ? "" : "s"}`,
       count: draftGrades,
+      href: "/instructor/grading",
+    });
+  }
+  // Individual feedback drafts wait for the instructor's edit and approval (FR-064).
+  const feedbackDrafts = await countFeedbackDrafts(courseIds);
+  if (feedbackDrafts > 0) {
+    items.push({
+      label: `${feedbackDrafts} feedback draft${feedbackDrafts === 1 ? "" : "s"}`,
+      count: feedbackDrafts,
       href: "/instructor/grading",
     });
   }

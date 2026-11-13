@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireCourseInstructor } from "@/lib/authz";
 import { field, withFlash } from "@/lib/flash";
 import type { CorrectionInput } from "@/lib/grading";
+import { reopenFeedback, saveFeedback } from "@/server/feedback";
 import {
   draftGrades,
   releaseGrades,
@@ -88,6 +89,58 @@ export async function releaseGradesAction(formData: FormData) {
   const assignmentId = field(formData, "assignmentId");
   const result = await releaseGrades(courseId, assignmentId, user.id);
   redirect(withFlash(`/instructor/grading/${assignmentId}/release`, flash(result)));
+}
+
+// ─── Individual feedback (WF-19: FR-063, FR-064) ────────────────────────────
+
+/** The feedback queue, on the same kind of issue and item the instructor was looking at. */
+function feedbackPage(assignmentId: string, formData: FormData, keepOpen: boolean) {
+  const query = new URLSearchParams();
+  const category = field(formData, "category");
+  if (category) query.set("category", category);
+  if (keepOpen) query.set("open", `${field(formData, "submissionId")}.${field(formData, "questionId")}`);
+  const page = `/instructor/grading/${assignmentId}/feedback`;
+  return query.size > 0 ? `${page}?${query}` : page;
+}
+
+async function saveFeedbackText(formData: FormData, approve: boolean) {
+  const courseId = field(formData, "courseId");
+  const user = await requireCourseInstructor(courseId);
+  const assignmentId = field(formData, "assignmentId");
+  const result = await saveFeedback(
+    courseId,
+    assignmentId,
+    field(formData, "submissionId"),
+    field(formData, "questionId"),
+    user.id,
+    field(formData, "text"),
+    { approve }
+  );
+  // After an approval the queue moves on to the next draft.
+  redirect(withFlash(feedbackPage(assignmentId, formData, !(result.ok && approve)), flash(result)));
+}
+
+/** FR-064: keep the instructor's edited text; the feedback stays a draft. */
+export async function saveFeedbackAction(formData: FormData) {
+  await saveFeedbackText(formData, false);
+}
+
+/** FR-064, FR-054: approve the feedback as edited; it is released with the grades. */
+export async function approveFeedbackAction(formData: FormData) {
+  await saveFeedbackText(formData, true);
+}
+
+export async function reopenFeedbackAction(formData: FormData) {
+  const courseId = field(formData, "courseId");
+  await requireCourseInstructor(courseId);
+  const assignmentId = field(formData, "assignmentId");
+  const result = await reopenFeedback(
+    courseId,
+    assignmentId,
+    field(formData, "submissionId"),
+    field(formData, "questionId")
+  );
+  redirect(withFlash(feedbackPage(assignmentId, formData, true), flash(result)));
 }
 
 /** FR-051: a concise summary of one answer. */
