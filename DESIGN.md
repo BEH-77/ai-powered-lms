@@ -13,7 +13,7 @@ screens are read, not what they contain.
 | 2. Design system (tokens, components, light/dark, toggle) | Done |
 | 3. Showcase pages + style reference | Done |
 | 3b. Design update: campus background + glass, quick motion, book v2, home fixes | Done on sign-in, both homes, student assignments, instructor grade review; **waiting for feedback** |
-| 4. Roll-out to every page (+ books where listed below) | After approval, one group per commit |
+| 4. Roll-out to every page (+ books where listed below) | Student screens done; instructor screens done; **waiting for feedback** |
 
 ## Decisions (2026-11-13)
 
@@ -85,6 +85,16 @@ Winter dark page #0E1217, text #ECEFF2, primary #E78D6A.
 - Text never sits directly on the photo: page headers, banners, the
   summary line and section titles on the homes are on the shell glass.
   Roll-out: check each page for text outside a card or header.
+- Shell strips use the `sidebar-*` text colours (the only ones tested on
+  the shell glass): the course tabs (`CourseTabs`, inset focus ring because
+  the strip scrolls sideways), the filter bars on Class insights and
+  Students, the "Recurring gaps" heading on Class insights. Filter bars hold
+  labels and opaque inputs only, no error text.
+- Browser check used (2026-11-13): a script walks every visible text node
+  in `main` and flags it when no ancestor up to `main` has an opaque
+  background, a background image or a backdrop filter. Every instructor
+  page passed (19 screens incl. assignment, criteria, grade review, release,
+  feedback and assessment pages).
 
 ## Motion
 
@@ -125,10 +135,15 @@ Winter dark page #0E1217, text #ECEFF2, primary #E78D6A.
   instructor grade review (one submission per page with answers, evidence,
   AI draft and the review form; autosave = "Save changes", the correction
   stays a draft). The open page survives form posts (`?page=` / `?s=`).
-- Roll-out list: understanding checks and practice (answered pages + the
-  current one; the next question only exists once the current one is
-  answered), instructor assignments list (one assignment per page with
-  stats). Not books: dashboards, tables, insights, settings.
+- Also: understanding checks and practice (answered pages + the current
+  one; the next question only exists once the current one is answered),
+  instructor assignments list (one assignment per page: course and section,
+  deadline, worth, and once published submitted / approved / released and
+  rubric state from `gradingOverview`; ribbon on drafts and on closed
+  assignments with grades still to approve or release; "Review grades"
+  after the deadline). The list book is full width (the create form moved
+  below it) so the two-page spread can open. Not books: dashboards,
+  tables, insights, settings.
 
 ## Smoke test changes (2026-11-13)
 
@@ -157,23 +172,23 @@ Winter dark page #0E1217, text #ECEFF2, primary #E78D6A.
 |----|--------|-------|
 | 01 | Sign in | Design update done |
 | 02 | Student home | Design update done |
-| 03 | Course overview and study plan | Roll-out |
-| 04 | Understanding check | Roll-out (book) |
-| 05 | Assessment breakdown | Roll-out |
-| 06 | Adaptive practice and hints | Roll-out (book) |
-| 07 | Progress and practice log | Roll-out |
+| 03 | Course overview and study plan | Rolled out |
+| 04 | Understanding check | Rolled out (book) |
+| 05 | Assessment breakdown | Rolled out |
+| 06 | Adaptive practice and hints | Rolled out (book) |
+| 07 | Progress and practice log | Rolled out |
 | 08 | Instructor home | Design update done |
-| 09 | Course setup and materials | Roll-out |
-| 10 | Question review queue | Roll-out |
-| 11 | Class insights | Roll-out |
-| 12 | Individual student profile | Roll-out |
-| 13 | Assignment creation and setup | Roll-out (assignments list as a book) |
-| 14 | AI grading criteria chat | Roll-out |
+| 09 | Course setup and materials | Rolled out (tabs on glass) |
+| 10 | Question review queue | Rolled out (tabs on glass) |
+| 11 | Class insights | Rolled out (filter bar, gaps heading on glass) |
+| 12 | Individual student profile | Rolled out (filter bar on glass) |
+| 13 | Assignment creation and setup | Rolled out (assignments list as a book) |
+| 14 | AI grading criteria chat | Rolled out |
 | 15 | Submission grading and review | Design update done (book) |
-| 16 | Grade release and feedback | Roll-out |
-| 17 | Resource coverage and course chat | Roll-out |
+| 16 | Grade release and feedback | Rolled out |
+| 17 | Resource coverage and course chat | Rolled out (tabs on glass) |
 | 18 | Student assignments and submission | Design update done (books) |
-| 19 | Instructor feedback review | Roll-out |
+| 19 | Instructor feedback review | Rolled out |
 
 ## Resume notes
 
@@ -188,3 +203,5 @@ Winter dark page #0E1217, text #ECEFF2, primary #E78D6A.
   per item (e.g. `points-<submission>-<question>`).
 - "Before" screenshots: build commit `a63c509` in a separate worktree.
 - Chrome here is 1280×551; narrow-width and touch checks need a person.
+- 2026-11-13: port 3300 was held by a Node process (PID 3584) that could
+  not be identified, so the checks ran on port 3310 (`SMOKE_URL` set to it).
