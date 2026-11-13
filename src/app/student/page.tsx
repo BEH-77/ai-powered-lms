@@ -134,7 +134,7 @@ export default async function StudentHome() {
           Your instructor adds you to a course section.
         </EmptyState>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="motion-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {courses.map((course) => (
             <StudentCourseCard key={course.sectionId} course={course} />
           ))}

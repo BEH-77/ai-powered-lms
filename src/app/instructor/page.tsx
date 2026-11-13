@@ -40,7 +40,7 @@ export default async function InstructorHome() {
               Create your first course from My Courses.
             </EmptyState>
           ) : (
-            <ul className="space-y-2">
+            <ul className="motion-stagger space-y-2">
               {courses.map((course) => (
                 <li key={course.id}>
                   <RowLink href={`/instructor/courses/${course.id}`}>

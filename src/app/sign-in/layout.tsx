@@ -41,7 +41,7 @@ export default function SignInLayout({ children }: LayoutProps<"/sign-in">) {
         </figure>
       </div>
 
-      <main className="relative flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-10">
+      <main className="relative flex flex-1 flex-col items-center justify-center px-4 pt-20 pb-10 sm:px-10">
         <div className="absolute top-5 right-5">
           <ThemeMenu />
         </div>

@@ -10,8 +10,17 @@ navigation of WF-01 to WF-19 stay as they are.
 |------|-------|
 | 1. Design direction | Done: both directions, as two switchable themes |
 | 2. Design system (tokens, components, light/dark, toggle, backdrop) | Done |
-| 3. Showcase pages + book prototype on one assessment | Next; screenshots for review before Step 4 |
+| 3. Showcase pages + book prototype on one assessment | Done; waiting for review (and the style question below) |
 | 4. Roll-out to every page (+ book on all assessment flows) | Waiting for Step 3 review |
+
+## Open question (2026-11-13)
+
+The user asked to match the style of a Dribbble shot ("Show" by Sava
+Stoic, an events brand identity): very heavy uppercase grotesque at poster
+scale, kinetic/cropped type, black-and-white photography, one vivid
+magenta accent, light grey grounds. Waiting for the user to say how it
+relates to the two themes (replace both, a third theme, or its type and
+photo treatment applied within both) before changing tokens.
 
 ## Decision (2026-11-13)
 
@@ -100,7 +109,30 @@ AVIF/WebP at the displayed width (`next.config.ts` → `images.formats`).
 | `crest-mask.webp` 400×261 | University crest as a CSS mask (`crest` utility) |
 | `backdrop-snow-{1920,960}.{avif,webp}` | Winter page backdrop |
 
-## Book interaction (Step 3 prototype, then roll-out)
+## Book interaction
+
+Built: `src/components/shared/book.tsx` (client), on the student assignment
+page (WF-18) for open assignments. Cover, one page per question, end page
+(answered count + links to unanswered pages). Every page stays inside the
+existing form, so Save draft, Submit and the hint buttons are unchanged.
+Autosave on each turn calls `autosaveDraftAction` = the existing
+`saveSubmission(..., { submit: false })` (a submitted assignment stays
+submitted). The open page travels through form posts as `bookPage` and
+comes back as `?page=` on the same route. Verified in Chrome: focus moves
+to the page heading, live announcement, ribbon follows typing, arrow keys
+never turn while typing, drag past halfway completes, short drag snaps
+back, no 3D transform left on resting pages. Not exercised in the browser:
+autosave (it would write a draft row for the seeded student), reduced
+motion (cannot be emulated from here).
+
+Roll-out notes for Step 4: understanding checks and practice sessions rate
+each answer when it is submitted, and practice picks the next question
+from the last answer, so their books can show answered pages and the
+current page only (no future pages, no drafts in the data model). Winter
+Quad light gives the cover the white brand surface; it may need its own
+cover token to read as a cover.
+
+### Original brief
 
 Where: assessment/assignment taking, practice sessions, understanding
 checks. One question per page of an open book; cover = title, course, due
@@ -120,6 +152,7 @@ tracks the per-page pass of Step 4.
 |----|--------|------|
 | 01 | Sign in | Step 3 |
 | 02 | Student home | Step 3 |
+| 18 | Student assignments (answer book) | Step 3 prototype |
 | 03 | Course overview and study plan | |
 | 04 | Understanding check | |
 | 05 | Assessment breakdown | |

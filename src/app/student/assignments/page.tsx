@@ -41,8 +41,10 @@ import {
   studentAssignments,
   type StudentAssignment,
 } from "@/server/submissions";
+import { Book } from "@/components/shared/book";
 import {
   askAssignmentHelpAction,
+  autosaveDraftAction,
   requestAssignmentHintAction,
   saveDraftAction,
   submitAssignmentAction,
@@ -155,7 +157,11 @@ export default async function StudentAssignmentsPage({
 
         {selected ? (
           <Stack>
-            <AssignmentCard assignment={selected} now={now} />
+            <AssignmentCard
+              assignment={selected}
+              now={now}
+              initialPage={Number(param(query.page) ?? 0) || 0}
+            />
             {selected.open && (
               <Card title="Ask Schola">
                 <Stack gap="sm">
@@ -183,7 +189,16 @@ export default async function StudentAssignmentsPage({
 }
 
 /** One assignment: what to do, by when, with which resources — and the student's own answers. */
-function AssignmentCard({ assignment, now }: { assignment: StudentAssignment; now: Date }) {
+function AssignmentCard({
+  assignment,
+  now,
+  initialPage,
+}: {
+  assignment: StudentAssignment;
+  now: Date;
+  /** Page of the answer book to open on, kept across form posts. */
+  initialPage: number;
+}) {
   return (
     <Card
       title={assignment.open ? `${assignment.title} • submit original work` : assignment.title}
@@ -237,7 +252,7 @@ function AssignmentCard({ assignment, now }: { assignment: StudentAssignment; no
 
         <Subheading divider>{assignment.open ? "Your answers" : "What you handed in"}</Subheading>
         {assignment.open ? (
-          <OpenForm assignment={assignment} />
+          <OpenForm assignment={assignment} now={now} initialPage={initialPage} />
         ) : (
           <ClosedAnswers assignment={assignment} />
         )}
@@ -262,60 +277,90 @@ function QuestionHeader({
   );
 }
 
-/** FR-048: the answers can be saved and submitted until the deadline. */
-function OpenForm({ assignment }: { assignment: StudentAssignment }) {
+/**
+ * FR-048: the answers can be saved and submitted until the deadline. The
+ * questions are the pages of a book; every page stays in this form, and the
+ * answers are also saved as a draft whenever a page is turned.
+ */
+function OpenForm({
+  assignment,
+  now,
+  initialPage,
+}: {
+  assignment: StudentAssignment;
+  now: Date;
+  initialPage: number;
+}) {
   return (
     // Keyed on the last save, so the boxes show what is stored.
     <form action={saveDraftAction} key={assignment.savedAt?.getTime() ?? "new"}>
       <input type="hidden" name="assignmentId" value={assignment.id} />
       <Stack>
-        {assignment.questions.map((question, index) => (
-          <Panel
-            key={question.id}
-            title={`Question ${index + 1}`}
-            action={<QuestionHeader assignment={assignment} index={index} />}
-          >
-            <Stack gap="sm">
-              <input type="hidden" name="questionId" value={question.id} />
-              <Text preserve strong>
-                {question.prompt}
-              </Text>
-              {question.hints.map((hint, hintIndex) => (
-                <Callout key={hintIndex}>
-                  Hint {hintIndex + 1} from your instructor: {hint}
-                </Callout>
-              ))}
-              <AnswerBox
-                name={`answer-${question.id}`}
-                label={`Your answer to question ${index + 1}`}
-                placeholder={
-                  question.type === "CODE"
-                    ? "Write your own code and explanation…"
-                    : "Write your own answer…"
-                }
-                maxWords={MAX_ANSWER_WORDS}
-                rows={ANSWER_ROWS[question.type]}
-                mono={question.type === "CODE"}
-                defaultValue={question.answer}
-                required={false}
-              />
-              {/* FR-022: only hints the instructor approved, one at a time. */}
-              <SubmitButton
-                variant="outline"
-                formAction={requestAssignmentHintAction.bind(null, question.id)}
-                formNoValidate
-                disabled={question.hintsLeft === 0}
-                pendingLabel="Getting a hint…"
-              >
-                {question.hintsLeft > 0
-                  ? "Ask for a guiding hint"
-                  : question.hints.length > 0
-                    ? "No more hints for this question"
-                    : "No approved hint for this question"}
-              </SubmitButton>
-            </Stack>
-          </Panel>
-        ))}
+        <Book
+          cover={{
+            eyebrow: `${assignment.courseCode} · ${assignment.courseTitle}`,
+            title: assignment.title,
+            details: [
+              { label: "Due", value: `${dateTime(assignment.dueAt)} (${inDays(assignment.dueAt, now)})` },
+              { label: "Questions", value: plural(assignment.questions.length, "question") },
+              { label: "Worth", value: plural(assignment.points, "point") },
+            ],
+          }}
+          initialPage={initialPage}
+          autosave={autosaveDraftAction}
+          endNote={
+            <Text tone="muted">
+              Save a draft or submit your answers with the buttons below the book.
+            </Text>
+          }
+          pages={assignment.questions.map((question, index) => ({
+            id: question.id,
+            label: `Question ${index + 1}`,
+            answered: question.answer.trim() !== "",
+            meta: <QuestionHeader assignment={assignment} index={index} />,
+            content: (
+              <Stack gap="sm">
+                <input type="hidden" name="questionId" value={question.id} />
+                <Text preserve strong>
+                  {question.prompt}
+                </Text>
+                {question.hints.map((hint, hintIndex) => (
+                  <Callout key={hintIndex}>
+                    Hint {hintIndex + 1} from your instructor: {hint}
+                  </Callout>
+                ))}
+                <AnswerBox
+                  name={`answer-${question.id}`}
+                  label={`Your answer to question ${index + 1}`}
+                  placeholder={
+                    question.type === "CODE"
+                      ? "Write your own code and explanation…"
+                      : "Write your own answer…"
+                  }
+                  maxWords={MAX_ANSWER_WORDS}
+                  rows={ANSWER_ROWS[question.type]}
+                  mono={question.type === "CODE"}
+                  defaultValue={question.answer}
+                  required={false}
+                />
+                {/* FR-022: only hints the instructor approved, one at a time. */}
+                <SubmitButton
+                  variant="outline"
+                  formAction={requestAssignmentHintAction.bind(null, question.id)}
+                  formNoValidate
+                  disabled={question.hintsLeft === 0}
+                  pendingLabel="Getting a hint…"
+                >
+                  {question.hintsLeft > 0
+                    ? "Ask for a guiding hint"
+                    : question.hints.length > 0
+                      ? "No more hints for this question"
+                      : "No approved hint for this question"}
+                </SubmitButton>
+              </Stack>
+            ),
+          }))}
+        />
 
         <Text tone="muted" size="xs">
           {assignment.submittedAt
