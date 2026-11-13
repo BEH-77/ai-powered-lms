@@ -8,113 +8,124 @@ navigation of WF-01 to WF-19 stay as they are.
 
 | Step | State |
 |------|-------|
-| 1. Design direction | Done: **both**, as two switchable themes (see Decision) |
-| 2. Design system (tokens, components, light/dark, toggle) | Not started |
-| 3. Showcase pages (sign-in, student home, instructor home) | Not started |
-| 4. Roll-out to every page | Not started |
+| 1. Design direction | Done: both directions, as two switchable themes |
+| 2. Design system (tokens, components, light/dark, toggle, backdrop) | Done |
+| 3. Showcase pages + book prototype on one assessment | Next; screenshots for review before Step 4 |
+| 4. Roll-out to every page (+ book on all assessment flows) | Waiting for Step 3 review |
 
 ## Decision (2026-11-13)
 
 One shared design system with two switchable themes, **Cedar Hall**
 (default) and **Winter Quad**, each with light and dark modes, selectable
-in Settings and in the theme toggle. Same layouts and components; only
-tokens and photos change per theme. The listed fixes for each direction
-apply. The university crest (`image3.png`) is used in the app.
+in Settings and in the theme menu. Same layouts and components; only
+tokens and photos change per theme. The university crest is used in the
+app (sign-in card, foot of the sidebar). Later additions, folded into the
+plan: the snowy campus as a page backdrop (Winter Quad), and a "book"
+interaction for assessment taking, practice sessions and understanding
+checks (Step 3 prototype on one assessment, then roll-out).
 
-## Source material
+## How the theme system works
 
-- Originals: `docs/Design_images/` (gitignored, never edited).
-  - `image1.jpg` 365×547: campus lobby, carved cedar ceiling with an
-    eight-point star rosette, forest-green leather armchairs, cream marble
-    floor with dark inlay, crimson stair carpet, warm low light.
-  - `image2.jpg` 678×452: campus under snow, ochre/sand gabled houses with
-    terracotta roofs, clock tower, terracotta paths, dark conifers,
-    overcast grey-blue sky.
-  - `image3.png`: university crest (green). Used as a colour reference
-    only; not placed in the app.
-- Optimized copies (committed): `public/images/campus/`, AVIF + WebP, never
-  wider than the source (the photos are small, so designs show them at or
-  below native size, or blurred/veiled where they must cover more).
-  `lobby-240/365`, `lobby-ceiling-365` (365×240 crop of the ceiling and
-  stair), `campus-snow-400/678`.
+- `src/lib/theme.ts`: themes `cedar | winter`, modes `light | dark | system`
+  (default `cedar` + `system`), stored per browser in localStorage
+  (`schola-theme`, `schola-mode`). `THEME_SCRIPT` runs in `<head>` before the
+  first paint and sets `data-theme` / `data-mode` on `<html>`; with
+  `system` it follows the OS live. `setAppearance()` saves and repaints with
+  a View Transitions cross-fade (skipped under reduced motion).
+- `src/app/globals.css`: four token blocks — `:root` (Cedar light),
+  `[data-mode="dark"]` (Cedar dark), `[data-theme="winter"]`,
+  `[data-theme="winter"][data-mode="dark"]`. Tailwind variants `dark:` and
+  `winter:` follow the attributes.
+- Controls: `ThemeMenu` (top bar and sign-in page) and `AppearanceOptions`
+  (Appearance card on both Settings pages), in
+  `src/components/layout/theme-controls.tsx`. Native radio groups with
+  unique names (`useId`).
+- Per-theme elements: `ThemeSwap` renders both and CSS shows one (logo mark,
+  ornament, photos). Hidden photos are lazy, so never downloaded.
 
-## Step 1: two directions
+## Tokens
 
-Mocks (static HTML, not part of the app) and screenshots are in the session
-scratchpad: `mocks/a.html`, `mocks/b.html` (`?view=signin|home&theme=dark`),
-`mocks/shots/*.jpg`.
+Colours (every block defines the same set; `tests/contrast.test.ts` checks
+all pairs in all four blocks): `background foreground card popover primary
+primary-foreground secondary muted muted-foreground accent destructive
+border input ring chart-1..5`, `ornament ornament-ink ornament-soft`,
+status `ok|warn|danger|info` × `soft ink line`, `sidebar*` (also used by
+the sign-in panel and the welcome banners).
 
-### A · Cedar Hall (the lobby, indoors)
+Per theme, besides colours:
 
-- Mood: warm, rooted, a wood-panelled reading room. Calm authority.
-- Palette, light: page `#F9F5EE` (marble cream), card `#FFFDFA`, text
-  `#15271E`, muted text `#675849`, primary `#0D5F3B` (armchair / crest
-  green), sidebar `#0D3223`, cedar accent `#C68A45` (text `#85491A`),
-  borders `#E8E0D2`. Status: ok `#164F2B` on `#DFF6E2`, warn `#734212` on
-  `#FFF0D0`, error `#94212A` on `#FFEAE9` (stair carpet), info/"Okay"
-  `#30506C` on `#E5F0F8` (winter sky).
-- Palette, dark: page `#0E1713`, card `#15221C`, text `#F0EBE0`, muted
-  `#A7B1A4`, primary `#7CC7A0` (dark text on buttons `#0D2018`), sidebar
-  `#0A120E`, cedar `#E3B072`, borders `#26372E`.
-- Type: Fraunces (headings, optical sizes) + Instrument Sans (body).
-- Shape and spacing: soft 12–22 px radii, cream cards with a warm low
-  shadow, generous padding; deep-green sidebar; eight-point star (from the
-  ceiling rosette) as logo, rules and empty states; faint star lattice on
-  green surfaces.
-- Photos: sign-in shows the lobby in a Moroccan arch at native size on a
-  green lattice panel; home pages have a green welcome banner with the
-  photo fading in on the right under a dark veil (snow campus for
-  students, cedar ceiling for instructors).
-- Motion: blocks settle upward in a short stagger (550 ms, soft ease-out),
-  meters fill from the left, photos come into focus; all off under
-  `prefers-reduced-motion`.
+| Token | Cedar Hall | Winter Quad |
+|---|---|---|
+| `--app-font-heading` / body | Fraunces / Instrument Sans | Instrument Serif / Manrope |
+| `--heading-weight`, `--heading-size-adjust` | 600, none | 400, 0.5 |
+| `--radius` | 0.7rem | 0.3rem |
+| `--card-shadow` / `--raised-shadow` | warm low shadow | hairlines only / soft lift |
+| `--pattern` | eight-point star lattice | none |
+| `--motion-rise/grow/reveal/step` | 550/900/1400/50 ms | 700/1100/1700/70 ms |
+| `--motion-ease` | (0.2, 0.7, 0.2, 1) | (0.25, 0.6, 0.25, 1) |
+| `--page-photo` | none | blurred snowy campus |
 
-### B · Winter Quad (the campus, outdoors)
+Key colours (hex, for reference):
 
-- Mood: crisp, airy, editorial; a quiet morning after snowfall.
-- Palette, light: page `#F5F6F8` (snow), card `#FFFFFF`, text `#1D2733`
-  (slate), muted text `#5A6673`, primary `#A34F32` (terracotta roofs and
-  paths), ochre accent `#D4A84B` (house walls), info `#3D5468` (winter
-  sky), success `#2F5B47` (conifers), hairlines `#DDE2E8`.
-- Palette, dark: page `#10151B`, card `#18202A`, text `#ECEFF3`, muted
-  `#9BA7B4`, primary `#E3876A` (dark text on buttons `#1D1210`), ochre
-  `#E2C27A`, info `#9FB4C8`, success `#8CCBAA`, hairlines `#2A3441`.
-- Type: Instrument Serif (large editorial headings, italics for names) +
-  Manrope (body).
-- Shape and spacing: crisp 4–8 px radii, 1 px hairlines instead of
-  shadows, outlined pills, thin 3 px meters with a terracotta marker, white
-  sidebar; gable-roof logo mark (terracotta roof over an ochre wall).
-- Photos: sign-in uses the snow campus blurred full-screen under a white
-  wash with a frosted-glass card holding a sharp photo strip; home pages
-  show the photo as a framed "postcard" beside a large serif greeting.
-- Motion: slower fades and gentle slides (600–700 ms), frosted surfaces
-  fade in, hairlines draw in; off under `prefers-reduced-motion`.
+| | page | card | text | muted text | primary | ornament | sidebar |
+|---|---|---|---|---|---|---|---|
+| Cedar light | #F9F5EE | #FFFDFA | #15271E | #675849 | #0D5F3B | #BD7B3B | #0D3223 |
+| Cedar dark | #0A140F | #101E17 | #F0EBE0 | #B2B3A1 | #73CA99 | #DBA569 | #040E08 |
+| Winter light | #F3F5F8 | #FFFFFF | #1B2835 | #596571 | #9A4729 | #D1A84B | #FCFDFF |
+| Winter dark | #0E1217 | #151B21 | #ECEFF2 | #A2ACB7 | #E78D6A | #E2BF76 | #12171C |
 
-## Working tree note
+## Page backdrop (Winter Quad)
 
-Before the full brief arrived, Direction A was drafted directly in the app
-(uncommitted on this branch): `globals.css` tokens, fonts in
-`app/layout.tsx`, `components/layout/{logo,campus-photo,shell-frame,app-shell}`,
-`components/shared/{ui,layout,form,...}`, sign-in layout, home banners, and
-extra checks in `tests/contrast.test.ts`. Type check, lint and the 221 unit
-tests pass on it. If B is chosen, the tokens and components are reworked;
-the image copies and the token-only cleanup of hard-coded colours stay.
-Known fixes for A: lattice lines are too strong (halve opacity); the logo
-star's centre hole reads as a cog at 20 px (remove it). Images must move
-to `next/image` (rule from the brief).
+`body::before`, fixed behind all content: the pre-blurred snowy campus
+(`backdrop-snow-1920` 9 KB AVIF / 17 KB WebP; `-960` for phones) under a
+veil of the page colour. Veil = lowest strength at which every text colour
+keeps 4.5:1 against every pixel of the blurred photo (computed from the
+image): Cedar 87/82 %, Winter 92/83 % (light/dark) on pages marked
+`data-backdrop="vivid"` (sign-in, both homes); 96/92 %, 96/93 % elsewhere.
+Enabling it for Cedar Hall too = set `--page-photo` in `:root`.
+
+## Images
+
+`public/images/campus/` (committed; originals in `docs/Design_images/`,
+gitignored). Photos are WebP sources at native size; `next/image` serves
+AVIF/WebP at the displayed width (`next.config.ts` → `images.formats`).
+
+| File | Use |
+|---|---|
+| `lobby.webp` 365×547 | Cedar sign-in arch |
+| `lobby-ceiling.webp` 365×240 | Cedar student home banner |
+| `lobby-chairs.webp` 365×240 | Cedar instructor home banner |
+| `campus-snow.webp` 678×452 | Winter sign-in postcard, student home banner |
+| `campus-tower.webp` 365×240 | Winter instructor home banner |
+| `crest-mask.webp` 400×261 | University crest as a CSS mask (`crest` utility) |
+| `backdrop-snow-{1920,960}.{avif,webp}` | Winter page backdrop |
+
+## Book interaction (Step 3 prototype, then roll-out)
+
+Where: assessment/assignment taking, practice sessions, understanding
+checks. One question per page of an open book; cover = title, course, due
+date, number of questions. Turning: drag from page corners/edges (curl
+follows the cursor, snaps back before halfway), swipe, wheel, arrow keys,
+Next/Previous. Inputs never start a drag. Answers autosave on every turn.
+Page numbers, ribbon bookmark on unanswered pages, table of contents.
+CSS 3D transforms and own code only. Keyboard and screen readers work,
+focus moves to the new page, reduced motion = fade. Elsewhere: no book.
 
 ## Pages
 
+Shared components carry the new look to every page already; this table
+tracks the per-page pass of Step 4.
+
 | WF | Screen | Done |
 |----|--------|------|
-| 01 | Sign in | |
-| 02 | Student home | |
+| 01 | Sign in | Step 3 |
+| 02 | Student home | Step 3 |
 | 03 | Course overview and study plan | |
 | 04 | Understanding check | |
 | 05 | Assessment breakdown | |
 | 06 | Adaptive practice and hints | |
 | 07 | Progress and practice log | |
-| 08 | Instructor home | |
+| 08 | Instructor home | Step 3 |
 | 09 | Course setup and materials | |
 | 10 | Question review queue | |
 | 11 | Class insights | |
@@ -129,9 +140,15 @@ to `next/image` (rule from the brief).
 
 ## Resume notes
 
-- "Before" screenshots: build the last pre-redesign commit (`a63c509`) in
-  a separate worktree on another port, or check it out after the redesign.
-- Browser checks: the Chrome window here is 1280×551 and cannot be resized;
-  narrow-width checks need a person.
-- Signed-in Chrome cookie redirects `/sign-in` to port 3000 (the configured
-  site address); open pages on the test port directly.
+- Checks after each step: `npm run typecheck`, `npm run lint`, `npm test`,
+  `npm run test:db`, then build + `next start -p 3300` +
+  `SMOKE_URL=http://localhost:3300 npm run smoke` (includes the a11y audit
+  of every page). Stop the server afterwards.
+- The smoke test searches raw page HTML for hidden scores such as "13.5";
+  SVG coordinates can match by accident (seen with the Lucide palette icon
+  and the first logo marks). Keep decimals out of inline SVGs.
+- "Before" screenshots: build the last pre-redesign commit (`a63c509`) in a
+  separate worktree on another port, or check it out after the redesign.
+- Chrome here is 1280×551 and cannot be resized; narrow-width checks need
+  a person. A signed-in Chrome cookie redirects `/sign-in` to port 3000
+  (the configured site address); open pages on the test port directly.

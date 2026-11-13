@@ -65,7 +65,7 @@ export function AskSchola({
       <div aria-live="polite" className="mt-3 text-sm">
         {pending && <p className="text-muted-foreground">Schola is thinking…</p>}
         {!pending && state && "error" in state && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-900">
+          <p role="alert" className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-danger-ink">
             {state.error}
           </p>
         )}
@@ -73,7 +73,7 @@ export function AskSchola({
           <div className="rounded-lg border bg-muted/50 px-3.5 py-3">
             <p className="text-xs text-muted-foreground">You asked: {state.asked}</p>
             {state.refused && (
-              <p className="mt-1.5 text-xs font-semibold tracking-wide text-amber-800 uppercase">
+              <p className="mt-1.5 text-xs font-semibold tracking-wide text-warn-ink uppercase">
                 Guidance only
               </p>
             )}

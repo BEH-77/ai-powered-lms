@@ -303,14 +303,14 @@ export default async function QuestionReviewPage({
                       className={cn(
                         "flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-sm",
                         option.isCorrect
-                          ? "border-emerald-300 bg-emerald-50"
-                          : "border-primary/15 bg-primary/5"
+                          ? "border-ok-line bg-ok-soft"
+                          : "bg-background"
                       )}
                     >
                       <span className="font-semibold">{optionLetter(index)}.</span>
                       <span className="flex-1">{option.text}</span>
                       {option.isCorrect && (
-                        <span className="flex items-center gap-1 text-xs font-semibold text-emerald-800">
+                        <span className="flex items-center gap-1 text-xs font-semibold text-ok-ink">
                           <Check className="size-3.5" aria-hidden /> Correct
                         </span>
                       )}

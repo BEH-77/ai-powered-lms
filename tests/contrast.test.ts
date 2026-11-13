@@ -2,17 +2,52 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-// NFR-14 (WCAG 2.1 AA, 1.4.3 and 1.4.11): the text and control colours of the
-// theme, computed from the tokens in globals.css, so a restyle that breaks
-// contrast fails here.
+// NFR-14 (WCAG 2.1 AA, 1.4.3 and 1.4.11): the text and control colours of
+// every theme and mode, computed from the tokens in globals.css, so a
+// restyle that breaks contrast fails here.
 
 type Rgb = [number, number, number];
 
 const css = readFileSync("src/app/globals.css", "utf8");
-const root = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
 
-function token(name: string): Rgb {
-  const match = root.match(new RegExp(`--${name}:\\s*oklch\\(([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)\\)`));
+/** Top-level rule bodies by selector (nested @media rules are skipped). */
+const blocks = new Map<string, string>();
+for (const match of css.matchAll(/^(\S[^\n{]*?)\s*\{([^}]*)\}/gm)) {
+  if (!blocks.has(match[1])) blocks.set(match[1], match[2]);
+}
+
+// The four token blocks: Cedar Hall and Winter Quad, light and dark.
+const THEMES = {
+  "Cedar Hall light": ":root",
+  "Cedar Hall dark": '[data-mode="dark"]',
+  "Winter Quad light": '[data-theme="winter"]',
+  "Winter Quad dark": '[data-theme="winter"][data-mode="dark"]',
+} as const;
+
+/**
+ * Lowest page veil per theme at which every text colour keeps 4.5:1 over
+ * every pixel of the blurred campus backdrop (computed from
+ * public/images/campus/backdrop-snow-960.webp, see DESIGN.md).
+ */
+const MIN_VEIL: Record<keyof typeof THEMES, number> = {
+  "Cedar Hall light": 87,
+  "Cedar Hall dark": 82,
+  "Winter Quad light": 92,
+  "Winter Quad dark": 83,
+};
+
+function block(selector: string): string {
+  const body = blocks.get(selector);
+  assert.ok(body, `no rule for ${selector} in globals.css`);
+  return body;
+}
+
+function colourTokens(body: string): string[] {
+  return [...body.matchAll(/--([\w-]+):\s*oklch\(/g)].map((m) => m[1]).sort();
+}
+
+function tokenIn(body: string, name: string): Rgb {
+  const match = body.match(new RegExp(`--${name}:\\s*oklch\\(([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)\\)`));
   assert.ok(match, `token --${name} not found`);
   return oklchToSrgb(Number(match[1]), Number(match[2]), Number(match[3]));
 }
@@ -51,42 +86,82 @@ function contrast(a: Rgb, b: Rgb): number {
 }
 
 describe("theme colour contrast (NFR-14, WCAG 1.4.3 / 1.4.11)", () => {
-  const card = token("card");
-  const page = token("background");
-  const primary = token("primary");
-  const surfaces: [string, Rgb][] = [
-    ["card", card],
-    ["page background", page],
-    ["muted", token("muted")],
-    // Light-blue rows, panels and callouts: bg-primary/5 and /10 on a card.
-    ["light-blue row", over(primary, 0.05, card)],
-    ["selected row", over(primary, 0.1, card)],
-  ];
-
-  it("keeps body, muted and link text at 4.5:1 or more on every surface", () => {
-    for (const [textName, text] of [
-      ["text", token("foreground")],
-      ["muted text", token("muted-foreground")],
-      ["link / primary text", primary],
-    ] as [string, Rgb][]) {
-      for (const [surfaceName, surface] of surfaces) {
-        const ratio = contrast(text, surface);
-        assert.equal(ratio >= 4.5, true, `${textName} on ${surfaceName}: ${ratio.toFixed(2)}:1`);
-      }
+  it("defines the same colour tokens in all four theme blocks", () => {
+    const expected = colourTokens(block(":root"));
+    assert.equal(expected.length > 40, true);
+    for (const [name, selector] of Object.entries(THEMES)) {
+      assert.deepEqual(colourTokens(block(selector)), expected, `${name} is missing tokens`);
     }
   });
 
-  it("keeps button text at 4.5:1 on the primary colour", () => {
-    const ratio = contrast(token("primary-foreground"), primary);
-    assert.equal(ratio >= 4.5, true, `${ratio.toFixed(2)}:1`);
-  });
+  for (const [name, selector] of Object.entries(THEMES) as [keyof typeof THEMES, string][]) {
+    describe(name, () => {
+      const body = block(selector);
+      const token = (t: string) => tokenIn(body, t);
+      const card = token("card");
+      const primary = token("primary");
+      const surfaces: [string, Rgb][] = [
+        ["card", card],
+        ["page background", token("background")],
+        ["muted", token("muted")],
+        // Tinted rows, panels and selected items: bg-primary/5 and /10 on a card.
+        ["tinted row", over(primary, 0.05, card)],
+        ["selected row", over(primary, 0.1, card)],
+      ];
 
-  it("keeps form field borders at 3:1 against the card (1.4.11)", () => {
-    // Field borders use --input; the focus ring adds the primary colour.
-    const ratio = contrast(token("input"), card);
-    assert.equal(ratio >= 3, true, `input border on card: ${ratio.toFixed(2)}:1`);
-    assert.equal(contrast(primary, card) >= 3, true);
-  });
+      it("keeps body, muted, link, ornament and error text at 4.5:1 on every surface", () => {
+        for (const text of ["foreground", "muted-foreground", "primary", "ornament-ink", "destructive"]) {
+          for (const [surfaceName, surface] of surfaces) {
+            const ratio = contrast(token(text), surface);
+            assert.equal(ratio >= 4.5, true, `${text} on ${surfaceName}: ${ratio.toFixed(2)}:1`);
+          }
+        }
+      });
+
+      it("keeps button text at 4.5:1 on the primary colour", () => {
+        const ratio = contrast(token("primary-foreground"), primary);
+        assert.equal(ratio >= 4.5, true, `${ratio.toFixed(2)}:1`);
+      });
+
+      it("keeps status text at 4.5:1 on its own background (pills, callouts, banners)", () => {
+        for (const status of ["ok", "warn", "danger", "info"]) {
+          const ratio = contrast(token(`${status}-ink`), token(`${status}-soft`));
+          assert.equal(ratio >= 4.5, true, `${status}-ink on ${status}-soft: ${ratio.toFixed(2)}:1`);
+        }
+      });
+
+      it("keeps sidebar, sign-in panel and welcome banner text at 4.5:1", () => {
+        const sidebar = token("sidebar");
+        const accent = token("sidebar-accent");
+        for (const text of ["sidebar-foreground", "sidebar-muted", "sidebar-primary"]) {
+          for (const [bgName, bg] of [["sidebar", sidebar], ["active item", accent]] as [string, Rgb][]) {
+            const ratio = contrast(token(text), bg);
+            assert.equal(ratio >= 4.5, true, `${text} on ${bgName}: ${ratio.toFixed(2)}:1`);
+          }
+        }
+        assert.equal(contrast(token("sidebar-accent-foreground"), accent) >= 4.5, true);
+        // Banner subtitle: sidebar text at 85% on the brand surface.
+        const subtitle = over(token("sidebar-foreground"), 0.85, sidebar);
+        assert.equal(contrast(subtitle, sidebar) >= 4.5, true);
+      });
+
+      it("keeps form field borders and the focus colour at 3:1 against the card (1.4.11)", () => {
+        const ratio = contrast(token("input"), card);
+        assert.equal(ratio >= 3, true, `input border on card: ${ratio.toFixed(2)}:1`);
+        assert.equal(contrast(primary, card) >= 3, true);
+      });
+
+      it("keeps the page backdrop veil at or above its measured minimum", () => {
+        const veil = (kind: string) => {
+          const value = body.match(new RegExp(`--veil-${kind}:\\s*(\\d+)%`)) ?? block(":root").match(new RegExp(`--veil-${kind}:\\s*(\\d+)%`));
+          assert.ok(value, `--veil-${kind} not found`);
+          return Number(value[1]);
+        };
+        assert.equal(veil("vivid") >= MIN_VEIL[name], true, `vivid veil below ${MIN_VEIL[name]}%`);
+        assert.equal(veil("quiet") >= veil("vivid"), true, "quiet veil weaker than vivid");
+      });
+    });
+  }
 });
 
 describe("authentication storage (NFR-10)", () => {

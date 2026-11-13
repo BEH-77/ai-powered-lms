@@ -165,7 +165,7 @@ function QuestionCard({ practice, question }: { practice: PracticeView; question
       {retry && question.lastFeedback && (
         <div
           role="status"
-          className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          className="mb-4 rounded-lg border border-warn-line bg-warn-soft px-4 py-3 text-sm text-warn-ink"
         >
           <p className="font-semibold">
             Try again: {MAX_TRIES - question.tries} more{" "}

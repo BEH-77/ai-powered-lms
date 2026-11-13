@@ -30,6 +30,7 @@ export default async function InstructorHome() {
       <PageHeader
         title={`Welcome back, ${salutation(user.name)}`}
         subtitle="Courses, sections and tasks"
+        photo="instructorHome"
       />
 
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">

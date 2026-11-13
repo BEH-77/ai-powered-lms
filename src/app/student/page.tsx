@@ -39,6 +39,7 @@ export default async function StudentHome() {
       <PageHeader
         title={`${greeting(now)}, ${user.name.split(" ")[0]}`}
         subtitle="Here is what is happening in your courses"
+        photo="studentHome"
       />
       <p className="-mt-3 mb-5 text-sm text-muted-foreground">
         {courses.length} course{courses.length === 1 ? "" : "s"}

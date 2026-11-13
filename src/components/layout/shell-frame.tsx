@@ -19,7 +19,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Logo } from "@/components/layout/logo";
+import { Crest, Logo } from "@/components/layout/logo";
+import { ThemeMenu } from "@/components/layout/theme-controls";
 import { signOutAction } from "@/lib/auth-actions";
 import type { Role } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -87,30 +88,35 @@ export function ShellFrame({
       <aside
         id="app-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r bg-card px-3 py-6 transition-transform md:sticky md:top-0 md:h-dvh md:w-56 md:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-x-hidden overflow-y-auto bg-sidebar px-3 py-7 text-sidebar-foreground transition-transform duration-300 ease-(--ease-soft) md:sticky md:top-0 md:h-dvh md:w-60 md:translate-x-0",
           // Closed on a small screen, the menu is also hidden from the keyboard
           // and screen readers, not only moved off-screen (WCAG 2.4.3).
           menuOpen ? "translate-x-0" : "-translate-x-full max-md:invisible"
         )}
       >
-        <div className="mb-9 flex items-start justify-between px-3">
+        {/* The theme's pattern (Cedar Hall: the carved-ceiling star lattice), fading in towards the bottom. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-72 pattern mask-t-from-0% mask-t-to-100%"
+        />
+        <div className="relative mb-10 flex items-start justify-between px-3">
           <div>
-            <Logo />
-            <p className="mt-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+            <Logo on="sidebar" />
+            <p className="mt-1.5 text-[10.5px] font-semibold tracking-[0.2em] text-sidebar-primary uppercase">
               University LMS
             </p>
           </div>
           <button
             type="button"
             onClick={() => setMenuOpen(false)}
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted md:hidden"
+            className="rounded-md p-1 text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground md:hidden"
             aria-label="Close menu"
           >
             <X className="size-5" />
           </button>
         </div>
 
-        <nav aria-label="Main" className="flex-1">
+        <nav aria-label="Main" className="relative flex-1">
           {/* The current path is only known per request (Next.js Cache
               Components), so the highlighted item streams in. */}
           <Suspense fallback={<NavList role={role} pathname={null} onNavigate={closeMenu} />}>
@@ -118,10 +124,11 @@ export function ShellFrame({
           </Suspense>
         </nav>
 
-        <form action={signOutAction} className="px-1">
+        <Crest className="relative mx-3 mb-4 w-28 shrink-0 text-sidebar-muted opacity-80 [@media(max-height:680px)]:hidden" />
+        <form action={signOutAction} className="relative border-t border-sidebar-border px-1 pt-3">
           <button
             type="submit"
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-muted transition-colors outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
             <LogOut className="size-4" aria-hidden />
             Log out
@@ -130,7 +137,7 @@ export function ShellFrame({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-[72px] items-center gap-3 border-b bg-card px-4 md:px-8">
+        <header className="sticky top-0 z-20 flex h-[72px] items-center gap-3 border-b bg-card/80 px-4 backdrop-blur-md md:px-9">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
@@ -154,10 +161,17 @@ export function ShellFrame({
               className="w-full bg-transparent py-2 pl-6 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
             />
           </div>
-          <div className="ml-auto shrink-0">{userSlot}</div>
+          <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4">
+            <ThemeMenu />
+            {userSlot}
+          </div>
         </header>
 
-        <main id="main" tabIndex={-1} className="flex-1 px-4 py-8 outline-none md:px-9">
+        <main
+          id="main"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-8 outline-none md:px-9 md:py-10"
+        >
           {notice}
           {children}
         </main>
@@ -213,17 +227,17 @@ function NavLink({
 }) {
   const Icon = item.icon;
   const base =
-    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition";
+    "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition-colors duration-200";
 
   if (!item.href) {
     return (
       <span
         aria-disabled="true"
-        className={cn(base, "cursor-not-allowed text-muted-foreground/70")}
+        className={cn(base, "cursor-not-allowed text-sidebar-muted/70")}
       >
         <Icon className="size-4" aria-hidden />
         {item.label}
-        <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase">
+        <span className="ml-auto rounded bg-sidebar-accent px-1.5 py-0.5 text-[10px] font-medium uppercase">
           Soon
         </span>
       </span>
@@ -237,12 +251,14 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       className={cn(
         base,
+        "outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+        // Active: a lighter brand surface with an accent bar, like a lit lobby panel.
         active
-          ? "bg-primary/10 font-semibold text-primary"
-          : "text-foreground hover:bg-muted"
+          ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-sidebar-primary"
+          : "text-sidebar-muted hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
       )}
     >
-      <Icon className="size-4" aria-hidden />
+      <Icon className={cn("size-4", active && "text-sidebar-primary")} aria-hidden />
       {item.label}
     </Link>
   );

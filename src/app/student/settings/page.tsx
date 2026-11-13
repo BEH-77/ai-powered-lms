@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AppearanceOptions } from "@/components/layout/theme-controls";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Card, Flash, PageHeader } from "@/components/shared/ui";
 import { requireRole } from "@/lib/authz";
@@ -22,7 +23,7 @@ export default async function StudentSettingsPage({
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Your account and reminders" />
+      <PageHeader title="Settings" subtitle="Your account, appearance and reminders" />
       <Flash notice={notice} error={error} />
 
       <div className="grid max-w-3xl gap-4">
@@ -38,6 +39,10 @@ export default async function StudentSettingsPage({
           <p className="mt-3 text-xs text-muted-foreground">
             Your name and role come from the university account records.
           </p>
+        </Card>
+
+        <Card title="Appearance">
+          <AppearanceOptions />
         </Card>
 
         <Card title="Assessment reminders">

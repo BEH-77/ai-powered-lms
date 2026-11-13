@@ -63,7 +63,7 @@ export function FileDrop({
         onDrop={onDrop}
         className={cn(
           "flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-7 text-center transition focus-within:ring-3 focus-within:ring-primary/30",
-          over ? "border-primary bg-primary/10" : "border-primary/30 bg-primary/5"
+          over ? "border-primary bg-primary/10" : "border-input/70 bg-background hover:border-primary/50"
         )}
       >
         <Upload className="size-5 text-primary" aria-hidden />
@@ -83,7 +83,7 @@ export function FileDrop({
         />
       </label>
       <div aria-live="polite" className="mt-2 text-sm">
-        {problem && <p className="text-red-800">{problem}</p>}
+        {problem && <p className="text-danger-ink">{problem}</p>}
         {chosen.length > 0 && (
           <p className="text-muted-foreground">
             Ready to upload: <span className="text-foreground">{chosen.join(", ")}</span>

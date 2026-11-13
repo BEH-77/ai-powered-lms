@@ -124,7 +124,7 @@ export default async function ProgressPage({
                 <Row
                   className={cn(
                     "items-start",
-                    concept.trend.improvedFromWeak && "border-emerald-200 bg-emerald-50"
+                    concept.trend.improvedFromWeak && "border-ok-line bg-ok-soft"
                   )}
                 >
                   <div className="min-w-0 flex-1">
