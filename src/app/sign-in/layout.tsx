@@ -3,9 +3,9 @@ import { Crest, Logo, Ornament } from "@/components/layout/logo";
 import { ThemeMenu } from "@/components/layout/theme-controls";
 
 // WF-01 frame: no sidebar, logo and tagline top-left, centred card. The snowy
-// campus is the page background; on wide screens the logo sits on a frosted
-// panel with the theme's campus photo: the lobby in an arch (Cedar Hall) or
-// the snowy quad as a postcard (Winter Quad).
+// campus is the page background (fixed, with its lighter snowfall); on wide
+// screens the logo sits on a frosted panel with the theme's campus photo: the
+// lobby in an arch (Cedar Hall) or the snowy quad as a postcard (Winter Quad).
 export default function SignInLayout({ children }: LayoutProps<"/sign-in">) {
   return (
     <div className="flex flex-1 flex-col gap-4 p-3 sm:p-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

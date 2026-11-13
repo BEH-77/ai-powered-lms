@@ -26,9 +26,11 @@ const THEMES = {
 
 /**
  * The darkest and brightest colours of the campus background as seen through
- * frosted glass: the per-channel minimum and maximum of
- * public/images/campus/backdrop-snow-960.webp blurred by 12 px (less than the
- * panels' own backdrop blur, so on the safe side). See DESIGN.md.
+ * frosted glass: the per-channel minimum and maximum of the campus photo
+ * blurred by 12 px (less than the panels' own backdrop blur, so on the safe
+ * side). Measured on the first background photo; the current one
+ * (campus-bg-*, scripts/campus-backdrop.py prints its extremes: (28,32,32)
+ * and (220,229,239)) lies inside this range, so these stay the worst case.
  */
 const PHOTO_EXTREMES: Rgb[] = [
   [13 / 255, 20 / 255, 15 / 255],
@@ -169,6 +171,29 @@ describe("theme colour contrast (NFR-14, WCAG 1.4.3 / 1.4.11)", () => {
               const ratio = contrast(token(text), surface);
               assert.equal(ratio >= 4.5, true, `${text} on a glass card: ${ratio.toFixed(2)}:1`);
             }
+          }
+        }
+      });
+
+      // Glass while snow falls: no blur, so a white flake or the darkest pine
+      // can sit right behind the text: tested over pure black and white.
+      it("keeps text on the unblurred glass (while snow falls) at 4.5:1 over any colour", () => {
+        const root = block(":root");
+        const strength = (tokenName: string) => {
+          const value = root.match(new RegExp(`--${tokenName}:\\s*(\\d+)%`));
+          assert.ok(value, `--${tokenName} not found in :root`);
+          return Number(value[1]) / 100;
+        };
+        for (const pixel of [[0, 0, 0], [1, 1, 1]] as Rgb[]) {
+          const heroCard = over(card, strength("glass-still-card"), pixel);
+          for (const text of ["foreground", "muted-foreground", "primary", "ornament-ink"]) {
+            const ratio = contrast(token(text), heroCard);
+            assert.equal(ratio >= 4.5, true, `${text} on the still card: ${ratio.toFixed(2)}:1`);
+          }
+          const heroShell = over(token("sidebar"), strength("glass-still-shell"), pixel);
+          for (const text of ["sidebar-foreground", "sidebar-muted", "sidebar-primary"]) {
+            const ratio = contrast(token(text), heroShell);
+            assert.equal(ratio >= 4.5, true, `${text} on the still shell: ${ratio.toFixed(2)}:1`);
           }
         }
       });

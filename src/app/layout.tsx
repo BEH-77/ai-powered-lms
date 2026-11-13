@@ -7,6 +7,7 @@ import {
   Instrument_Serif,
   Manrope,
 } from "next/font/google";
+import { CampusBackdrop } from "@/components/backdrop/campus-backdrop";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -50,6 +51,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        {/* The page background: one fixed layer for every page (the panels scroll over it). */}
+        <CampusBackdrop />
         {children}
       </body>
     </html>

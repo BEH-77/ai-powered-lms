@@ -14,6 +14,8 @@ screens are read, not what they contain.
 | 3. Showcase pages + style reference | Done |
 | 3b. Design update: campus background + glass, quick motion, book v2, home fixes | Done on sign-in, both homes, student assignments, instructor grade review; **waiting for feedback** |
 | 4. Roll-out to every page (+ books where listed below) | Student screens done; instructor screens done; **waiting for feedback** |
+| 5. Premium pass, step 1–2: landing page "/" + one fixed background with snow (all pages) | Done (commit "Design: single fixed background with scrolling panels"); **waiting for feedback** |
+| 5. Next steps (in order) | algorithmic art + share image → charts → demo video + loop cover → presentation + poster → final review |
 
 ## Decisions (2026-11-13)
 
@@ -69,32 +71,64 @@ Winter dark page #0E1217, text #ECEFF2, primary #E78D6A.
 
 ## Background and glass
 
-- `body::before`, fixed (never scrolls), covering the window: the snowy
-  campus (`backdrop-snow-{960,1440,1920}.{avif,webp}`, 13–39 KB, picked by
-  window width) under an overlay of the page colour (`--overlay`: light
-  tint in light mode, darker tint in dark mode).
-- Frosted glass (`glass-card`, `glass-shell` utilities): translucent
-  surface, `backdrop-filter: blur(24px) saturate(1.15)`, soft border
-  (`--glass-edge`). Cards hold forms, rows, tints and error text; the shell
-  holds plain text only. Book pages and inputs are opaque paper.
-- Contrast: strengths are the lowest at which every text colour keeps
-  4.5:1 over the darkest and brightest colours of the photo as seen
-  through the glass (per-channel extremes of the 960 px image blurred by
-  12 px: rgb(13,20,15) and rgb(235,239,248)). Test: "keeps all text on the
-  frosted cards…" / "…of the frosted shell…" in `tests/contrast.test.ts`.
-- Text never sits directly on the photo: page headers, banners, the
-  summary line and section titles on the homes are on the shell glass.
-  Roll-out: check each page for text outside a card or header.
-- Shell strips use the `sidebar-*` text colours (the only ones tested on
-  the shell glass): the course tabs (`CourseTabs`, inset focus ring because
-  the strip scrolls sideways), the filter bars on Class insights and
-  Students, the "Recurring gaps" heading on Class insights. Filter bars hold
-  labels and opaque inputs only, no error text.
-- Browser check used (2026-11-13): a script walks every visible text node
-  in `main` and flags it when no ancestor up to `main` has an opaque
-  background, a background image or a backdrop filter. Every instructor
-  page passed (19 screens incl. assignment, criteria, grade review, release,
-  feedback and assessment pages).
+- **One background for every page** (`src/components/backdrop/campus-backdrop.tsx`,
+  mounted once in the root layout, so it persists across pages): a layer
+  pinned to the window (`.campus-backdrop`: `position: fixed`, full width,
+  `height: 100lvh` so a phone's address bar never resizes it, `z-index: -1`).
+  It never scrolls, ends, repeats or resizes; panels scroll over it. No
+  `background-attachment: fixed` (iOS). The old `body::before` background
+  and its `backdrop-snow-*` files are no longer used (files kept; ask before deleting).
+- Layers: the photo (sharp HTML `<picture>`, AVIF/WebP, `sizes=100vw`,
+  zoom 1.05) → overlay of the page colour (`--overlay` 40 % light / 60 % dark)
+  → snow canvas.
+- Photo: `docs/Design_images/Better_resolution_img.jpg`, **1280 × 853**, the
+  largest original. Copies `campus-bg-{640,960,1280}.{avif,webp}` at quality 85
+  (`python -I scripts/campus-backdrop.py`). No 1920/2560/3840: never upscaled.
+  A larger original dropped in and the script re-run gives them.
+- Snow: landing and sign-in = 3D points in three.js (`snow-scene.tsx`, loaded
+  on demand when idle, WebGL on real hardware only; 1000 / 450 flakes, 450 / 220
+  on phones; canvas pixel ratio ≤ 1.5, then 1 if frames drop, then off).
+  Inside the app = 2D canvas (`snow-2d.ts`, 35–90 flakes), never three.js
+  (structure test + `npm run perf` check).
+- Parallax (landing 8 px, sign-in 5 px, mouse only): the photo shifts a few
+  pixels (compositor transform) and the 3D camera follows, so near flakes
+  move more. No per-pixel depth displacement any more (it smeared the hedges).
+- Motion stops for: reduced motion, the "Falling snow" switch in the
+  Appearance menu (WCAG 2.2.2), a hidden tab, a focused text field (typing
+  paints at once). Reduced motion: static photo, no snow, no parallax.
+- **Glass while snow falls:** `data-backdrop-live` on `<html>` → panels drop the
+  blur and use `--glass-still-card` 92 % / `--glass-still-shell` 95 %
+  (tested against pure black and white). Measured on this laptop (HP ProBook
+  440 G8, Iris Xe): blurred panels over a moving background = 37–44 fps
+  scrolling; without blur 58–60. Snow off → frosted blur as before.
+- Contrast: frosted strengths tested over the photo's blurred extremes; the
+  new photo's extremes (28,32,32)/(220,229,239) lie inside the tested range.
+- Text never sits directly on the photo (unchanged rule).
+
+## Landing page "/" (public; signed-in users are redirected home by the proxy)
+
+`src/components/landing/landing-page.tsx`: sticky top bar (in flow, fades the
+gap above it), transparent hero panel ("Practice built from your own courses",
+title sized in rem + vw so it grows with zoom), sections For students / For
+instructors / Rules it keeps (small previews built from the real Meter and
+badges, labelled "Example"), closing call to sign in, footer. Hero inside
+`main` (skip link lands on it). Sign-in keeps its framed lobby/quad photo.
+
+## Measuring (new)
+
+- `npm run perf` (`scripts/perf.ts`): LCP, CLS, INP (real clicks, typing,
+  page turns), scroll fps, heap, JS, three.js presence, console errors per
+  page × profile (desktop, 360 px mobile, reduced motion; "slow" 4× CPU is a
+  stress run). Warms server and browser first.
+- `npx tsx scripts/backdrop-check.ts`: the background stays still at top,
+  middle, bottom at 1920 / 1366 / 360 px; fps scrolling down and up; screenshots.
+- Results 2026-11-13: background still on all 15 page × width runs, 60 fps
+  down and up with 0 long frames; perf 22 / 24 budget runs ok (2 single
+  hitches, p95 17 ms); LCP 148–584 ms; INP ≤ 96 ms; CLS 0; in-app JS
+  165–172 KB, landing 426 KB (three.js, lazy).
+- Fixed on the way: the instructor home's weak-concept alerts linked to a
+  route that does not exist (404); they now open Class insights for that
+  course and section.
 
 ## Motion
 

@@ -70,7 +70,7 @@ export default async function InstructorHome() {
             <ul className="space-y-2">
               {alerts.slice(0, 5).map((alert) => (
                 <li key={`${alert.sectionId}-${alert.conceptId}`}>
-                  <RowLink href={`/instructor/courses/${alert.courseId}/insights`}>
+                  <RowLink href={`/instructor/insights?course=${alert.courseId}&section=${alert.sectionId}`}>
                     <span>
                       <span className="font-semibold">
                         {alert.weak} / {alert.groupSize} weak on {alert.conceptName}

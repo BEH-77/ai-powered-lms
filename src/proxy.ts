@@ -4,7 +4,7 @@ import { authConfig } from "@/auth.config";
 import { ROLE_HOME } from "@/lib/roles";
 
 // Runs before every page request (Next.js 16 "proxy", formerly middleware).
-//  - Signed out: only /sign-in pages are reachable.
+//  - Signed out: only the landing page ("/") and the /sign-in pages are reachable.
 //  - Signed in: students stay in /student/*, instructors in /instructor/*.
 // This is the first lock; each layout checks the role again in the database.
 const { auth } = NextAuth(authConfig);
@@ -15,7 +15,7 @@ export default auth((req) => {
   const onSignIn = pathname === "/sign-in" || pathname.startsWith("/sign-in/");
 
   if (!role) {
-    if (onSignIn) return NextResponse.next();
+    if (onSignIn || pathname === "/") return NextResponse.next();
     return NextResponse.redirect(new URL("/sign-in", req.nextUrl));
   }
 

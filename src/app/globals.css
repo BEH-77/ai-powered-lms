@@ -159,41 +159,23 @@
   --motion-reveal: 700ms;
   --motion-step: 35ms;
   /*
-   * Page background, both themes: the snowy campus, fixed behind everything,
-   * under an overlay of the page colour. Content sits on frosted glass:
+   * Page background, both themes: the snowy campus, fixed behind everything
+   * (CampusBackdrop, .campus-backdrop below), under an overlay of the page colour. Content sits on frosted glass:
    * cards (forms, rows, tints) and the shell (sidebar, top bar, headers,
    * banners, plain text only). The strengths are the lowest at which every
    * text colour keeps 4.5:1 over the darkest and brightest parts of the
    * photo as seen through the glass (computed from the image, see
    * DESIGN.md; checked in tests/contrast.test.ts).
    */
-  --page-photo: image-set(
-    url("/images/campus/backdrop-snow-1920.avif") type("image/avif"),
-    url("/images/campus/backdrop-snow-1920.webp") type("image/webp")
-  );
   --overlay: 40%;
   --glass-card: 86%;
   --glass-shell: 72%;
   --glass-edge: rgb(255 255 255 / 0.55);
-}
-
-/* Smaller copies of the background for smaller windows. */
-@media (max-width: 1440px) {
-  :root {
-    --page-photo: image-set(
-      url("/images/campus/backdrop-snow-1440.avif") type("image/avif"),
-      url("/images/campus/backdrop-snow-1440.webp") type("image/webp")
-    );
-  }
-}
-
-@media (max-width: 767px) {
-  :root {
-    --page-photo: image-set(
-      url("/images/campus/backdrop-snow-960.avif") type("image/avif"),
-      url("/images/campus/backdrop-snow-960.webp") type("image/webp")
-    );
-  }
+  /* Glass while snow falls (all themes): no blur, so a white flake or the
+     darkest pine can sit right behind the text; tested against pure black
+     and white (tests/contrast.test.ts). */
+  --glass-still-card: 92%;
+  --glass-still-shell: 95%;
 }
 
 /* Cedar Hall · dark */
@@ -386,21 +368,64 @@
   --glass-shell: 62%;
 }
 
-/* The page background: fixed behind all content (it never scrolls), covering the window. */
-body::before {
-  content: "";
+/*
+ * The page background (CampusBackdrop in the root layout): one layer pinned
+ * to the window, never scrolling. Its height is the largest viewport (lvh),
+ * so it does not resize when a phone's address bar shows or hides. No
+ * background-attachment: fixed (unreliable on iPhone and iPad).
+ */
+.campus-backdrop {
   position: fixed;
-  inset: 0;
-  min-height: 100lvh;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
   z-index: -1;
+  overflow: hidden;
   pointer-events: none;
-  background:
-    linear-gradient(
-      color-mix(in srgb, var(--background) var(--overlay), transparent),
-      color-mix(in srgb, var(--background) var(--overlay), transparent)
-    ),
-    var(--page-photo) center / cover no-repeat,
-    var(--background);
+  background: var(--background);
+}
+.campus-backdrop__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* 5% larger than the window: room for a few pixels of cursor parallax. */
+  transform: scale(1.05);
+}
+.campus-backdrop__overlay {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--background) var(--overlay), transparent);
+}
+.campus-backdrop__snow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+div.campus-backdrop__snow {
+  opacity: 0;
+  transition: opacity 700ms ease-out;
+}
+div.campus-backdrop__snow[data-shown] {
+  opacity: 1;
+}
+
+/*
+ * While snow falls (data-backdrop-live, set by CampusBackdrop) the glass
+ * panels are plain translucent colour: re-blurring every panel over a moving
+ * background 60 times a second cost about 20 fps on a mid-range laptop.
+ * Paused snow, reduced motion or no snow: frosted as usual.
+ */
+[data-backdrop-live] .glass-card {
+  backdrop-filter: none;
+  background-color: color-mix(in srgb, var(--card) var(--glass-still-card), transparent);
+}
+[data-backdrop-live] .glass-shell {
+  backdrop-filter: none;
+  background-color: color-mix(in srgb, var(--sidebar) var(--glass-still-shell), transparent);
 }
 
 /* Frosted glass: content cards, and the shell around them (plain text only). */

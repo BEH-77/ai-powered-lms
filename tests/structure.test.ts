@@ -12,6 +12,14 @@ function pageFolders(dir: string): string[] {
   ];
 }
 
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(file);
+    return /\.(ts|tsx)$/.test(entry.name) ? [file.split(path.sep).join("/")] : [];
+  });
+}
+
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(dir, entry.name);
@@ -72,5 +80,20 @@ describe("project structure", () => {
       [],
       "use or add a shared component in src/components/shared instead of class names in a screen"
     );
+  });
+
+  // Performance budget: three.js (~240 KB) belongs to the public landing and
+  // sign-in pages only. Only the 3D snow scene may import it; only the page
+  // background may load that scene (on demand, for "/" and /sign-in; checked
+  // live by npm run perf); and the background is mounted once, in the root layout.
+  it("keeps three.js out of the app", () => {
+    const sources = sourceFiles("src");
+    const importing = (module: string) => {
+      const pattern = new RegExp(String.raw`(from\s+|import\s*\(?\s*)["'](` + module + String.raw`)["']`);
+      return sources.filter((file) => pattern.test(readFileSync(file, "utf8"))).sort();
+    };
+    assert.deepEqual(importing("three(/[^\"']*)?|@react-three/[^\"']+"), ["src/components/backdrop/snow-scene.tsx"]);
+    assert.deepEqual(importing("[^\"']*/snow-scene"), ["src/components/backdrop/campus-backdrop.tsx"]);
+    assert.deepEqual(importing("[^\"']*/campus-backdrop"), ["src/app/layout.tsx"]);
   });
 });

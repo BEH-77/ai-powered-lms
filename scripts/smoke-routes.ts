@@ -75,6 +75,10 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     // ── Access (Phase 1) ──
     { label: "signed out → sign-in", path: "/student", as: "anonymous", expect: "redirect", to: "/sign-in" },
     { label: "sign-in page", path: "/sign-in", as: "anonymous", expect: "ok", contains: "Welcome back" },
+    // ── Design · public landing page ("/") ──
+    { label: "landing page for visitors", path: "/", as: "anonymous", expect: "ok", contains: "Practice built from your own courses" },
+    { label: "signed-in student skips the landing page", path: "/", as: AMINE, expect: "redirect", to: "/student" },
+    { label: "signed-in instructor skips the landing page", path: "/", as: LEILA, expect: "redirect", to: "/instructor" },
     { label: "student blocked from instructor area", path: "/instructor", as: AMINE, expect: "redirect", to: "/student" },
     { label: "instructor blocked from student area", path: "/student", as: LEILA, expect: "redirect", to: "/instructor" },
 
