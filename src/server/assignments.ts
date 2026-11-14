@@ -96,6 +96,7 @@ export async function getAssignmentAdmin(instructorId: string, assignmentId: str
       status: true,
       publishedAt: true,
       updatedAt: true,
+      aiTutorEnabled: true,
       course: {
         select: {
           id: true,

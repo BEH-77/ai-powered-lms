@@ -221,6 +221,13 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "signed-out visitor cannot open instructor assignments", path: "/instructor/assignments", as: "anonymous", expect: "redirect", to: "/sign-in" },
 
     // ── Phase 15 · Grading criteria chat (WF-14) ──
+    // ── Ask AI tutor (off by default; conversations readable by the course's instructors) ──
+    { label: "assignment page offers Ask AI for students, off by default", path: `/instructor/assignments/${paper}`, as: LEILA, expect: "ok", contains: "Turn on Ask AI" },
+    { label: "Ask AI conversations page for the course's instructor", path: `/instructor/assignments/${paper}/ai`, as: LEILA, expect: "ok", contains: "Ask AI conversations" },
+    { label: "co-instructor of another course cannot read Ask AI conversations (NFR-08)", path: `/instructor/assignments/${paper}/ai`, as: HASSAN, expect: "denied", absent: ["sara.idrissi@schola.test", "Sara"] },
+    { label: "student cannot open the Ask AI conversations page", path: `/instructor/assignments/${paper}/ai`, as: SARA, expect: "redirect", to: "/student" },
+    { label: "no Ask AI panel on an assignment where it is off", path: `/student/assignments?open=${paper}`, as: SARA, expect: "ok", contains: "Ask Schola", absent: ["Your question for Ask AI"] },
+    { label: "Ask AI panel in a practice session", path: "/student/practice/seed-practice-sara-security-dilemma-1", as: SARA, expect: "ok", contains: "Your question for Ask AI" },
     { label: "criteria page", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "Grading criteria conversation" },
     { label: "criteria conversation starts with Schola's question (FR-045)", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "Which concepts must a strong answer contain?" },
     { label: "the instructor's answers are kept for review (FR-047)", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "Use assigned readings and one counterargument." },

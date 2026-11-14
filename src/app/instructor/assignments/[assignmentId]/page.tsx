@@ -48,6 +48,7 @@ import {
   getAssignmentAdmin,
   type AssignmentAdmin,
 } from "@/server/assignments";
+import { tutorStudentCount } from "@/server/ai-tutor";
 import { criteriaSummary } from "@/server/criteria";
 import {
   deleteDraftAction,
@@ -55,6 +56,7 @@ import {
   saveAssignmentAction,
   unpublishAssignmentAction,
 } from "../actions";
+import { setAssignmentTutorAction } from "../actions";
 import { startCriteriaAction } from "./criteria/actions";
 
 export const metadata: Metadata = { title: "Assignment · Schola" };
@@ -83,9 +85,10 @@ export default async function AssignmentPage({
   // An assignment of a course the instructor does not teach does not exist for them.
   const assignment = await getAssignmentAdmin(user.id, assignmentId);
   if (!assignment) notFound();
-  const [options, criteria] = await Promise.all([
+  const [options, criteria, tutorStudents] = await Promise.all([
     assignmentOptions(assignment.course.id),
     criteriaSummary(assignment.id),
+    tutorStudentCount(assignment.id),
   ]);
   const now = new Date();
   const state = assignmentState(assignment, now);
@@ -198,9 +201,17 @@ export default async function AssignmentPage({
               )}
             </Stack>
           </Card>
-          <Card title="Resources and assessment criteria">
-            <Associations assignment={assignment} options={options} criteria={criteria} />
-          </Card>
+          <Stack>
+            <Card title="Resources and assessment criteria">
+              <Associations assignment={assignment} options={options} criteria={criteria} />
+            </Card>
+            <AskAiSettings
+              assignmentId={assignment.id}
+              courseId={assignment.course.id}
+              enabled={assignment.aiTutorEnabled}
+              students={tutorStudents}
+            />
+          </Stack>
         </Split>
       </>
     );
@@ -325,6 +336,12 @@ export default async function AssignmentPage({
           <Card title="Resources and assessment criteria">
             <Associations assignment={assignment} options={options} criteria={criteria} editable />
           </Card>
+          <AskAiSettings
+            assignmentId={assignment.id}
+            courseId={assignment.course.id}
+            enabled={assignment.aiTutorEnabled}
+            students={tutorStudents}
+          />
           <Card title="Before you publish">
             <Stack>
               {missing.length === 0 ? (
@@ -632,5 +649,46 @@ function GradingCriteria({
         <SubmitButton pendingLabel="Starting…">Define grading criteria</SubmitButton>
       </form>
     </Stack>
+  );
+}
+
+/** "Ask AI" for students on this assignment: off by default; conversations are readable here. */
+function AskAiSettings({
+  assignmentId,
+  courseId,
+  enabled,
+  students,
+}: {
+  assignmentId: string;
+  courseId: string;
+  enabled: boolean;
+  students: number;
+}) {
+  return (
+    <Card title="Ask AI for students">
+      <Stack gap="sm">
+        <Inline>
+          <Pill tone={enabled ? "green" : "neutral"}>{enabled ? "On" : "Off"}</Pill>
+        </Inline>
+        <Text tone="muted">
+          A tutor that explains concepts, gives hints and asks guiding questions about this
+          assignment. It never gives the answer or writes the student&apos;s response. Students are
+          told that you can read their conversations.
+        </Text>
+        <form action={setAssignmentTutorAction}>
+          <input type="hidden" name="courseId" value={courseId} />
+          <input type="hidden" name="assignmentId" value={assignmentId} />
+          <input type="hidden" name="enabled" value={enabled ? "off" : "on"} />
+          <SubmitButton variant="outline" pendingLabel="Saving…">
+            {enabled ? "Turn off Ask AI" : "Turn on Ask AI"}
+          </SubmitButton>
+        </form>
+        {students > 0 && (
+          <LinkButton href={`/instructor/assignments/${assignmentId}/ai`} variant="outline">
+            Read conversations ({students} student{students === 1 ? "" : "s"})
+          </LinkButton>
+        )}
+      </Stack>
+    </Card>
   );
 }

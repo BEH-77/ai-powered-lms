@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import type { HelpState } from "@/lib/ai/guidance";
 import { requireEnrollment, requireRole } from "@/lib/authz";
 import { field, withFlash } from "@/lib/flash";
+import type { AskAiState } from "@/components/shared/ask-ai";
+import { askTutor } from "@/server/ai-tutor";
+import { toAskAiState } from "@/lib/ai/ask-ai-state";
 import {
   askSchola,
   endPractice,
@@ -59,4 +62,11 @@ export async function askScholaAction(_previous: HelpState, formData: FormData):
   const result = await askSchola(user.id, field(formData, "sessionId"), message);
   if (!result.ok) return { error: result.error };
   return { asked: message, reply: result.text, refused: result.refused };
+}
+
+/** "Ask AI" on a practice session: the student's own session only. */
+export async function askAiPracticeAction(previous: AskAiState, formData: FormData): Promise<AskAiState> {
+  const user = await requireRole("STUDENT");
+  const result = await askTutor(user.id, { kind: "practice", sessionId: field(formData, "sessionId") }, field(formData, "message"));
+  return toAskAiState(previous, result);
 }

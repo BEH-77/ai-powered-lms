@@ -5,6 +5,9 @@ import { BOOK_PAGE_FIELD, type AutosaveResult } from "@/lib/book";
 import type { HelpState } from "@/lib/ai/guidance";
 import { requireRole } from "@/lib/authz";
 import { field, withFlash } from "@/lib/flash";
+import type { AskAiState } from "@/components/shared/ask-ai";
+import { askTutor } from "@/server/ai-tutor";
+import { toAskAiState } from "@/lib/ai/ask-ai-state";
 import type { AnswerInput } from "@/lib/submissions";
 import {
   askAssignmentHelp,
@@ -88,4 +91,19 @@ export async function askAssignmentHelpAction(
   const result = await askAssignmentHelp(user.id, field(formData, "assignmentId"), message);
   if (!result.ok) return { error: result.error };
   return { asked: message, reply: result.text, refused: result.refused };
+}
+
+/** "Ask AI" on an assignment: enrolled student, tutor turned on, before the deadline. */
+export async function askAiAssignmentAction(previous: AskAiState, formData: FormData): Promise<AskAiState> {
+  const user = await requireRole("STUDENT");
+  const result = await askTutor(
+    user.id,
+    {
+      kind: "assignment",
+      assignmentId: field(formData, "assignmentId"),
+      questionId: field(formData, "aboutQuestionId"),
+    },
+    field(formData, "message")
+  );
+  return toAskAiState(previous, result);
 }

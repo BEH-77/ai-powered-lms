@@ -4,6 +4,7 @@
 // draft: an instructor always decides what students see.
 
 import type { CourseAnswer, CourseFacts, SuggestionInput } from "@/lib/ai/course-assistant";
+import type { TutorInput, TutorReply } from "@/lib/ai/tutor";
 import type {
   DraftCorrection,
   GradingConcept,
@@ -122,6 +123,13 @@ export interface AiService {
     /** True on an active graded assignment. */
     graded: boolean;
   }): Promise<Guidance>;
+
+  /**
+   * "Ask AI": one tutor reply in a student's conversation. On graded work it
+   * explains, hints and asks, never gives the answer (src/lib/ai/tutor.ts).
+   * Throws TutorUnavailable (src/lib/ai/groq.ts) when the provider fails.
+   */
+  tutorReply(input: TutorInput): Promise<TutorReply>;
 
   /**
    * FR-036: words the recurring misconception behind a set of incorrect

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AnswerBox } from "@/components/shared/answer-box";
+import { AskAi } from "@/components/shared/ask-ai";
 import { AskSchola } from "@/components/shared/ask-schola";
 import { Book, type BookPage } from "@/components/shared/book";
 import { Inline, Stack, Text, TextLink } from "@/components/shared/layout";
@@ -27,7 +28,9 @@ import {
   type PracticeQuestion,
   type PracticeView,
 } from "@/server/practice";
+import { tutorConversation, tutorSource } from "@/server/ai-tutor";
 import {
+  askAiPracticeAction,
   askScholaAction,
   endPracticeAction,
   requestHintAction,
@@ -53,6 +56,7 @@ export default async function PracticeSessionPage({
   const reviewId = param(query.result);
   const review = reviewId ? await getAnswerReview(user.id, sessionId, reviewId) : null;
   const page = `/student/practice/${practice.id}`;
+  const conversation = await tutorConversation(user.id, { kind: "practice", sessionId: practice.id });
   // The source shown in the side panel: the question on screen, if it has one.
   const source = review?.material ?? practice.question?.material ?? null;
 
@@ -115,6 +119,16 @@ export default async function PracticeSessionPage({
               <span className="sr-only"> (opens the course material in a new tab)</span>
             </a>
           )}
+        </Card>
+
+        <Card title="Ask AI">
+          <AskAi
+            action={askAiPracticeAction}
+            fields={{ sessionId: practice.id }}
+            initial={conversation.map(({ id, role, content }) => ({ id, role, content }))}
+            graded={false}
+            live={tutorSource() === "groq"}
+          />
         </Card>
       </Stack>
     </>

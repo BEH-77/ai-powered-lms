@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AnswerBox } from "@/components/shared/answer-box";
 import { AnswerText } from "@/components/shared/answer-text";
+import { AskAi } from "@/components/shared/ask-ai";
 import { AskSchola } from "@/components/shared/ask-schola";
 import {
   Callout,
@@ -42,7 +43,9 @@ import {
   type StudentAssignment,
 } from "@/server/submissions";
 import { Book } from "@/components/shared/book";
+import { assignmentTutorOpen, tutorConversation, tutorSource } from "@/server/ai-tutor";
 import {
+  askAiAssignmentAction,
   askAssignmentHelpAction,
   autosaveDraftAction,
   requestAssignmentHintAction,
@@ -83,6 +86,11 @@ export default async function StudentAssignmentsPage({
   const asked = param(query.open);
   const selected = asked ? await getStudentAssignment(user.id, asked, now) : null;
   const initialPage = Number(param(query.page) ?? 0) || 0;
+  // "Ask AI" only when the instructor turned it on and the assignment is open.
+  const tutor =
+    selected && (await assignmentTutorOpen(user.id, selected.id, now))
+      ? await tutorConversation(user.id, { kind: "assignment", assignmentId: selected.id, questionId: "" })
+      : null;
   const codeOf = new Map(courses.map((course) => [course.courseId, course.courseCode]));
   const quizzes = upcoming.filter((item) => item.kind === "ASSESSMENT");
 
@@ -98,6 +106,18 @@ export default async function StudentAssignmentsPage({
         {selected ? (
           <Stack>
             <AssignmentCard assignment={selected} now={now} initialPage={initialPage} />
+            {tutor && (
+              <Card title="Ask AI">
+                <AskAi
+                  action={askAiAssignmentAction}
+                  fields={{ assignmentId: selected.id }}
+                  initial={tutor.map(({ id, role, content }) => ({ id, role, content }))}
+                  graded
+                  questions={selected.questions.map((q, i) => ({ id: q.id, label: `Question ${i + 1}` }))}
+                  live={tutorSource() === "groq"}
+                />
+              </Card>
+            )}
             {selected.open && (
               <Card title="Ask Schola">
                 <Stack gap="sm">
