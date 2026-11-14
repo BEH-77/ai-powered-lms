@@ -8,7 +8,6 @@ import {
   Inline,
   Panel,
   RowText,
-  Split,
   Stack,
   Subheading,
   Text,
@@ -33,8 +32,10 @@ import { requireRole } from "@/lib/authz";
 import { dateTime } from "@/lib/dates";
 import { GRADE_STAGE_LABEL, MAX_GRADE_COMMENT, type GradeStage } from "@/lib/grading";
 import { getGradingView, type GradingView } from "@/server/grading";
+import { Book } from "@/components/shared/book";
 import {
   approveCorrectionAction,
+  autosaveCorrectionAction,
   draftGradesAction,
   reopenCorrectionAction,
   saveCorrectionAction,
@@ -74,10 +75,10 @@ export default async function GradingReviewPage({
       <input type="hidden" name="assignmentId" value={assignment.id} />
     </>
   );
-  const submissionFields = selected && (
+  const submissionFields = (submissionId: string) => (
     <>
       {assignmentFields}
-      <input type="hidden" name="submissionId" value={selected.id} />
+      <input type="hidden" name="submissionId" value={submissionId} />
     </>
   );
 
@@ -133,100 +134,61 @@ export default async function GradingReviewPage({
           </Callout>
         )}
 
-        <Split>
-          <Card
-            title="Student response with highlighted evidence"
-            action={
-              selected && (
-                <Pill>
-                  Submission {selected.position} of {counts.submitted}
-                </Pill>
-              )
-            }
-          >
-            {!selected ? (
-              <EmptyState title="No submissions">
-                No student submitted this assignment.
-              </EmptyState>
-            ) : (
-              <Stack>
-                <Text tone="muted">
-                  <Text as="span" strong>
-                    {selected.studentName}
-                  </Text>{" "}
-                  · {selected.studentEmail} · submitted {dateTime(selected.submittedAt)}
-                </Text>
-                {selected.items.map((item) => (
-                  <Panel
-                    key={item.questionId}
-                    title={`Question ${item.number}`}
-                    action={
-                      <Inline>
-                        <Pill tone="neutral">{QUESTION_TYPE_LABEL[item.type]}</Pill>
-                        <Pill>{plural(item.maxPoints, "point")}</Pill>
-                      </Inline>
-                    }
-                  >
-                    <Stack gap="sm">
-                      <Text preserve strong>
-                        {item.prompt}
-                      </Text>
-                      {/* FR-050: the answer, with the passage the draft rests on highlighted. */}
-                      <AnswerText
-                        text={item.answer}
-                        excerpt={item.correction?.excerpt}
-                        code={item.type === "CODE"}
-                      />
-                      {item.correction && (
-                        <Text tone="muted">AI rationale: {item.correction.rationale}</Text>
-                      )}
-                      {item.correction?.summary ? (
-                        <Callout>Summary: {item.correction.summary}</Callout>
-                      ) : (
-                        item.correction &&
-                        item.answer !== "" && (
-                          <form action={summarizeAnswerAction}>
-                            {submissionFields}
-                            <input type="hidden" name="questionId" value={item.questionId} />
-                            <SubmitButton variant="outline" pendingLabel="Summarizing…">
-                              Summarize this answer
-                            </SubmitButton>
-                          </form>
-                        )
-                      )}
-                    </Stack>
-                  </Panel>
-                ))}
-              </Stack>
-            )}
-          </Card>
+        {/* One submission per page: read through them like a book. Edited
+            scores and comments are saved as a draft on every page turn. */}
+        <Card title="Student response with highlighted evidence">
+          {view.pages.length === 0 ? (
+            <EmptyState title="No submissions">No student submitted this assignment.</EmptyState>
+          ) : (
+            <Book
+              cover={{
+                eyebrow: `${assignment.courseCode} · ${assignment.sectionName}`,
+                title: assignment.title,
+                details: [
+                  { label: "Submitted", value: String(counts.submitted) },
+                  { label: "To review", value: String(counts.drafts) },
+                  { label: "Approved", value: String(counts.approved) },
+                ],
+                note: "One submission per page. Your edits are saved as a draft when you turn the page.",
+              }}
+              initialPage={selected?.position ?? 0}
+              autosave={autosaveCorrectionAction}
+              end={{
+                title: "End of the submissions",
+                note: (
+                  <Text tone="muted">
+                    Approved corrections are released from the release screen.
+                  </Text>
+                ),
+              }}
+              pages={view.pages.map((page) => ({
+                id: page.id,
+                label: page.studentName,
+                unfinished: page.status !== "APPROVED",
+                meta: (
+                  <Inline>
+                    <Pill tone="neutral">
+                      Submission {page.position} of {counts.submitted}
+                    </Pill>
+                    {page.stage !== "NONE" && (
+                      <Pill tone={STAGE_TONE[page.stage]}>{GRADE_STAGE_LABEL[page.stage]}</Pill>
+                    )}
+                  </Inline>
+                ),
+                content: (
+                  <SubmissionPage
+                    page={page}
+                    maxPoints={assignment.maxPoints}
+                    fields={submissionFields(page.id)}
+                    blocked={view.blocked}
+                  />
+                ),
+              }))}
+            />
+          )}
+        </Card>
 
-          <Stack>
-            <Card
-              title="Instructor review and approval"
-              action={
-                selected &&
-                selected.stage !== "NONE" && (
-                  <Pill tone={STAGE_TONE[selected.stage]}>{GRADE_STAGE_LABEL[selected.stage]}</Pill>
-                )
-              }
-            >
-              {!selected ? (
-                <EmptyState title="Nothing to review" />
-              ) : selected.status === null ? (
-                <EmptyState title="No draft correction yet">
-                  {view.blocked ?? "Use “Draft corrections” above."}
-                </EmptyState>
-              ) : (
-                <ReviewForm
-                  selected={selected}
-                  maxPoints={assignment.maxPoints}
-                  fields={submissionFields}
-                />
-              )}
-            </Card>
-
-            <Card title="Submissions">
+        <Card title="Submissions">
               <Stack>
                 <Text tone="muted" size="xs">
                   {counts.approved} of {counts.submitted} approved · {counts.drafts} to review
@@ -292,10 +254,73 @@ export default async function GradingReviewPage({
                 )}
               </Stack>
             </Card>
-          </Stack>
-        </Split>
       </Stack>
     </>
+  );
+}
+
+/** One page of the review book: the student's answers with the evidence, then the review. */
+function SubmissionPage({
+  page,
+  maxPoints,
+  fields,
+  blocked,
+}: {
+  page: Selected;
+  maxPoints: number;
+  fields: ReactNode;
+  blocked: string | null;
+}) {
+  return (
+    <Stack>
+      <Text tone="muted">
+        {page.studentEmail} · submitted {dateTime(page.submittedAt)}
+      </Text>
+      {page.items.map((item) => (
+        <Panel
+          key={item.questionId}
+          title={`Question ${item.number}`}
+          action={
+            <Inline>
+              <Pill tone="neutral">{QUESTION_TYPE_LABEL[item.type]}</Pill>
+              <Pill>{plural(item.maxPoints, "point")}</Pill>
+            </Inline>
+          }
+        >
+          <Stack gap="sm">
+            <Text preserve strong>
+              {item.prompt}
+            </Text>
+            {/* FR-050: the answer, with the passage the draft rests on highlighted. */}
+            <AnswerText text={item.answer} excerpt={item.correction?.excerpt} code={item.type === "CODE"} />
+            {item.correction && <Text tone="muted">AI rationale: {item.correction.rationale}</Text>}
+            {item.correction?.summary ? (
+              <Callout>Summary: {item.correction.summary}</Callout>
+            ) : (
+              item.correction &&
+              item.answer !== "" && (
+                <form action={summarizeAnswerAction}>
+                  {fields}
+                  <input type="hidden" name="questionId" value={item.questionId} />
+                  <SubmitButton variant="outline" pendingLabel="Summarizing…">
+                    Summarize this answer
+                  </SubmitButton>
+                </form>
+              )
+            )}
+          </Stack>
+        </Panel>
+      ))}
+
+      <Subheading divider>Instructor review and approval</Subheading>
+      {page.status === null ? (
+        <EmptyState title="No draft correction yet">
+          {blocked ?? "Use “Draft corrections” above."}
+        </EmptyState>
+      ) : (
+        <ReviewForm selected={page} maxPoints={maxPoints} fields={fields} />
+      )}
+    </Stack>
   );
 }
 
@@ -322,8 +347,13 @@ function ReviewForm({
         Final score • {selected.finalScore} / {maxPoints}
       </Text>
 
-      {/* Keyed on the submission and its state, so the fields show what is stored. */}
-      <form action={saveCorrectionAction} key={`${selected.id}-${selected.status}`}>
+      {/* Keyed on the submission and its state, so the fields show what is stored.
+          data-autosave: the review book saves a draft's edits when the page is turned. */}
+      <form
+        action={saveCorrectionAction}
+        key={`${selected.id}-${selected.status}`}
+        data-autosave={approved ? undefined : ""}
+      >
         {fields}
         <Stack>
           {selected.items.map((item) => {
@@ -335,11 +365,11 @@ function ReviewForm({
                   <input type="hidden" name="questionId" value={item.questionId} />
                   <Field
                     label={`Final score (of ${item.maxPoints})`}
-                    htmlFor={`points-${item.questionId}`}
+                    htmlFor={`points-${selected.id}-${item.questionId}`}
                     hint={`AI proposed ${correction.aiPoints}.`}
                   >
                     <TextInput
-                      id={`points-${item.questionId}`}
+                      id={`points-${selected.id}-${item.questionId}`}
                       name={`points-${item.questionId}`}
                       type="number"
                       min={0}
@@ -350,9 +380,9 @@ function ReviewForm({
                       defaultValue={correction.finalPoints ?? correction.aiPoints}
                     />
                   </Field>
-                  <Field label="Grading comment" htmlFor={`comment-${item.questionId}`}>
+                  <Field label="Grading comment" htmlFor={`comment-${selected.id}-${item.questionId}`}>
                     <TextArea
-                      id={`comment-${item.questionId}`}
+                      id={`comment-${selected.id}-${item.questionId}`}
                       name={`comment-${item.questionId}`}
                       rows={4}
                       maxLength={MAX_GRADE_COMMENT}

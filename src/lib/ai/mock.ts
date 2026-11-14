@@ -1,3 +1,4 @@
+import { mockTutorReply } from "@/lib/ai/tutor";
 import { catalogConcept, catalogCourse } from "@/lib/ai/catalog";
 import { answerCourseQuestion, suggestAddition } from "@/lib/ai/course-assistant";
 import { nextCriteriaQuestion, proposeRubric } from "@/lib/ai/criteria";
@@ -344,5 +345,9 @@ export const mockAi: AiService = {
       pageStart: ranges[i][0],
       pageEnd: ranges[i][1],
     }));
+  },
+
+  async tutorReply(input) {
+    return mockTutorReply(input);
   },
 };

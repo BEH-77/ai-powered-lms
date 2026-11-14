@@ -117,7 +117,10 @@ export default async function InsightsPage({
       <Flash notice={param(query.notice)} error={param(query.error)} />
 
       {/* FR-034: filter by course, section and assessment. */}
-      <form method="get" className="mb-5 flex flex-wrap items-end gap-3">
+      <form
+        method="get"
+        className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card"
+      >
         <Field label="Course" htmlFor="course" className="min-w-52">
           <select id="course" name="course" defaultValue={course.id} className={inputClass}>
             {courses.map((c) => (
@@ -291,12 +294,12 @@ export default async function InsightsPage({
       </div>
 
       <section aria-labelledby="gaps-heading" className="mt-6">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3 rounded-2xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card">
           <div>
             <h2 id="gaps-heading" className="text-lg font-bold">
               Recurring gaps
             </h2>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-sidebar-muted">
               Proposed from the answers of all sections of {course.title}. {AI_LABEL}: nothing
               here is used until you accept it.
             </p>

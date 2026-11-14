@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AppearanceOptions } from "@/components/layout/theme-controls";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Card, EmptyState, Flash, PageHeader, inputClass } from "@/components/shared/ui";
 import { MAX_THRESHOLD, MIN_THRESHOLD } from "@/lib/alerts";
@@ -21,7 +22,7 @@ export default async function InstructorSettingsPage({
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Your account and alert thresholds" />
+      <PageHeader title="Settings" subtitle="Your account, appearance and alert thresholds" />
       <Flash notice={notice} error={error} />
 
       <div className="grid max-w-3xl gap-4">
@@ -34,6 +35,10 @@ export default async function InstructorSettingsPage({
             <dt className="text-muted-foreground">Role</dt>
             <dd className="font-medium">Instructor</dd>
           </dl>
+        </Card>
+
+        <Card title="Appearance">
+          <AppearanceOptions />
         </Card>
 
         <Card title="Weak-concept alerts">

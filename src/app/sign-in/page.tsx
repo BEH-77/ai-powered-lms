@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Sign in · Schola" };
 export default function SignInPage() {
   return (
     <>
-      <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
+      <h1 className="text-[2.6rem]">Welcome back</h1>
       <p className="mt-2 mb-8 text-muted-foreground">
         Sign in with your university account to continue.
       </p>

@@ -15,7 +15,13 @@ export type CourseTab = (typeof TABS)[number]["key"];
 
 export function CourseTabs({ courseId, current }: { courseId: string; current: CourseTab }) {
   return (
-    <nav aria-label="Course pages" className="mb-6 overflow-x-auto border-b">
+    // On the shell glass (like the page header above it), so the tabs never
+    // sit directly on the campus photo. The focus ring is inset: the strip
+    // scrolls sideways on narrow screens and would clip an outer ring.
+    <nav
+      aria-label="Course pages"
+      className="mb-6 overflow-x-auto rounded-2xl border glass-shell px-2 text-sidebar-foreground shadow-card"
+    >
       <ul className="flex min-w-max gap-1">
         {TABS.map((tab) => (
           <li key={tab.key}>
@@ -23,10 +29,10 @@ export function CourseTabs({ courseId, current }: { courseId: string; current: C
               href={`/instructor/courses/${courseId}${tab.path}`}
               aria-current={tab.key === current ? "page" : undefined}
               className={cn(
-                "-mb-px block border-b-2 px-3 py-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-primary/30",
+                "block rounded-t-md border-b-2 px-3 py-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset",
                 tab.key === current
-                  ? "border-primary font-semibold text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                  ? "border-sidebar-primary font-semibold text-sidebar-primary"
+                  : "border-transparent text-sidebar-muted hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
               )}
             >
               {tab.label}

@@ -5,6 +5,7 @@ import type { QuestionInput } from "@/lib/assignments";
 import { requireCourseInstructor } from "@/lib/authz";
 import { fromLocalInput } from "@/lib/dates";
 import { field, withFlash } from "@/lib/flash";
+import { setAssignmentTutor } from "@/server/ai-tutor";
 import {
   createAssignment,
   deleteDraft,
@@ -117,4 +118,16 @@ export async function deleteDraftAction(formData: FormData) {
   const result = await deleteDraft(courseId, assignmentId);
   if (!result.ok) redirect(withFlash(pageOf(assignmentId), { error: result.error }));
   redirect(withFlash(LIST, { notice: result.message }));
+}
+
+/** "Ask AI" for students on this assignment: on or off (off by default). */
+export async function setAssignmentTutorAction(formData: FormData) {
+  const assignmentId = field(formData, "assignmentId");
+  const user = await requireCourseInstructor(field(formData, "courseId"));
+  const enabled = field(formData, "enabled") === "on";
+  const back = `/instructor/assignments/${assignmentId}`;
+  if (!(await setAssignmentTutor(user.id, assignmentId, enabled))) {
+    redirect(withFlash(back, { error: "Assignment not found." }));
+  }
+  redirect(withFlash(back, { notice: enabled ? "Ask AI is on for this assignment." : "Ask AI is off for this assignment." }));
 }

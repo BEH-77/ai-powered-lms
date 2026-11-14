@@ -2,38 +2,113 @@ import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { CircleAlert, CircleCheck, Star } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { ThemedPhoto, type CampusPhotoName } from "@/components/layout/campus-photo";
+import { Ornament } from "@/components/layout/logo";
 import { RATING_LABEL, ratingFor, type Rating } from "@/lib/rating";
 import { cn } from "@/lib/utils";
 
-// Small building blocks shared by every screen, styled after the wireframes:
-// white cards, light-blue rows, pill badges, navy primary buttons.
+// Small building blocks shared by every screen. The layout follows the
+// wireframes; colours, type, corners, shadows and photos come from the
+// active theme (Cedar Hall or Winter Quad, see globals.css).
 
 export function PageHeader({
   title,
   subtitle,
   back,
   actions,
+  photo,
 }: {
   title: string;
   subtitle?: string;
   back?: { href: string; label: string };
   actions?: ReactNode;
+  /** Turns the header into a welcome banner with the theme's campus photo (home pages). */
+  photo?: "studentHome" | "instructorHome";
 }) {
+  if (photo) return <WelcomeBanner title={title} subtitle={subtitle} place={photo} />;
   return (
-    <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
+    // On the shell glass, so the title reads over the campus background.
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4 rounded-2xl border glass-shell px-6 py-5 shadow-card sm:px-7">
       <div className="min-w-0">
         {back && (
           <Link
             href={back.href}
-            className="mb-2 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
+            className="group mb-2 inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
-            ← {back.label}
+            <span aria-hidden className="transition-transform group-hover:-translate-x-0.5">
+              ←
+            </span>
+            {back.label}
           </Link>
         )}
-        <h1 className="text-3xl font-bold tracking-tight text-balance">{title}</h1>
-        {subtitle && <p className="mt-1 text-muted-foreground">{subtitle}</p>}
+        <h1 className="text-[2.1rem] text-balance">{title}</h1>
+        {subtitle && <p className="mt-1.5 text-muted-foreground">{subtitle}</p>}
+        <InlayRule />
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+/** A short ornament line, like the dark inlay in the lobby floor or a snow-line. */
+function InlayRule() {
+  return (
+    <div aria-hidden className="mt-4 flex items-center gap-2">
+      <Ornament className="size-3" />
+      <span className="h-px w-14 bg-gradient-to-r from-ornament/70 to-transparent" />
+    </div>
+  );
+}
+
+/** Widest a photo is shown in a banner (about 220 px tall), so it is never enlarged. */
+const BANNER_MAX_WIDTH: Record<CampusPhotoName, string> = {
+  "campus-snow": "lg:max-w-[600px]",
+  "lobby-ceiling": "lg:max-w-[370px]",
+  "lobby-chairs": "lg:max-w-[370px]",
+  "campus-tower": "lg:max-w-[370px]",
+  lobby: "lg:max-w-[300px]",
+};
+
+/** Home page greeting on the brand surface, with the theme's campus photo on the right. */
+function WelcomeBanner({
+  title,
+  subtitle,
+  place,
+}: {
+  title: string;
+  subtitle?: string;
+  place: "studentHome" | "instructorHome";
+}) {
+  return (
+    <header className="relative isolate mb-6 overflow-hidden rounded-2xl border glass-shell text-sidebar-foreground shadow-card">
+      <div aria-hidden className="absolute inset-0 -z-10 pattern" />
+      {/* Wide screens only (the campus background already shows on phones): the
+          photo fills the right side, never wider than the file itself, and
+          fades out before the text column, which keeps the text at 4.5:1. */}
+      <ThemedPhoto
+        place={place}
+        sizes="(min-width: 1024px) 600px, 0px"
+        className="size-full"
+        frame={(name, image) => (
+          <span
+            className={cn(
+              "absolute inset-y-0 right-0 -z-20 hidden w-[56%] mask-l-from-50% mask-l-to-100% lg:block",
+              BANNER_MAX_WIDTH[name]
+            )}
+          >
+            {image}
+            <span className="absolute inset-0 hidden bg-gradient-to-r from-sidebar/80 via-sidebar/20 via-45% to-transparent lg:block" />
+          </span>
+        )}
+      />
+      <div className="px-6 py-6 sm:px-8 sm:py-7 lg:max-w-[min(34rem,46%)]">
+        <h1 className="title-plain text-[clamp(1.5rem,2.2vw,1.85rem)] text-balance">{title}</h1>
+        {subtitle && <p className="mt-1.5 text-sidebar-muted">{subtitle}</p>}
+        <div aria-hidden className="mt-4 flex items-center gap-2 text-sidebar-primary">
+          <Ornament className="size-3" />
+          <span className="h-px w-16 bg-gradient-to-r from-sidebar-primary/80 to-transparent" />
+        </div>
+      </div>
     </header>
   );
 }
@@ -50,10 +125,10 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("rounded-xl border bg-card p-5 shadow-xs", className)}>
+    <section className={cn("rounded-2xl border glass-card p-5 shadow-card sm:p-6", className)}>
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          {title && <h2 className="text-lg font-bold">{title}</h2>}
+          {title && <h2 className="text-xl leading-snug">{title}</h2>}
           {action}
         </div>
       )}
@@ -62,12 +137,14 @@ export function Card({
   );
 }
 
+// Tones keep their original names; "blue" is the theme's info colour (the
+// grey-blue winter sky), so Strong, Okay and Weak stay three distinct hues.
 const PILL_TONES = {
-  blue: "border-primary/20 bg-primary/10 text-primary",
-  green: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  amber: "border-amber-200 bg-amber-50 text-amber-800",
+  blue: "border-info-line bg-info-soft text-info-ink",
+  green: "border-ok-line bg-ok-soft text-ok-ink",
+  amber: "border-warn-line bg-warn-soft text-warn-ink",
   neutral: "border-border bg-muted text-foreground/80",
-  red: "border-red-200 bg-red-50 text-red-800",
+  red: "border-danger-line bg-danger-soft text-danger-ink",
 } as const;
 
 export type PillTone = keyof typeof PILL_TONES;
@@ -124,17 +201,20 @@ export function Meter({
       aria-valuetext={value == null ? "Not rated yet" : `${shown} out of 100`}
       className={cn("h-2 w-full overflow-hidden rounded-full bg-primary/10", className)}
     >
-      <div className="h-full rounded-full bg-primary" style={{ width: `${shown}%` }} />
+      <div
+        className="motion-grow h-full rounded-full bg-gradient-to-r from-primary to-[color-mix(in_oklch,var(--primary),var(--ornament)_35%)]"
+        style={{ width: `${shown}%` }}
+      />
     </div>
   );
 }
 
-/** Light-blue list row, as used in the wireframe lists. */
+/** A list row, as used in the wireframe lists: a marble-cream strip inside a card. */
 export function Row({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-primary/15 bg-primary/5 px-3.5 py-2.5 text-sm",
+        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border bg-background px-3.5 py-2.5 text-sm",
         className
       )}
     >
@@ -160,10 +240,10 @@ export function RowLink({
       href={href}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border px-3.5 py-2.5 text-sm transition outline-none hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-primary/30",
+        "motion-lift flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border px-3.5 py-2.5 text-sm outline-none hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-primary/30",
         active
           ? "border-primary bg-primary/10 font-semibold"
-          : "border-primary/15 bg-primary/5",
+          : "bg-background",
         className
       )}
     >
@@ -174,7 +254,10 @@ export function RowLink({
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+    <div className="rounded-xl border border-dashed border-input/60 bg-background/60 px-4 py-7 text-center text-sm text-muted-foreground">
+      <span className="mb-2.5 flex justify-center">
+        <Ornament className="size-4 opacity-70" />
+      </span>
       <p className="font-medium text-foreground">{title}</p>
       {children && <div className="mt-1">{children}</div>}
     </div>
@@ -201,7 +284,7 @@ export function Flash({ notice, error }: { notice?: string | string[]; error?: s
       {bad && (
         <p
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+          className="flex items-start gap-2 rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-ink"
         >
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           {bad}
@@ -210,7 +293,7 @@ export function Flash({ notice, error }: { notice?: string | string[]; error?: s
       {ok && (
         <p
           role="status"
-          className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          className="flex items-start gap-2 rounded-lg border border-ok-line bg-ok-soft px-4 py-3 text-sm text-ok-ink"
         >
           <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
           {ok}
@@ -234,7 +317,8 @@ export function LinkButton({
       className={cn(
         buttonVariants({ variant }),
         BUTTON_SIZE,
-        variant === "outline" && "bg-card text-primary",
+        "motion-lift",
+        variant === "outline" && "bg-card text-primary hover:border-primary/40 hover:bg-primary/5 hover:text-primary",
         className
       )}
     />

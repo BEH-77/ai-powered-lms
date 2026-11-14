@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { sameSectionName, type RosterRow } from "@/lib/roster";
+import { removeStored } from "@/lib/storage";
 
 // Course setup for instructors (FR-005, FR-006). Callers check that the
 // instructor teaches the course before calling anything here (NFR-08).
@@ -81,6 +82,53 @@ export async function createCourse(instructorId: string, input: CourseInput) {
     select: { id: true },
   });
   return { ok: true as const, courseId: course.id };
+}
+
+export type DeleteCourseResult = { ok: true; code: string } | { ok: false; error: string };
+
+/**
+ * Deletes a course the instructor teaches, with everything in it (sections,
+ * concepts, materials and their files, questions, assessments, assignments,
+ * insights, chat), once its code has been typed to confirm.
+ *
+ * A course with enrolled students is never deleted: their scores, answers
+ * and grades would go with it. The check and the delete are one conditional
+ * write, so a roster imported at the same moment cannot slip through.
+ */
+export async function deleteCourse(
+  instructorId: string,
+  courseId: string,
+  confirmation: string
+): Promise<DeleteCourseResult> {
+  const course = await db.course.findFirst({
+    where: { id: courseId, instructors: { some: { userId: instructorId } } },
+    select: { code: true, materials: { select: { storagePath: true } } },
+  });
+  if (!course) return { ok: false, error: "Course not found." };
+  if (confirmation.trim().toUpperCase() !== course.code.toUpperCase()) {
+    return { ok: false, error: `Type the course code, ${course.code}, to confirm.` };
+  }
+  const students = await db.enrollment.count({ where: { section: { courseId } } });
+  if (students > 0) return { ok: false, error: withStudentsMessage(students) };
+
+  const deleted = await db.course.deleteMany({
+    where: {
+      id: courseId,
+      instructors: { some: { userId: instructorId } },
+      sections: { none: { enrollments: { some: {} } } },
+    },
+  });
+  if (deleted.count === 0) {
+    return { ok: false, error: "Students were enrolled meanwhile; the course was not deleted." };
+  }
+  // The database rows are gone; now their files. A file that cannot be
+  // removed is left behind rather than failing the delete.
+  await Promise.all(course.materials.map((m) => removeStored(m.storagePath).catch(() => undefined)));
+  return { ok: true, code: course.code };
+}
+
+export function withStudentsMessage(students: number): string {
+  return `This course has ${students} enrolled student${students === 1 ? "" : "s"}. A course with students cannot be deleted, so their work and grades are never lost.`;
 }
 
 export type RosterResult = {

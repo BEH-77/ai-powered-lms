@@ -54,6 +54,7 @@ model User {
   feedbackApproved   Feedback[]           @relation("FeedbackApprovedBy")
   rubricsApproved    Assignment[]         @relation("RubricApprovedBy")
   courseChat         CourseChatMessage[]
+  aiTutorMessages    AiTutorMessage[]
 }
 
 // ─── Auth.js tables ─────────────────────────────────────────────────────────
@@ -471,6 +472,7 @@ model PracticeSession {
   concepts SessionConcept[]
   attempts Attempt[]
   hintUses HintUsage[]
+  aiTutorMessages AiTutorMessage[]
 
   @@index([studentId, startedAt])
 }
@@ -624,6 +626,8 @@ model Assignment {
   /// Set when an instructor approves the grading rubric (FR-046).
   rubricApprovedAt   DateTime?
   rubricApprovedById String?
+  /// "Ask AI" tutor for students on this assignment; off unless the instructor turns it on.
+  aiTutorEnabled     Boolean          @default(false)
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
@@ -637,6 +641,7 @@ model Assignment {
   questions        AssignmentQuestion[]
   materials        AssignmentMaterial[]
   concepts         AssignmentConcept[]
+  aiTutorMessages  AiTutorMessage[]
 
   @@index([courseId, createdAt])
   @@index([sectionId, dueAt])
@@ -874,4 +879,36 @@ model CourseChatMessage {
   concept Concept? @relation(fields: [conceptId], references: [id], onDelete: SetNull)
 
   @@index([courseId, userId, seq])
+}
+
+// ─── "Ask AI" tutor (Groq / simulated) ──────────────────────────────────────
+
+enum AiTutorRole {
+  STUDENT
+  TUTOR
+}
+
+/// One message of a student's "Ask AI" conversation, on an assignment (the
+/// course's instructors can read it) or in a practice session (only the
+/// student). Never edited. Nothing that identifies the student is sent to
+/// the AI provider; this row stays in Schola's database.
+model AiTutorMessage {
+  id                   String      @id @default(cuid())
+  studentId            String
+  courseId             String
+  assignmentId         String?
+  /// The assignment question the student was asking about.
+  assignmentQuestionId String?
+  sessionId            String?
+  role                 AiTutorRole
+  content              String
+  createdAt            DateTime    @default(now())
+
+  student    User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  assignment Assignment?      @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  session    PracticeSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId, studentId, createdAt])
+  @@index([sessionId, createdAt])
+  @@index([studentId, createdAt])
 }

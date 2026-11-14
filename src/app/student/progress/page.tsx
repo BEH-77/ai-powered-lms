@@ -74,9 +74,10 @@ export default async function ProgressPage({
                 href={`/student/progress?course=${section.courseId}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-full border px-3.5 py-1.5 text-sm transition outline-none focus-visible:ring-3 focus-visible:ring-primary/30",
+                  "motion-lift rounded-full border px-3.5 py-1.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-primary/30",
+                  // Opaque, so the chip reads the same over any part of the campus background.
                   active
-                    ? "border-primary bg-primary/10 font-semibold text-primary"
+                    ? "border-primary bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
                     : "border-border bg-card hover:border-primary/40"
                 )}
               >
@@ -124,7 +125,7 @@ export default async function ProgressPage({
                 <Row
                   className={cn(
                     "items-start",
-                    concept.trend.improvedFromWeak && "border-emerald-200 bg-emerald-50"
+                    concept.trend.improvedFromWeak && "border-ok-line bg-ok-soft"
                   )}
                 >
                   <div className="min-w-0 flex-1">

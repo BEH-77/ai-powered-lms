@@ -112,7 +112,10 @@ export default async function StudentsPage({
       <PageHeader title="Student learning profile" subtitle="Private view for authorized instructors" />
       <Flash notice={param(query.notice)} error={param(query.error)} />
 
-      <form method="get" className="mb-5 flex flex-wrap items-end gap-3">
+      <form
+        method="get"
+        className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card"
+      >
         <Field label="Course" htmlFor="course" className="min-w-52">
           <select id="course" name="course" defaultValue={course.id} className={inputClass}>
             {courses.map((c) => (

@@ -39,8 +39,9 @@ export default async function StudentHome() {
       <PageHeader
         title={`${greeting(now)}, ${user.name.split(" ")[0]}`}
         subtitle="Here is what is happening in your courses"
+        photo="studentHome"
       />
-      <p className="-mt-3 mb-5 text-sm text-muted-foreground">
+      <p className="-mt-2 mb-4 inline-flex rounded-full border glass-shell px-3.5 py-1 text-sm text-sidebar-muted">
         {courses.length} course{courses.length === 1 ? "" : "s"}
         <span aria-hidden className="mx-2">
           •
@@ -48,7 +49,7 @@ export default async function StudentHome() {
         {next ? `next assessment ${inDays(next.at, now)}` : "no assessment scheduled"}
       </p>
 
-      <div className="grid gap-4 lg:grid-cols-[1.8fr_1fr]">
+      <div className="motion-stagger grid gap-4 lg:grid-cols-[1.8fr_1fr]">
         <Card title="Coming up">
           {upcoming.length === 0 ? (
             <EmptyState title="Nothing scheduled">
@@ -127,13 +128,13 @@ export default async function StudentHome() {
         </Card>
       )}
 
-      <h2 className="mt-8 mb-3 text-lg font-bold">My courses</h2>
+      <h2 className="mt-6 mb-3 inline-flex rounded-full border glass-shell px-4 py-1 text-lg">My courses</h2>
       {courses.length === 0 ? (
         <EmptyState title="You are not enrolled in a course yet">
           Your instructor adds you to a course section.
         </EmptyState>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="motion-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {courses.map((course) => (
             <StudentCourseCard key={course.sectionId} course={course} />
           ))}

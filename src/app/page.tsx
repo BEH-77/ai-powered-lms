@@ -1,7 +1,14 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { LandingPage } from "@/components/landing/landing-page";
 
-// The proxy (src/proxy.ts) sends "/" to the right home page for signed-in
-// users. This is only a fallback for anyone who reaches it otherwise.
+export const metadata: Metadata = {
+  title: "Schola · Practice built from your own courses",
+  description:
+    "Schola turns professors' own course materials into adaptive practice for students and shows instructors which concepts the class struggles with.",
+};
+
+// The public landing page. Signed-in users never see it: the proxy
+// (src/proxy.ts) sends "/" straight to their home page.
 export default function Home() {
-  redirect("/sign-in");
+  return <LandingPage />;
 }

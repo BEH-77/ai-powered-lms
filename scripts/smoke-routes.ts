@@ -15,6 +15,12 @@ export type Check = {
   contains?: string;
   /** Text that must not appear (e.g. another student's data). */
   absent?: string[];
+  /**
+   * Checks `contains` and `absent` on one page of a book only (the element
+   * marked data-page-id="<id>"), e.g. one submission in the grade review book,
+   * which shows every submission on the same screen.
+   */
+  within?: string;
   /** For "redirect": part of the target URL. */
   to?: string;
 };
@@ -69,6 +75,10 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     // ── Access (Phase 1) ──
     { label: "signed out → sign-in", path: "/student", as: "anonymous", expect: "redirect", to: "/sign-in" },
     { label: "sign-in page", path: "/sign-in", as: "anonymous", expect: "ok", contains: "Welcome back" },
+    // ── Design · public landing page ("/") ──
+    { label: "landing page for visitors", path: "/", as: "anonymous", expect: "ok", contains: "Practice built from your own courses" },
+    { label: "signed-in student skips the landing page", path: "/", as: AMINE, expect: "redirect", to: "/student" },
+    { label: "signed-in instructor skips the landing page", path: "/", as: LEILA, expect: "redirect", to: "/instructor" },
     { label: "student blocked from instructor area", path: "/instructor", as: AMINE, expect: "redirect", to: "/student" },
     { label: "instructor blocked from student area", path: "/student", as: LEILA, expect: "redirect", to: "/instructor" },
 
@@ -211,6 +221,13 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "signed-out visitor cannot open instructor assignments", path: "/instructor/assignments", as: "anonymous", expect: "redirect", to: "/sign-in" },
 
     // ── Phase 15 · Grading criteria chat (WF-14) ──
+    // ── Ask AI tutor (off by default; conversations readable by the course's instructors) ──
+    { label: "assignment page offers Ask AI for students, off by default", path: `/instructor/assignments/${paper}`, as: LEILA, expect: "ok", contains: "Turn on Ask AI" },
+    { label: "Ask AI conversations page for the course's instructor", path: `/instructor/assignments/${paper}/ai`, as: LEILA, expect: "ok", contains: "Ask AI conversations" },
+    { label: "co-instructor of another course cannot read Ask AI conversations (NFR-08)", path: `/instructor/assignments/${paper}/ai`, as: HASSAN, expect: "denied", absent: ["sara.idrissi@schola.test", "Sara"] },
+    { label: "student cannot open the Ask AI conversations page", path: `/instructor/assignments/${paper}/ai`, as: SARA, expect: "redirect", to: "/student" },
+    { label: "no Ask AI panel on an assignment where it is off", path: `/student/assignments?open=${paper}`, as: SARA, expect: "ok", contains: "Ask Schola", absent: ["Your question for Ask AI"] },
+    { label: "Ask AI panel in a practice session", path: "/student/practice/seed-practice-sara-security-dilemma-1", as: SARA, expect: "ok", contains: "Your question for Ask AI" },
     { label: "criteria page", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "Grading criteria conversation" },
     { label: "criteria conversation starts with Schola's question (FR-045)", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "Which concepts must a strong answer contain?" },
     { label: "the instructor's answers are kept for review (FR-047)", path: `/instructor/assignments/${paper}/criteria`, as: LEILA, expect: "ok", contains: "Use assigned readings and one counterargument." },
@@ -251,9 +268,9 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "draft shows the excerpt's rationale (FR-050)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "AI rationale:" },
     { label: "an answer can be summarized (FR-051)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Summarize this answer" },
     { label: "a draft can be revised and approved (FR-052)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Approve correction" },
-    { label: "AI score is kept next to the instructor's final score (FR-053)", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "AI score • 13.5 / 20" },
-    { label: "approved correction shows the final score and can be reopened", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Final score • 12.5 / 20" },
-    { label: "approved correction is locked until reopened", path: `/instructor/grading/${problemSet}?s=${yasmineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Reopen correction", absent: ["Approve correction"] },
+    { label: "AI score is kept next to the instructor's final score (FR-053)", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "AI score • 13.5 / 20" , within: amineProblemSet.id },
+    { label: "approved correction shows the final score and can be reopened", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Final score • 12.5 / 20" , within: amineProblemSet.id },
+    { label: "approved correction is locked until reopened", path: `/instructor/grading/${problemSet}?s=${yasmineProblemSet.id}`, as: LEILA, expect: "ok", contains: "Reopen correction", absent: ["Approve correction"] , within: yasmineProblemSet.id },
     { label: "no drafts before the deadline (FR-049)", path: `/instructor/grading/${paper}`, as: LEILA, expect: "ok", contains: "Draft corrections are made after the submission deadline.", absent: ["Approve correction"] },
     { label: "instructor home counts draft corrections to review", path: "/instructor", as: LEILA, expect: "ok", contains: "2 draft corrections" },
     { label: "co-instructor sees no grading of courses not taught (NFR-08)", path: "/instructor/grading", as: HASSAN, expect: "ok", contains: "Grade review", absent: ["Problem Set 3", "Response Paper 2"] },
@@ -269,7 +286,7 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "release page lists the approved correction and offers the release", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "Release approved items", absent: ["Hamza Bennani"] },
     { label: "release page shows what is already released", path: `/instructor/grading/${problemSet}/release`, as: LEILA, expect: "ok", contains: "1 already released" },
     { label: "review screen links to the release (FR-055)", path: `/instructor/grading/${problemSet}`, as: LEILA, expect: "ok", contains: "Release grades (4 ready)" },
-    { label: "a released grade is final for the instructor", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "A released grade is final.", absent: ["Reopen correction", "Approve correction"] },
+    { label: "a released grade is final for the instructor", path: `/instructor/grading/${problemSet}?s=${amineProblemSet.id}`, as: LEILA, expect: "ok", contains: "A released grade is final.", absent: ["Reopen correction", "Approve correction"] , within: amineProblemSet.id },
     { label: "nothing to release before any approval", path: `/instructor/grading/${paper}/release`, as: LEILA, expect: "ok", contains: "0 approved items ready" },
     { label: "instructor home counts approved grades to release", path: "/instructor", as: LEILA, expect: "ok", contains: "4 approved grades to release" },
     { label: "student sees the released final score (FR-055)", path: `/student/assignments?open=${problemSet}`, as: AMINE, expect: "ok", contains: "Your grade: 12.5 / 20" },

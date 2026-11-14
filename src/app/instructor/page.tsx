@@ -30,16 +30,17 @@ export default async function InstructorHome() {
       <PageHeader
         title={`Welcome back, ${salutation(user.name)}`}
         subtitle="Courses, sections and tasks"
+        photo="instructorHome"
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+      <div className="motion-stagger grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <Card title="My courses">
           {courses.length === 0 ? (
             <EmptyState title="No courses yet">
               Create your first course from My Courses.
             </EmptyState>
           ) : (
-            <ul className="space-y-2">
+            <ul className="motion-stagger space-y-2">
               {courses.map((course) => (
                 <li key={course.id}>
                   <RowLink href={`/instructor/courses/${course.id}`}>
@@ -69,7 +70,7 @@ export default async function InstructorHome() {
             <ul className="space-y-2">
               {alerts.slice(0, 5).map((alert) => (
                 <li key={`${alert.sectionId}-${alert.conceptId}`}>
-                  <RowLink href={`/instructor/courses/${alert.courseId}/insights`}>
+                  <RowLink href={`/instructor/insights?course=${alert.courseId}&section=${alert.sectionId}`}>
                     <span>
                       <span className="font-semibold">
                         {alert.weak} / {alert.groupSize} weak on {alert.conceptName}
@@ -98,7 +99,7 @@ export default async function InstructorHome() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.25fr_1.35fr]">
+      <div className="motion-stagger mt-4 grid gap-4 lg:grid-cols-[1.25fr_1.35fr]">
         <Card
           title={
             queue.total === 0

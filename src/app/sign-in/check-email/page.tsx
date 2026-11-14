@@ -9,7 +9,7 @@ export default function CheckEmailPage() {
   return (
     <>
       <MailCheck className="mb-4 size-10 text-primary" aria-hidden />
-      <h1 className="text-3xl font-bold tracking-tight">Check your email</h1>
+      <h1 className="text-[2.6rem]">Check your email</h1>
       <p className="mt-2 text-muted-foreground">
         We sent a sign-in link to your university email. It expires in 15
         minutes and works once.

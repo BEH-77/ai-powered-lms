@@ -1,5 +1,4 @@
 import { Suspense, type ReactNode } from "react";
-import { CircleUserRound } from "lucide-react";
 import { AccessNotice } from "@/components/layout/access-notice";
 import { ShellFrame } from "@/components/layout/shell-frame";
 import { requireRole } from "@/lib/authz";
@@ -42,7 +41,12 @@ async function UserBadge({ role }: { role: Role }) {
   const user = await requireRole(role);
   return (
     <div className="flex items-center gap-2.5 text-sm">
-      <CircleUserRound className="size-5 text-muted-foreground" aria-hidden />
+      <span
+        aria-hidden
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-ornament-soft font-heading text-sm text-ornament-ink ring-1 ring-ornament/40"
+      >
+        {initials(user.name)}
+      </span>
       <div className="leading-tight">
         <p className="max-w-40 truncate font-medium sm:max-w-none">{user.name}</p>
         <p className="text-xs text-muted-foreground">{ROLE_LABEL[user.role]}</p>
@@ -51,8 +55,18 @@ async function UserBadge({ role }: { role: Role }) {
   );
 }
 
+/** "Dr. Leila Benali" → "LB"; titles are skipped. */
+function initials(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => !/^(dr|prof|mr|mrs|ms)\.?$/i.test(word));
+  const picked = words.length > 1 ? [words[0], words[words.length - 1]] : words;
+  return picked.map((word) => word[0]?.toUpperCase() ?? "").join("") || "?";
+}
+
 function UserBadgeSkeleton() {
-  return <div className="h-9 w-32 animate-pulse rounded-md bg-muted" />;
+  return <div className="h-9 w-36 animate-pulse rounded-full bg-muted" />;
 }
 
 /** Placeholder shown while a page loads its data. */
@@ -62,8 +76,8 @@ export function ContentSkeleton() {
       <div className="h-9 w-72 animate-pulse rounded-md bg-muted" />
       <div className="h-5 w-96 max-w-full animate-pulse rounded-md bg-muted" />
       <div className="grid gap-4 pt-4 lg:grid-cols-[1.6fr_1fr]">
-        <div className="h-56 animate-pulse rounded-xl bg-muted" />
-        <div className="h-56 animate-pulse rounded-xl bg-muted" />
+        <div className="h-56 animate-pulse rounded-2xl bg-muted" />
+        <div className="h-56 animate-pulse rounded-2xl bg-muted" />
       </div>
     </div>
   );

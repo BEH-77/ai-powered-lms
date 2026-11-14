@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AnswerBox } from "@/components/shared/answer-box";
 import { AnswerText } from "@/components/shared/answer-text";
+import { AskAi } from "@/components/shared/ask-ai";
 import { AskSchola } from "@/components/shared/ask-schola";
 import {
   Callout,
@@ -9,7 +10,6 @@ import {
   Inline,
   Panel,
   RowText,
-  Split,
   Stack,
   Subheading,
   Text,
@@ -19,6 +19,7 @@ import {
   Card,
   EmptyState,
   Flash,
+  LinkButton,
   PageHeader,
   Pill,
   RowLink,
@@ -41,8 +42,12 @@ import {
   studentAssignments,
   type StudentAssignment,
 } from "@/server/submissions";
+import { Book } from "@/components/shared/book";
+import { assignmentTutorOpen, tutorConversation, tutorSource } from "@/server/ai-tutor";
 import {
+  askAiAssignmentAction,
   askAssignmentHelpAction,
+  autosaveDraftAction,
   requestAssignmentHintAction,
   saveDraftAction,
   submitAssignmentAction,
@@ -76,55 +81,129 @@ export default async function StudentAssignmentsPage({
     getStudentCourses(user.id, now),
     releasedAssessmentsFor(user.id),
   ]);
-  // Opens the assignment asked for, otherwise the first one still open.
+  // One assignment is opened from the book (?open=); only the student's own
+  // published assignments can be opened (NFR-07).
   const asked = param(query.open);
-  const openId = asked ?? (rows.find((row) => row.dueAt > now) ?? rows[0])?.id;
-  // Only the student's own published assignments can be opened (NFR-07).
-  const selected = openId ? await getStudentAssignment(user.id, openId, now) : null;
+  const selected = asked ? await getStudentAssignment(user.id, asked, now) : null;
+  const initialPage = Number(param(query.page) ?? 0) || 0;
+  // "Ask AI" only when the instructor turned it on and the assignment is open.
+  const tutor =
+    selected && (await assignmentTutorOpen(user.id, selected.id, now))
+      ? await tutorConversation(user.id, { kind: "assignment", assignmentId: selected.id, questionId: "" })
+      : null;
   const codeOf = new Map(courses.map((course) => [course.courseId, course.courseCode]));
   const quizzes = upcoming.filter((item) => item.kind === "ASSESSMENT");
+
+  if (asked) {
+    return (
+      <>
+        <PageHeader
+          title="Course assignments"
+          subtitle="Prepare and submit original work"
+          back={{ href: "/student/assignments", label: "All assignments" }}
+        />
+        <Flash notice={param(query.notice)} error={param(query.error)} />
+        {selected ? (
+          <Stack>
+            <AssignmentCard assignment={selected} now={now} initialPage={initialPage} />
+            {tutor && (
+              <Card title="Ask AI">
+                <AskAi
+                  action={askAiAssignmentAction}
+                  fields={{ assignmentId: selected.id }}
+                  initial={tutor.map(({ id, role, content }) => ({ id, role, content }))}
+                  graded
+                  questions={selected.questions.map((q, i) => ({ id: q.id, label: `Question ${i + 1}` }))}
+                  live={tutorSource() === "groq"}
+                />
+              </Card>
+            )}
+            {selected.open && (
+              <Card title="Ask Schola">
+                <Stack gap="sm">
+                  <Text tone="muted">
+                    This is graded work. Schola points you to where to look; it does not write or
+                    solve any part of it.
+                  </Text>
+                  <AskSchola action={askAssignmentHelpAction} fields={{ assignmentId: selected.id }} />
+                </Stack>
+              </Card>
+            )}
+          </Stack>
+        ) : (
+          <Card>
+            <EmptyState title="Assignment not available">
+              That assignment is not published for one of your sections.
+            </EmptyState>
+          </Card>
+        )}
+      </>
+    );
+  }
+
+  const openCount = rows.filter((row) => row.dueAt > now).length;
+  const gradedCount = rows.filter((row) => row.score !== null).length;
 
   return (
     <>
       <PageHeader title="Course assignments" subtitle="Prepare and submit original work" />
       <Flash notice={param(query.notice)} error={param(query.error)} />
 
-      <Split ratio="aside-main">
+      <Stack>
         <Card title="Your assignments">
-          <Stack>
-            {rows.length === 0 ? (
-              <EmptyState title="No assignments yet">
-                Assignments appear here when your instructors publish them.
-              </EmptyState>
-            ) : (
-              <Stack gap="sm" as="ul">
-                {rows.map((row) => (
-                  <li key={row.id}>
-                    <RowLink
-                      href={`/student/assignments?open=${row.id}`}
-                      active={row.id === selected?.id}
-                    >
-                      <RowText
-                        title={row.title}
-                        detail={`${row.courseCode} · ${
-                          row.dueAt > now
-                            ? `due ${dueLabel(row.dueAt, now)}`
-                            : `closed ${shortDate(row.dueAt)}`
-                        }${row.hasDraft ? " · draft saved" : ""}${
-                          row.score === null ? "" : ` · ${row.score} / ${row.points}`
-                        }`}
-                      />
-                      <Pill tone={STATE_TONE[row.state]}>{STUDENT_STATE_LABEL[row.state]}</Pill>
-                    </RowLink>
-                  </li>
-                ))}
-              </Stack>
-            )}
+          {rows.length === 0 ? (
+            <EmptyState title="No assignments yet">
+              Assignments appear here when your instructors publish them.
+            </EmptyState>
+          ) : (
+            // One assignment per page; open one to read it and start it.
+            <Book
+              cover={{
+                eyebrow: [...new Set(rows.map((row) => row.courseCode))].join(" · "),
+                title: "Your assignments",
+                details: [
+                  { label: "Assignments", value: String(rows.length) },
+                  { label: "Open", value: String(openCount) },
+                  { label: "Graded", value: String(gradedCount) },
+                ],
+                note: "Turn the page with the arrow keys, the buttons below, or by dragging a page corner.",
+              }}
+              initialPage={initialPage}
+              pages={rows.map((row) => ({
+                id: row.id,
+                label: row.title,
+                meta: <Pill tone={STATE_TONE[row.state]}>{STUDENT_STATE_LABEL[row.state]}</Pill>,
+                unfinished: row.state === "ACTIVE",
+                content: (
+                  <Stack>
+                    <DetailList
+                      items={[
+                        { label: "Course", value: row.courseCode },
+                        row.dueAt > now
+                          ? { label: "Due", value: `${dateTime(row.dueAt)} (${inDays(row.dueAt, now)})` }
+                          : { label: "Closed", value: shortDate(row.dueAt) },
+                        { label: "Status", value: STUDENT_STATE_LABEL[row.state] },
+                        ...(row.score === null
+                          ? []
+                          : [{ label: "Score", value: `${row.score} / ${row.points}` }]),
+                        ...(row.hasDraft ? [{ label: "Draft", value: "saved, not submitted" }] : []),
+                      ]}
+                    />
+                    <Inline>
+                      <LinkButton href={`/student/assignments?open=${row.id}`}>
+                        {row.dueAt > now ? "Open assignment" : "See your work"}
+                      </LinkButton>
+                    </Inline>
+                  </Stack>
+                ),
+              }))}
+            />
+          )}
+        </Card>
 
-            {(quizzes.length > 0 || released.length > 0) && (
-              <>
-                <Subheading divider>Quizzes and exams</Subheading>
-                <Stack gap="sm" as="ul">
+        {(quizzes.length > 0 || released.length > 0) && (
+          <Card title="Quizzes and exams">
+            <Stack gap="sm" as="ul">
                   {quizzes.map((quiz) => (
                     <li key={quiz.id}>
                       <RowLink href={quiz.href}>
@@ -147,43 +226,25 @@ export default async function StudentAssignmentsPage({
                       </RowLink>
                     </li>
                   ))}
-                </Stack>
-              </>
-            )}
-          </Stack>
-        </Card>
-
-        {selected ? (
-          <Stack>
-            <AssignmentCard assignment={selected} now={now} />
-            {selected.open && (
-              <Card title="Ask Schola">
-                <Stack gap="sm">
-                  <Text tone="muted">
-                    This is graded work. Schola points you to where to look; it does not write or
-                    solve any part of it.
-                  </Text>
-                  <AskSchola action={askAssignmentHelpAction} fields={{ assignmentId: selected.id }} />
-                </Stack>
-              </Card>
-            )}
-          </Stack>
-        ) : (
-          <Card>
-            <EmptyState title={asked ? "Assignment not available" : "Nothing to open yet"}>
-              {asked
-                ? "That assignment is not published for one of your sections."
-                : "Choose an assignment from the list when one is published."}
-            </EmptyState>
+            </Stack>
           </Card>
         )}
-      </Split>
+      </Stack>
     </>
   );
 }
 
 /** One assignment: what to do, by when, with which resources — and the student's own answers. */
-function AssignmentCard({ assignment, now }: { assignment: StudentAssignment; now: Date }) {
+function AssignmentCard({
+  assignment,
+  now,
+  initialPage,
+}: {
+  assignment: StudentAssignment;
+  now: Date;
+  /** Page of the answer book to open on, kept across form posts. */
+  initialPage: number;
+}) {
   return (
     <Card
       title={assignment.open ? `${assignment.title} • submit original work` : assignment.title}
@@ -237,7 +298,7 @@ function AssignmentCard({ assignment, now }: { assignment: StudentAssignment; no
 
         <Subheading divider>{assignment.open ? "Your answers" : "What you handed in"}</Subheading>
         {assignment.open ? (
-          <OpenForm assignment={assignment} />
+          <OpenForm assignment={assignment} now={now} initialPage={initialPage} />
         ) : (
           <ClosedAnswers assignment={assignment} />
         )}
@@ -262,60 +323,95 @@ function QuestionHeader({
   );
 }
 
-/** FR-048: the answers can be saved and submitted until the deadline. */
-function OpenForm({ assignment }: { assignment: StudentAssignment }) {
+/**
+ * FR-048: the answers can be saved and submitted until the deadline. The
+ * questions are the pages of a book; every page stays in this form, and the
+ * answers are also saved as a draft whenever a page is turned.
+ */
+function OpenForm({
+  assignment,
+  now,
+  initialPage,
+}: {
+  assignment: StudentAssignment;
+  now: Date;
+  initialPage: number;
+}) {
   return (
     // Keyed on the last save, so the boxes show what is stored.
     <form action={saveDraftAction} key={assignment.savedAt?.getTime() ?? "new"}>
       <input type="hidden" name="assignmentId" value={assignment.id} />
       <Stack>
-        {assignment.questions.map((question, index) => (
-          <Panel
-            key={question.id}
-            title={`Question ${index + 1}`}
-            action={<QuestionHeader assignment={assignment} index={index} />}
-          >
-            <Stack gap="sm">
-              <input type="hidden" name="questionId" value={question.id} />
-              <Text preserve strong>
-                {question.prompt}
+        <Book
+          cover={{
+            eyebrow: `${assignment.courseCode} · ${assignment.courseTitle}`,
+            title: assignment.title,
+            details: [
+              { label: "Due", value: `${dateTime(assignment.dueAt)} (${inDays(assignment.dueAt, now)})` },
+              { label: "Questions", value: plural(assignment.questions.length, "question") },
+              { label: "Worth", value: plural(assignment.points, "point") },
+            ],
+            note: "One question per page. Your answers are saved as a draft whenever you turn the page.",
+          }}
+          initialPage={initialPage}
+          autosave={autosaveDraftAction}
+          ribbonFollowsAnswer
+          end={{
+            title: "End of the questions",
+            note: (
+              <Text tone="muted">
+                Save a draft or submit your answers with the buttons below the book.
               </Text>
-              {question.hints.map((hint, hintIndex) => (
-                <Callout key={hintIndex}>
-                  Hint {hintIndex + 1} from your instructor: {hint}
-                </Callout>
-              ))}
-              <AnswerBox
-                name={`answer-${question.id}`}
-                label={`Your answer to question ${index + 1}`}
-                placeholder={
-                  question.type === "CODE"
-                    ? "Write your own code and explanation…"
-                    : "Write your own answer…"
-                }
-                maxWords={MAX_ANSWER_WORDS}
-                rows={ANSWER_ROWS[question.type]}
-                mono={question.type === "CODE"}
-                defaultValue={question.answer}
-                required={false}
-              />
-              {/* FR-022: only hints the instructor approved, one at a time. */}
-              <SubmitButton
-                variant="outline"
-                formAction={requestAssignmentHintAction.bind(null, question.id)}
-                formNoValidate
-                disabled={question.hintsLeft === 0}
-                pendingLabel="Getting a hint…"
-              >
-                {question.hintsLeft > 0
-                  ? "Ask for a guiding hint"
-                  : question.hints.length > 0
-                    ? "No more hints for this question"
-                    : "No approved hint for this question"}
-              </SubmitButton>
-            </Stack>
-          </Panel>
-        ))}
+            ),
+          }}
+          pages={assignment.questions.map((question, index) => ({
+            id: question.id,
+            label: `Question ${index + 1}`,
+            unfinished: question.answer.trim() === "",
+            meta: <QuestionHeader assignment={assignment} index={index} />,
+            content: (
+              <Stack gap="sm">
+                <input type="hidden" name="questionId" value={question.id} />
+                <Text preserve strong>
+                  {question.prompt}
+                </Text>
+                {question.hints.map((hint, hintIndex) => (
+                  <Callout key={hintIndex}>
+                    Hint {hintIndex + 1} from your instructor: {hint}
+                  </Callout>
+                ))}
+                <AnswerBox
+                  name={`answer-${question.id}`}
+                  label={`Your answer to question ${index + 1}`}
+                  placeholder={
+                    question.type === "CODE"
+                      ? "Write your own code and explanation…"
+                      : "Write your own answer…"
+                  }
+                  maxWords={MAX_ANSWER_WORDS}
+                  rows={ANSWER_ROWS[question.type]}
+                  mono={question.type === "CODE"}
+                  defaultValue={question.answer}
+                  required={false}
+                />
+                {/* FR-022: only hints the instructor approved, one at a time. */}
+                <SubmitButton
+                  variant="outline"
+                  formAction={requestAssignmentHintAction.bind(null, question.id)}
+                  formNoValidate
+                  disabled={question.hintsLeft === 0}
+                  pendingLabel="Getting a hint…"
+                >
+                  {question.hintsLeft > 0
+                    ? "Ask for a guiding hint"
+                    : question.hints.length > 0
+                      ? "No more hints for this question"
+                      : "No approved hint for this question"}
+                </SubmitButton>
+              </Stack>
+            ),
+          }))}
+        />
 
         <Text tone="muted" size="xs">
           {assignment.submittedAt

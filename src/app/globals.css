@@ -2,20 +2,28 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * Two themes × two modes, set on <html> before the first paint by the script
+ * in src/lib/theme.ts:  data-theme="cedar|winter"  data-mode="light|dark".
+ * Without either attribute the page is Cedar Hall, light.
+ */
+@custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
+@custom-variant winter (&:where([data-theme="winter"], [data-theme="winter"] *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
+  --font-sans: var(--app-font-body);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-inter);
+  --font-heading: var(--app-font-heading);
+  --font-display: var(--app-font-display);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-chart-5: var(--chart-5);
@@ -39,6 +47,21 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-ornament: var(--ornament);
+  --color-ornament-ink: var(--ornament-ink);
+  --color-ornament-soft: var(--ornament-soft);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-ink: var(--ok-ink);
+  --color-ok-line: var(--ok-line);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-line: var(--warn-line);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-ink: var(--danger-ink);
+  --color-danger-line: var(--danger-line);
+  --color-info-soft: var(--info-soft);
+  --color-info-ink: var(--info-ink);
+  --color-info-line: var(--info-line);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -46,87 +69,596 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --shadow-card: var(--card-shadow);
+  --shadow-raised: var(--raised-shadow);
+  --ease-soft: var(--motion-ease);
 }
 
-/* Schola palette from the wireframes: navy text, academic blue, light blue-grey page. */
+/*
+ * Theme tokens. Colours were generated and checked for WCAG AA together;
+ * tests/contrast.test.ts checks every pair again in all four blocks (NFR-14).
+ *
+ * Cedar Hall (the lobby): forest-green armchairs and crest, cream marble,
+ * carved cedar ornament, ochre warnings, stair-carpet crimson errors.
+ * Winter Quad (the campus under snow): slate sky, terracotta roofs and
+ * paths, ochre walls, dark conifers.
+ */
+
+/* Cedar Hall · light (default) */
 :root {
-  --background: oklch(0.975 0.007 260);
-  --foreground: oklch(0.28 0.05 265);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.28 0.05 265);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.28 0.05 265);
-  --primary: oklch(0.44 0.19 266);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.965 0.008 262);
-  --muted-foreground: oklch(0.5 0.03 262);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.905 0.018 262);
-  /* Field borders: at least 3:1 against the card (WCAG 1.4.11, tests/contrast.test.ts). */
-  --input: oklch(0.64 0.03 262);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  color-scheme: light;
+  --background: oklch(0.972 0.01 85);
+  --foreground: oklch(0.255 0.03 160);
+  --card: oklch(0.995 0.004 85);
+  --card-foreground: oklch(0.255 0.03 160);
+  --popover: oklch(0.995 0.004 85);
+  --popover-foreground: oklch(0.255 0.03 160);
+  --primary: oklch(0.43 0.095 158);
+  --primary-foreground: oklch(0.985 0.01 85);
+  --secondary: oklch(0.948 0.014 80);
+  --secondary-foreground: oklch(0.255 0.03 160);
+  --muted: oklch(0.948 0.014 80);
+  --muted-foreground: oklch(0.47 0.03 65);
+  --accent: oklch(0.948 0.014 80);
+  --accent-foreground: oklch(0.255 0.03 160);
+  --destructive: oklch(0.5 0.17 22);
+  --border: oklch(0.89 0.018 80);
+  --input: oklch(0.63 0.035 70);
+  --ring: oklch(0.43 0.095 158);
+  --chart-1: oklch(0.43 0.095 158);
+  --chart-2: oklch(0.62 0.12 62);
+  --chart-3: oklch(0.8 0.11 85);
+  --chart-4: oklch(0.5 0.17 22);
+  --chart-5: oklch(0.6 0.03 240);
+  --ornament: oklch(0.64 0.115 62);
+  --ornament-ink: oklch(0.47 0.1 55);
+  --ornament-soft: oklch(0.93 0.04 75);
+  --ok-soft: oklch(0.95 0.035 150);
+  --ok-ink: oklch(0.38 0.085 152);
+  --ok-line: oklch(0.86 0.06 150);
+  --warn-soft: oklch(0.96 0.045 85);
+  --warn-ink: oklch(0.43 0.09 60);
+  --warn-line: oklch(0.86 0.08 80);
+  --danger-soft: oklch(0.955 0.025 20);
+  --danger-ink: oklch(0.44 0.15 22);
+  --danger-line: oklch(0.86 0.06 20);
+  --info-soft: oklch(0.95 0.016 240);
+  --info-ink: oklch(0.42 0.06 245);
+  --info-line: oklch(0.86 0.03 240);
+  --sidebar: oklch(0.995 0.004 85);
+  --sidebar-foreground: oklch(0.255 0.03 160);
+  --sidebar-muted: oklch(0.47 0.03 65);
+  --sidebar-primary: oklch(0.43 0.095 158);
+  --sidebar-primary-foreground: oklch(0.985 0.01 85);
+  --sidebar-accent: oklch(0.93 0.035 158);
+  --sidebar-accent-foreground: oklch(0.36 0.09 158);
+  --sidebar-border: oklch(0.89 0.018 80);
+  --sidebar-ring: oklch(0.43 0.095 158);
+
+  /* Type: page titles and heroes in a heavy grotesque, set in capitals (both
+     themes); card titles in a scholarly serif; body in a clear sans. */
+  --app-font-display: var(--font-archivo);
+  --app-font-body: var(--font-instrument-sans);
+  --app-font-heading: var(--font-fraunces);
+  --heading-weight: 600;
+  --heading-size-adjust: none;
+  /* Photos: black and white, tinted with the theme's accent (cedar here). */
+  --photo-filter: grayscale(1) contrast(1.12) brightness(1.03);
+  --photo-tint: var(--ornament);
+  --photo-tint-opacity: 0.38;
+  /* Shape: soft corners, warm low light from above. */
+  --radius: 0.7rem;
+  --card-shadow: 0 1px 2px rgb(60 40 20 / 0.04), 0 8px 24px -14px rgb(60 40 20 / 0.16);
+  --raised-shadow: 0 1px 2px rgb(60 40 20 / 0.05), 0 16px 40px -14px rgb(60 40 20 / 0.24);
+  /* The eight-point star lattice of the carved ceiling: a faint watermark. */
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%230d5f3b' stroke-opacity='.035' stroke-width='1'%3E%3Cpath d='M28 16l12 12-12 12-12-12z'/%3E%3Cpath d='M19.5 19.5h17v17h-17z'/%3E%3Cpath d='M0 28h12M44 28h12M28 0v12M28 44v12'/%3E%3C/g%3E%3C/svg%3E");
+  /* Motion: quick and light (page entry about 220 ms, ease-out). */
+  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --motion-rise: 220ms;
+  --motion-grow: 600ms;
+  --motion-reveal: 700ms;
+  --motion-step: 35ms;
+  /*
+   * Page background, both themes: the snowy campus, fixed behind everything
+   * (CampusBackdrop, .campus-backdrop below), under an overlay of the page colour. Content sits on frosted glass:
+   * cards (forms, rows, tints) and the shell (sidebar, top bar, headers,
+   * banners, plain text only). The strengths are the lowest at which every
+   * text colour keeps 4.5:1 over the darkest and brightest parts of the
+   * photo as seen through the glass (computed from the image, see
+   * DESIGN.md; checked in tests/contrast.test.ts).
+   */
+  --overlay: 40%;
+  --glass-card: 86%;
+  --glass-shell: 72%;
+  --glass-edge: rgb(255 255 255 / 0.55);
+  /* Glass while snow falls (all themes): no blur, so a white flake or the
+     darkest pine can sit right behind the text; tested against pure black
+     and white (tests/contrast.test.ts). */
+  --glass-still-card: 92%;
+  --glass-still-shell: 95%;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* Cedar Hall · dark */
+[data-mode="dark"] {
+  color-scheme: dark;
+  --background: oklch(0.18 0.02 160);
+  --foreground: oklch(0.94 0.015 85);
+  --card: oklch(0.22 0.025 160);
+  --card-foreground: oklch(0.94 0.015 85);
+  --popover: oklch(0.22 0.025 160);
+  --popover-foreground: oklch(0.94 0.015 85);
+  --primary: oklch(0.77 0.11 158);
+  --primary-foreground: oklch(0.2 0.035 160);
+  --secondary: oklch(0.26 0.025 160);
+  --secondary-foreground: oklch(0.94 0.015 85);
+  --muted: oklch(0.26 0.025 160);
+  --muted-foreground: oklch(0.76 0.025 110);
+  --accent: oklch(0.26 0.025 160);
+  --accent-foreground: oklch(0.94 0.015 85);
+  --destructive: oklch(0.74 0.14 22);
+  --border: oklch(0.32 0.03 160);
+  --input: oklch(0.52 0.03 150);
+  --ring: oklch(0.77 0.11 158);
+  --chart-1: oklch(0.77 0.11 158);
+  --chart-2: oklch(0.76 0.1 68);
+  --chart-3: oklch(0.85 0.1 85);
+  --chart-4: oklch(0.74 0.14 22);
+  --chart-5: oklch(0.75 0.03 240);
+  --ornament: oklch(0.76 0.1 68);
+  --ornament-ink: oklch(0.83 0.09 72);
+  --ornament-soft: oklch(0.31 0.04 70);
+  --ok-soft: oklch(0.28 0.05 152);
+  --ok-ink: oklch(0.86 0.09 152);
+  --ok-line: oklch(0.42 0.07 152);
+  --warn-soft: oklch(0.3 0.05 75);
+  --warn-ink: oklch(0.87 0.1 82);
+  --warn-line: oklch(0.46 0.08 75);
+  --danger-soft: oklch(0.29 0.05 22);
+  --danger-ink: oklch(0.85 0.08 22);
+  --danger-line: oklch(0.46 0.1 22);
+  --info-soft: oklch(0.28 0.03 240);
+  --info-ink: oklch(0.86 0.05 240);
+  --info-line: oklch(0.43 0.04 240);
+  --sidebar: oklch(0.22 0.025 160);
+  --sidebar-foreground: oklch(0.94 0.015 85);
+  --sidebar-muted: oklch(0.76 0.025 110);
+  --sidebar-primary: oklch(0.77 0.11 158);
+  --sidebar-primary-foreground: oklch(0.2 0.035 160);
+  --sidebar-accent: oklch(0.3 0.05 158);
+  --sidebar-accent-foreground: oklch(0.9 0.07 158);
+  --sidebar-border: oklch(0.32 0.03 160);
+  --sidebar-ring: oklch(0.77 0.11 158);
+
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -16px rgb(0 0 0 / 0.6);
+  --raised-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 18px 44px -16px rgb(0 0 0 / 0.7);
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23f4eee1' stroke-opacity='.03' stroke-width='1'%3E%3Cpath d='M28 16l12 12-12 12-12-12z'/%3E%3Cpath d='M19.5 19.5h17v17h-17z'/%3E%3Cpath d='M0 28h12M44 28h12M28 0v12M28 44v12'/%3E%3C/g%3E%3C/svg%3E");
+  --overlay: 60%;
+  --glass-card: 78%;
+  --glass-shell: 50%;
+  --glass-edge: rgb(255 255 255 / 0.09);
+}
+
+/* Winter Quad · light */
+[data-theme="winter"] {
+  --background: oklch(0.97 0.004 250);
+  --foreground: oklch(0.27 0.03 250);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.27 0.03 250);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.27 0.03 250);
+  --primary: oklch(0.5 0.12 40);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.006 250);
+  --secondary-foreground: oklch(0.27 0.03 250);
+  --muted: oklch(0.955 0.006 250);
+  --muted-foreground: oklch(0.5 0.025 250);
+  --accent: oklch(0.955 0.006 250);
+  --accent-foreground: oklch(0.27 0.03 250);
+  --destructive: oklch(0.48 0.17 15);
+  --border: oklch(0.9 0.01 250);
+  --input: oklch(0.63 0.02 250);
+  --ring: oklch(0.5 0.12 40);
+  --chart-1: oklch(0.5 0.12 40);
+  --chart-2: oklch(0.45 0.05 245);
+  --chart-3: oklch(0.75 0.12 85);
+  --chart-4: oklch(0.42 0.07 160);
+  --chart-5: oklch(0.65 0.02 250);
+  --ornament: oklch(0.75 0.12 85);
+  --ornament-ink: oklch(0.48 0.09 70);
+  --ornament-soft: oklch(0.95 0.035 85);
+  --ok-soft: oklch(0.95 0.025 160);
+  --ok-ink: oklch(0.4 0.07 160);
+  --ok-line: oklch(0.85 0.04 160);
+  --warn-soft: oklch(0.96 0.04 85);
+  --warn-ink: oklch(0.45 0.09 65);
+  --warn-line: oklch(0.86 0.07 80);
+  --danger-soft: oklch(0.955 0.02 15);
+  --danger-ink: oklch(0.45 0.15 15);
+  --danger-line: oklch(0.86 0.05 15);
+  --info-soft: oklch(0.955 0.012 245);
+  --info-ink: oklch(0.42 0.05 245);
+  --info-line: oklch(0.86 0.02 245);
+  --sidebar: oklch(0.995 0.002 250);
+  --sidebar-foreground: oklch(0.27 0.03 250);
+  --sidebar-muted: oklch(0.5 0.025 250);
+  --sidebar-primary: oklch(0.5 0.12 40);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.955 0.02 40);
+  --sidebar-accent-foreground: oklch(0.42 0.11 40);
+  --sidebar-border: oklch(0.9 0.01 250);
+  --sidebar-ring: oklch(0.5 0.12 40);
+
+  /* Type: an editorial display serif over a clean geometric sans. */
+  --app-font-body: var(--font-manrope);
+  --app-font-heading: var(--font-instrument-serif);
+  --heading-weight: 400;
+  --heading-size-adjust: 0.5;
+  /* Photos tinted with the terracotta of the roofs. */
+  --photo-tint: var(--primary);
+  --photo-tint-opacity: 0.32;
+  /* Shape: crisp corners, hairlines instead of shadows. */
+  --radius: 0.3rem;
+  --card-shadow: 0 0 #0000;
+  --raised-shadow: 0 18px 40px -24px rgb(29 39 51 / 0.4);
+  --pattern: none;
+  /* Motion: a touch softer, like falling snow, still quick. */
+  --motion-ease: cubic-bezier(0.25, 0.6, 0.25, 1);
+  --motion-rise: 240ms;
+  --motion-grow: 700ms;
+  --motion-reveal: 800ms;
+  --motion-step: 40ms;
+  --overlay: 40%;
+  --glass-card: 91%;
+  --glass-shell: 81%;
+}
+
+/* Winter Quad · dark */
+[data-theme="winter"][data-mode="dark"] {
+  --background: oklch(0.18 0.012 250);
+  --foreground: oklch(0.95 0.005 250);
+  --card: oklch(0.22 0.015 250);
+  --card-foreground: oklch(0.95 0.005 250);
+  --popover: oklch(0.22 0.015 250);
+  --popover-foreground: oklch(0.95 0.005 250);
+  --primary: oklch(0.73 0.12 42);
+  --primary-foreground: oklch(0.22 0.03 40);
+  --secondary: oklch(0.26 0.015 250);
+  --secondary-foreground: oklch(0.95 0.005 250);
+  --muted: oklch(0.26 0.015 250);
+  --muted-foreground: oklch(0.74 0.02 250);
+  --accent: oklch(0.26 0.015 250);
+  --accent-foreground: oklch(0.95 0.005 250);
+  --destructive: oklch(0.73 0.14 15);
+  --border: oklch(0.32 0.018 250);
+  --input: oklch(0.53 0.02 250);
+  --ring: oklch(0.73 0.12 42);
+  --chart-1: oklch(0.73 0.12 42);
+  --chart-2: oklch(0.8 0.04 245);
+  --chart-3: oklch(0.82 0.1 85);
+  --chart-4: oklch(0.75 0.08 160);
+  --chart-5: oklch(0.6 0.02 250);
+  --ornament: oklch(0.82 0.1 85);
+  --ornament-ink: oklch(0.85 0.09 85);
+  --ornament-soft: oklch(0.31 0.04 85);
+  --ok-soft: oklch(0.28 0.04 160);
+  --ok-ink: oklch(0.85 0.08 160);
+  --ok-line: oklch(0.43 0.05 160);
+  --warn-soft: oklch(0.3 0.045 80);
+  --warn-ink: oklch(0.87 0.09 85);
+  --warn-line: oklch(0.46 0.07 80);
+  --danger-soft: oklch(0.29 0.05 15);
+  --danger-ink: oklch(0.85 0.08 15);
+  --danger-line: oklch(0.46 0.09 15);
+  --info-soft: oklch(0.28 0.025 245);
+  --info-ink: oklch(0.86 0.04 245);
+  --info-line: oklch(0.43 0.03 245);
+  --sidebar: oklch(0.22 0.015 250);
+  --sidebar-foreground: oklch(0.95 0.005 250);
+  --sidebar-muted: oklch(0.74 0.02 250);
+  --sidebar-primary: oklch(0.73 0.12 42);
+  --sidebar-primary-foreground: oklch(0.22 0.03 40);
+  --sidebar-accent: oklch(0.28 0.04 40);
+  --sidebar-accent-foreground: oklch(0.87 0.08 42);
+  --sidebar-border: oklch(0.3 0.018 250);
+  --sidebar-ring: oklch(0.73 0.12 42);
+
+  --raised-shadow: 0 18px 44px -20px rgb(0 0 0 / 0.7);
+  --overlay: 60%;
+  --glass-card: 78%;
+  --glass-shell: 62%;
+}
+
+/*
+ * The page background (CampusBackdrop in the root layout): one layer pinned
+ * to the window, never scrolling. Its height is the largest viewport (lvh),
+ * so it does not resize when a phone's address bar shows or hides. No
+ * background-attachment: fixed (unreliable on iPhone and iPad).
+ */
+.campus-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--background);
+}
+.campus-backdrop__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* 5% larger than the window: room for a few pixels of cursor parallax. */
+  transform: scale(1.05);
+}
+.campus-backdrop__overlay {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--background) var(--overlay), transparent);
+}
+.campus-backdrop__snow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+div.campus-backdrop__snow {
+  opacity: 0;
+  transition: opacity 700ms ease-out;
+}
+div.campus-backdrop__snow[data-shown] {
+  opacity: 1;
+}
+
+/*
+ * While snow falls (data-backdrop-live, set by CampusBackdrop) the glass
+ * panels are plain translucent colour: re-blurring every panel over a moving
+ * background 60 times a second cost about 20 fps on a mid-range laptop.
+ * Paused snow, reduced motion or no snow: frosted as usual.
+ */
+[data-backdrop-live] .glass-card {
+  backdrop-filter: none;
+  background-color: color-mix(in srgb, var(--card) var(--glass-still-card), transparent);
+}
+[data-backdrop-live] .glass-shell {
+  backdrop-filter: none;
+  background-color: color-mix(in srgb, var(--sidebar) var(--glass-still-shell), transparent);
+}
+
+/* Frosted glass: content cards, and the shell around them (plain text only). */
+@utility glass-card {
+  background-color: color-mix(in srgb, var(--card) var(--glass-card), transparent);
+  border-color: var(--glass-edge);
+  backdrop-filter: blur(24px) saturate(1.15);
+}
+
+@utility glass-shell {
+  background-color: color-mix(in srgb, var(--sidebar) var(--glass-shell), transparent);
+  border-color: var(--glass-edge);
+  backdrop-filter: blur(24px) saturate(1.15);
+}
+
+/* Fixed colours for the theme pickers, so each option previews its own theme. */
+html {
+  --swatch-cedar-1: #0d5f3b;
+  --swatch-cedar-2: #f9f5ee;
+  --swatch-cedar-3: #bd7b3b;
+  --swatch-winter-1: #9a4729;
+  --swatch-winter-2: #f3f5f8;
+  --swatch-winter-3: #d1a84b;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    @apply font-sans;
+  }
   body {
     @apply bg-background text-foreground;
   }
-  html {
-    @apply font-sans;
+  h2 {
+    font-family: var(--app-font-heading);
+    font-optical-sizing: auto;
+    letter-spacing: -0.012em;
+  }
+  ::selection {
+    background: var(--ornament-soft);
+    color: var(--foreground);
+  }
+}
+
+/*
+ * Heading weight and size follow the theme (Fraunces reads best at 600,
+ * Instrument Serif has a single 400 weight and a small x-height). Outside
+ * the layers on purpose, so it wins over font-bold on older screens.
+ */
+:is(h2, .font-heading) {
+  font-weight: var(--heading-weight);
+  font-size-adjust: var(--heading-size-adjust);
+}
+
+/*
+ * Display type, after the "Show" reference: every page title (the one <h1>)
+ * and the heroes, heavy and slightly wide, in capitals. Also outside the
+ * layers, so older screens that set their own heading classes follow it.
+ */
+:is(h1, .display-title) {
+  font-family: var(--app-font-display);
+  font-weight: 900;
+  font-stretch: 112%;
+  font-size-adjust: none;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+
+/* Welcome titles: the display face at a calmer size, in normal case. */
+.title-plain {
+  text-transform: none;
+  font-weight: 800;
+  font-stretch: 100%;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+/* Campus photos: black and white with the theme's accent laid over in "color" mode. */
+@utility photo-treated {
+  position: relative;
+  isolation: isolate;
+  & > img {
+    filter: var(--photo-filter);
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--photo-tint);
+    mix-blend-mode: color;
+    opacity: var(--photo-tint-opacity);
+  }
+}
+
+/* Decorative pattern on brand surfaces (none in Winter Quad). */
+@utility pattern {
+  background-image: var(--pattern);
+  background-size: 56px 56px;
+}
+
+/* The university crest as a mask: it takes the colour of the text around it. */
+@utility crest {
+  aspect-ratio: 400 / 261;
+  background-color: currentColor;
+  mask: url("/images/campus/crest-mask.webp") center / contain no-repeat;
+}
+
+/* ---------- Motion: calm, short, and off for people who ask for less. ---------- */
+
+@keyframes schola-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes schola-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes schola-reveal {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes schola-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes schola-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Each page's blocks settle in one after another. */
+  #main > *,
+  .motion-rise {
+    animation: schola-rise var(--motion-rise) var(--motion-ease) both;
+  }
+  #main > :nth-child(2) {
+    animation-delay: calc(var(--motion-step) * 1);
+  }
+  #main > :nth-child(3) {
+    animation-delay: calc(var(--motion-step) * 2);
+  }
+  #main > :nth-child(4) {
+    animation-delay: calc(var(--motion-step) * 3);
+  }
+  #main > :nth-child(5) {
+    animation-delay: calc(var(--motion-step) * 4);
+  }
+  #main > :nth-child(n + 6) {
+    animation-delay: calc(var(--motion-step) * 5);
+  }
+  /* Cards and rows in a list or grid reveal one after another. */
+  .motion-stagger > * {
+    animation: schola-rise var(--motion-rise) var(--motion-ease) both;
+  }
+  .motion-stagger > :nth-child(2) {
+    animation-delay: calc(var(--motion-step) * 1.5);
+  }
+  .motion-stagger > :nth-child(3) {
+    animation-delay: calc(var(--motion-step) * 3);
+  }
+  .motion-stagger > :nth-child(n + 4) {
+    animation-delay: calc(var(--motion-step) * 4.5);
+  }
+  .motion-delay-1 {
+    animation-delay: calc(var(--motion-step) * 2.5);
+  }
+  .motion-delay-2 {
+    animation-delay: calc(var(--motion-step) * 5);
+  }
+  /* Progress bars fill from the left. */
+  .motion-grow {
+    transform-origin: left center;
+    animation: schola-grow var(--motion-grow) var(--motion-ease) 150ms both;
+  }
+  /* Campus photos come into focus. */
+  .motion-reveal {
+    animation: schola-reveal var(--motion-reveal) var(--motion-ease) both;
+  }
+  .motion-fade {
+    animation: schola-fade 800ms ease-out both;
+  }
+  .motion-pop {
+    animation: schola-pop 160ms var(--motion-ease) both;
+  }
+  /* Soft lift on hover for things you can click. */
+  .motion-lift {
+    transition:
+      transform 160ms var(--motion-ease),
+      box-shadow 160ms var(--motion-ease),
+      background-color 160ms,
+      border-color 160ms;
+  }
+  .motion-lift:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--raised-shadow);
+  }
+  /* Switching theme or mode cross-fades the whole page (View Transitions). */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 250ms;
+    animation-timing-function: var(--motion-ease);
+  }
+}
+
+/* Reduced motion: nothing moves; things only fade in, quickly. */
+@media (prefers-reduced-motion: reduce) {
+  #main > *,
+  .motion-rise,
+  .motion-stagger > *,
+  .motion-pop,
+  .motion-reveal,
+  .motion-fade {
+    animation: schola-fade 150ms ease-out both;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 150ms;
   }
 }

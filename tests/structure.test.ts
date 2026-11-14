@@ -12,6 +12,14 @@ function pageFolders(dir: string): string[] {
   ];
 }
 
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(file);
+    return /\.(ts|tsx)$/.test(entry.name) ? [file.split(path.sep).join("/")] : [];
+  });
+}
+
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(dir, entry.name);
@@ -72,5 +80,35 @@ describe("project structure", () => {
       [],
       "use or add a shared component in src/components/shared instead of class names in a screen"
     );
+  });
+
+  // Performance budget: three.js (~240 KB) belongs to the public landing and
+  // sign-in pages only. Only the 3D snow scene may import it; only the page
+  // background may load that scene (on demand, for "/" and /sign-in; checked
+  // live by npm run perf); and the background is mounted once, in the root layout.
+  // The Groq key is read in src/lib/ai/groq.ts: only server code may reach it,
+  // and no client component imports the AI service at all.
+  it("keeps the Groq client and the AI service out of client code", () => {
+    const sources = sourceFiles("src");
+    const read = (file: string) => readFileSync(file, "utf8");
+    const importers = sources.filter((file) => /from\s+["']@\/lib\/ai\/groq["']/.test(read(file))).sort();
+    assert.deepEqual(importers, ["src/lib/ai/index.ts", "src/server/ai-tutor.ts"]);
+    const clientFiles = sources.filter((file) => /^\s*["']use client["']/.test(read(file)));
+    const leaking = clientFiles.filter((file) =>
+      /from\s+["'](@\/lib\/ai(\/groq|\/index)?|@\/server\/[^"']+|@\/lib\/db)["']/.test(read(file))
+    );
+    assert.deepEqual(leaking, []);
+    assert.equal(sources.filter((file) => read(file).includes("GROQ_API_KEY")).sort().join(), "src/lib/ai/groq.ts,src/lib/ai/index.ts");
+  });
+
+  it("keeps three.js out of the app", () => {
+    const sources = sourceFiles("src");
+    const importing = (module: string) => {
+      const pattern = new RegExp(String.raw`(from\s+|import\s*\(?\s*)["'](` + module + String.raw`)["']`);
+      return sources.filter((file) => pattern.test(readFileSync(file, "utf8"))).sort();
+    };
+    assert.deepEqual(importing("three(/[^\"']*)?|@react-three/[^\"']+"), ["src/components/backdrop/snow-scene.tsx"]);
+    assert.deepEqual(importing("[^\"']*/snow-scene"), ["src/components/backdrop/campus-backdrop.tsx"]);
+    assert.deepEqual(importing("[^\"']*/campus-backdrop"), ["src/app/layout.tsx"]);
   });
 });

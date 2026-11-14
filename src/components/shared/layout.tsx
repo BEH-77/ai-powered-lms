@@ -19,7 +19,10 @@ export function Stack({
   as?: "div" | "ul" | "ol";
   children: ReactNode;
 }) {
-  return <Tag className={STACK_GAP[gap]}>{children}</Tag>;
+  // Lists reveal their items one after another.
+  return (
+    <Tag className={cn(STACK_GAP[gap], Tag !== "div" && "motion-stagger")}>{children}</Tag>
+  );
 }
 
 const SPLIT_RATIO = {
@@ -36,7 +39,9 @@ export function Split({
   ratio?: keyof typeof SPLIT_RATIO;
   children: ReactNode;
 }) {
-  return <div className={cn("grid items-start gap-4", SPLIT_RATIO[ratio])}>{children}</div>;
+  return (
+    <div className={cn("motion-stagger grid items-start gap-4", SPLIT_RATIO[ratio])}>{children}</div>
+  );
 }
 
 const COLUMN_COUNT = {
@@ -168,9 +173,9 @@ export function Panel({
 }
 
 const CALLOUT = {
-  info: { box: "border-primary/20 bg-primary/5 text-foreground", icon: Info },
-  ok: { box: "border-emerald-200 bg-emerald-50 text-emerald-900", icon: CircleCheck },
-  warning: { box: "border-amber-200 bg-amber-50 text-amber-900", icon: CircleAlert },
+  info: { box: "border-info-line bg-info-soft text-foreground [&>svg]:text-info-ink", icon: Info },
+  ok: { box: "border-ok-line bg-ok-soft text-ok-ink", icon: CircleCheck },
+  warning: { box: "border-warn-line bg-warn-soft text-warn-ink", icon: CircleAlert },
 } as const;
 
 /** A short message inside a page: something to know, to fix, or that is fine. */
@@ -256,9 +261,10 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
   );
 }
 
+// Schola's messages: a card with a primary edge. A person's: an ornament wash.
 const CHAT_TONE = {
-  schola: "border-primary/15 bg-card",
-  person: "border-primary/20 bg-primary/10",
+  schola: "border-l-[3px] border-l-primary bg-card",
+  person: "border-ornament/30 bg-ornament-soft",
 } as const;
 
 /** One message of a saved conversation: who wrote it, when, and the text. */
@@ -274,7 +280,7 @@ export function ChatMessage({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("rounded-lg border px-4 py-3 text-sm", CHAT_TONE[tone])}>
+    <div className={cn("motion-rise rounded-lg border px-4 py-3 text-sm", CHAT_TONE[tone])}>
       <p className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold text-primary">{author}</span>
         {meta && <span className="text-xs text-muted-foreground">{meta}</span>}

@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AnswerBox } from "@/components/shared/answer-box";
+import { AskAi } from "@/components/shared/ask-ai";
 import { AskSchola } from "@/components/shared/ask-schola";
+import { Book, type BookPage } from "@/components/shared/book";
+import { Inline, Stack, Text, TextLink } from "@/components/shared/layout";
 import { PracticeButton } from "@/components/shared/practice-button";
 import { SubmitButton } from "@/components/shared/submit-button";
 import {
@@ -25,7 +28,9 @@ import {
   type PracticeQuestion,
   type PracticeView,
 } from "@/server/practice";
+import { tutorConversation, tutorSource } from "@/server/ai-tutor";
 import {
+  askAiPracticeAction,
   askScholaAction,
   endPracticeAction,
   requestHintAction,
@@ -51,6 +56,7 @@ export default async function PracticeSessionPage({
   const reviewId = param(query.result);
   const review = reviewId ? await getAnswerReview(user.id, sessionId, reviewId) : null;
   const page = `/student/practice/${practice.id}`;
+  const conversation = await tutorConversation(user.id, { kind: "practice", sessionId: practice.id });
   // The source shown in the side panel: the question on screen, if it has one.
   const source = review?.material ?? practice.question?.material ?? null;
 
@@ -73,11 +79,13 @@ export default async function PracticeSessionPage({
       />
       <Flash notice={param(query.notice)} error={param(query.error)} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[1.9fr_1fr]">
+      <Stack>
         {review ? (
           <ReviewCard review={review} finished={practice.finished} page={page} />
-        ) : practice.question ? (
-          <QuestionCard practice={practice} question={practice.question} />
+        ) : practice.question || practice.finished ? (
+          <Card>
+            <PracticeBook practice={practice} page={page} />
+          </Card>
         ) : (
           <SummaryCard practice={practice} page={page} />
         )}
@@ -112,8 +120,112 @@ export default async function PracticeSessionPage({
             </a>
           )}
         </Card>
-      </div>
+
+        <Card title="Ask AI">
+          <AskAi
+            action={askAiPracticeAction}
+            fields={{ sessionId: practice.id }}
+            initial={conversation.map(({ id, role, content }) => ({ id, role, content }))}
+            graded={false}
+            live={tutorSource() === "groq"}
+          />
+        </Card>
+      </Stack>
     </>
+  );
+}
+
+/**
+ * The session as a book: one page per question answered so far, then the
+ * open question (the next one is chosen from this answer, so it does not
+ * exist yet); when the session is over, the summary is the last page.
+ */
+function PracticeBook({ practice, page }: { practice: PracticeView; page: string }) {
+  const correct = practice.history.filter((item) => item.isCorrect).length;
+  const answered: BookPage[] = practice.history.map((item, index) => ({
+    id: item.attemptId,
+    label: `Question ${index + 1}`,
+    unfinished: false,
+    meta: (
+      <Pill tone={item.isCorrect ? "green" : "amber"}>
+        {item.isCorrect ? (item.tries === 1 ? "Correct" : "Correct on try 2") : "Not correct"}
+      </Pill>
+    ),
+    content: (
+      <Stack gap="sm">
+        <Text strong preserve>
+          {item.prompt}
+        </Text>
+        <Text tone="muted">
+          {item.hintsUsed} hint{item.hintsUsed === 1 ? "" : "s"} used
+        </Text>
+        <TextLink href={`${page}?result=${item.attemptId}`}>
+          Explanation<span className="sr-only"> for question {index + 1}</span>
+        </TextLink>
+      </Stack>
+    ),
+  }));
+  const open: BookPage[] = practice.question
+    ? [
+        {
+          id: `open-${practice.question.id}`,
+          label: `Question ${practice.number}`,
+          unfinished: true,
+          meta: (
+            <Pill>
+              Difficulty {practice.question.difficulty}/{MAX_DIFFICULTY}
+            </Pill>
+          ),
+          content: <QuestionPage practice={practice} question={practice.question} />,
+        },
+      ]
+    : [];
+  return (
+    <Book
+      cover={{
+        eyebrow: practice.courseTitle,
+        title: `Practice ${practice.concept.name}`,
+        details: [
+          { label: "Answered", value: String(practice.history.length) },
+          { label: "Correct", value: String(correct) },
+          { label: "Level", value: `${practice.level} of ${MAX_DIFFICULTY}` },
+        ],
+        note: "One question per page. The next question adapts to your answer.",
+      }}
+      initialPage={practice.history.length + 1}
+      end={
+        practice.finished
+          ? { title: "Practice complete", note: <SummaryNote practice={practice} /> }
+          : undefined
+      }
+      pages={[...answered, ...open]}
+    />
+  );
+}
+
+/** The end page of a finished session: totals and what to do next. */
+function SummaryNote({ practice }: { practice: PracticeView }) {
+  const correct = practice.history.filter((item) => item.isCorrect).length;
+  const hints = practice.history.reduce((sum, item) => sum + item.hintsUsed, 0);
+  return (
+    <Stack gap="sm">
+      <Text tone="muted">
+        {practice.history.length === 0
+          ? "This session was ended before a question was answered."
+          : `${correct} of ${practice.history.length} question${practice.history.length === 1 ? "" : "s"} correct · ${hints} hint${hints === 1 ? "" : "s"} used`}
+      </Text>
+      <Inline>
+        <PracticeButton
+          courseId={practice.courseId}
+          conceptId={practice.concept.id}
+          label="Practice this topic again"
+          variant="default"
+        />
+        <LinkButton href={`/student/courses/${practice.courseId}`} variant="outline">
+          Course overview
+        </LinkButton>
+      </Inline>
+    </Stack>
   );
 }
 
@@ -137,14 +249,12 @@ function SourceLink({
   );
 }
 
-function QuestionCard({ practice, question }: { practice: PracticeView; question: PracticeQuestion }) {
+/** The open question, on its page of the book. */
+function QuestionPage({ practice, question }: { practice: PracticeView; question: PracticeQuestion }) {
   const retry = question.tries > 0;
   return (
-    <Card>
+    <div>
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground">
-        <Pill className="mr-2 px-3 py-1">
-          Difficulty {question.difficulty}/{MAX_DIFFICULTY}
-        </Pill>
         <span>
           Question {practice.number} / {practice.total}
         </span>
@@ -160,12 +270,12 @@ function QuestionCard({ practice, question }: { practice: PracticeView; question
         The difficulty adapts to your answers: up after {UP_AFTER} correct in a row, down after{" "}
         {DOWN_AFTER} incorrect in a row. You are at level {practice.level} of {MAX_DIFFICULTY}.
       </p>
-      <h2 className="mt-4 mb-5 text-lg font-bold whitespace-pre-wrap">{question.prompt}</h2>
+      <p className="mt-4 mb-5 text-lg font-semibold whitespace-pre-wrap">{question.prompt}</p>
 
       {retry && question.lastFeedback && (
         <div
           role="status"
-          className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          className="mb-4 rounded-lg border border-warn-line bg-warn-soft px-4 py-3 text-sm text-warn-ink"
         >
           <p className="font-semibold">
             Try again: {MAX_TRIES - question.tries} more{" "}
@@ -256,7 +366,7 @@ function QuestionCard({ practice, question }: { practice: PracticeView; question
       <p className="mt-3 text-xs text-muted-foreground">
         Hints are approved by your instructor and never contain the answer.
       </p>
-    </Card>
+    </div>
   );
 }
 

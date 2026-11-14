@@ -42,12 +42,12 @@ export function AnswerBox({
         onChange={(event) => setText(event.target.value)}
         placeholder={placeholder}
         className={cn(
-          "w-full rounded-lg border border-input bg-card px-3.5 py-3 text-sm outline-none transition placeholder:text-muted-foreground/80 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 aria-invalid:border-red-500",
+          "w-full rounded-lg border border-input bg-card px-3.5 py-3 text-sm outline-none transition placeholder:text-muted-foreground/80 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 aria-invalid:border-destructive",
           mono && "font-mono"
         )}
       />
       <p id={`${name}-count`} className="mt-1.5 text-xs text-muted-foreground">
-        <span className={cn(over && "font-semibold text-red-800")} aria-live="polite">
+        <span className={cn(over && "font-semibold text-danger-ink")} aria-live="polite">
           {count} / {maxWords} words
         </span>
         {note && (

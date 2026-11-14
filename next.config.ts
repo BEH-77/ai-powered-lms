@@ -19,6 +19,12 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers }];
   },
   partialPrefetching: true,
+  // Campus photos (public/images/campus) are served as AVIF, else WebP, at
+  // the width they are shown at.
+  images: {
+    formats: ["image/avif", "image/webp"],
+    qualities: [75],
+  },
   experimental: {
     // Course materials can be up to 100 MB per file (FR-007). Uploads go
     // through a Server Action and pass the proxy, so both limits are raised.

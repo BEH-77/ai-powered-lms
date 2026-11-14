@@ -3,7 +3,8 @@ import { after, before, describe, it } from "node:test";
 import { db } from "@/lib/db";
 import { parseRoster } from "@/lib/roster";
 import { enrolledSections, enrollmentIn, teachesCourse } from "@/server/access";
-import { createCourse, importRoster } from "@/server/course-setup";
+import { createCourse, deleteCourse, importRoster, withStudentsMessage } from "@/server/course-setup";
+import { readStored, storeFile } from "@/lib/storage";
 import { getInstructorCourses } from "@/server/instructor-courses";
 import {
   AMINE,
@@ -112,5 +113,67 @@ describe("who can see which course (NFR-07, NFR-08)", () => {
       (await getInstructorCourses(hassan.id)).map((c) => c.code),
       ["ACC 2301"]
     );
+  });
+});
+
+describe("deleting a course", () => {
+  before(cleanUpTestData);
+  after(async () => {
+    await cleanUpTestData();
+    await disconnect();
+  });
+
+  async function emptyCourse(code: string) {
+    const leila = await demoUser(LEILA);
+    const created = await createCourse(leila.id, { code, title: "Delete me", term: "Fall 2026", sections: ["Section A"] });
+    assert.equal(created.ok, true);
+    if (!created.ok) throw new Error("course not created");
+    return { leila, courseId: created.courseId };
+  }
+
+  it("deletes the course with its contents and uploaded files once the code is typed", async () => {
+    const { leila, courseId } = await emptyCourse("ZZT 4001");
+    const section = await db.section.findFirstOrThrow({ where: { courseId } });
+    await db.concept.create({ data: { courseId, name: "Test concept", description: "", status: "PUBLISHED" } });
+    const storagePath = await storeFile(courseId, "pdf", new TextEncoder().encode("%PDF-1.4 test"));
+    await db.material.create({
+      data: { courseId, fileName: "test.pdf", mimeType: "application/pdf", sizeBytes: 13, storagePath, status: "PROCESSED" },
+    });
+    await db.assignment.create({ data: { courseId, sectionId: section.id, title: "Draft" } });
+
+    const result = await deleteCourse(leila.id, courseId, " zzt 4001 ");
+    assert.deepEqual(result, { ok: true, code: "ZZT 4001" });
+    assert.equal(await db.course.count({ where: { id: courseId } }), 0);
+    assert.equal(await db.section.count({ where: { courseId } }), 0);
+    assert.equal(await db.concept.count({ where: { courseId } }), 0);
+    assert.equal(await db.material.count({ where: { courseId } }), 0);
+    assert.equal(await db.assignment.count({ where: { courseId } }), 0);
+    await assert.rejects(readStored(storagePath), "the uploaded file is removed too");
+  });
+
+  it("refuses without the right code", async () => {
+    const { leila, courseId } = await emptyCourse("ZZT 4002");
+    const result = await deleteCourse(leila.id, courseId, "ZZT 4003");
+    assert.equal(result.ok, false);
+    assert.equal(await db.course.count({ where: { id: courseId } }), 1);
+  });
+
+  it("refuses a course with enrolled students, so their work is never lost", async () => {
+    const { leila, courseId } = await emptyCourse("ZZT 4004");
+    const section = await db.section.findFirstOrThrow({ where: { courseId } });
+    const rows = parseRoster(`email,name\nstudent.del${TEST_EMAIL_DOMAIN},Del Student`).rows;
+    await importRoster(courseId, section.id, rows);
+    assert.equal(await db.enrollment.count({ where: { sectionId: section.id } }), 1);
+    const result = await deleteCourse(leila.id, courseId, "ZZT 4004");
+    assert.deepEqual(result, { ok: false, error: withStudentsMessage(1) });
+    assert.equal(await db.course.count({ where: { id: courseId } }), 1);
+  });
+
+  it("refuses an instructor who does not teach the course (NFR-08)", async () => {
+    const { courseId } = await emptyCourse("ZZT 4005");
+    const hassan = await demoUser(HASSAN);
+    const result = await deleteCourse(hassan.id, courseId, "ZZT 4005");
+    assert.deepEqual(result, { ok: false, error: "Course not found." });
+    assert.equal(await db.course.count({ where: { id: courseId } }), 1);
   });
 });
