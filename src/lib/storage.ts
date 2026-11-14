@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 // Local file storage for uploaded course materials (v1). Files live under
@@ -33,6 +33,11 @@ export async function storeFileAt(relativePath: string, bytes: Uint8Array) {
   const absolute = resolveInside(relativePath);
   await mkdir(/* turbopackIgnore: true */ path.dirname(absolute), { recursive: true });
   await writeFile(/* turbopackIgnore: true */ absolute, bytes);
+}
+
+/** Deletes a stored file; a file that is already gone is not an error. */
+export async function removeStored(relativePath: string): Promise<void> {
+  await rm(/* turbopackIgnore: true */ resolveInside(relativePath), { force: true });
 }
 
 export async function readStored(relativePath: string): Promise<Buffer> {

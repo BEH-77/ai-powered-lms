@@ -8,6 +8,7 @@ import { parseRoster, sameSectionName } from "@/lib/roster";
 import {
   cleanSectionNames,
   createCourse,
+  deleteCourse,
   importRoster,
   rosterSummary,
   validateCourseInput,
@@ -79,4 +80,13 @@ export async function importRosterAction(formData: FormData) {
       error: problems.length > 0 ? `Skipped ${problems.length}: ${shown}${more}` : undefined,
     })
   );
+}
+
+/** Deletes a course the instructor teaches (no enrolled students; code typed to confirm). */
+export async function deleteCourseAction(formData: FormData) {
+  const courseId = field(formData, "courseId");
+  const user = await requireCourseInstructor(courseId);
+  const result = await deleteCourse(user.id, courseId, field(formData, "confirm"));
+  if (!result.ok) redirect(withFlash(`/instructor/courses/${courseId}`, { error: result.error }));
+  redirect(withFlash("/instructor/courses", { notice: `${result.code} deleted.` }));
 }

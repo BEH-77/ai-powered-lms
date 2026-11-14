@@ -5,8 +5,8 @@ import { CourseTabs } from "@/components/shared/course-tabs";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Card, Field, Flash, PageHeader, Pill, inputClass } from "@/components/shared/ui";
 import { requireCourseInstructor } from "@/lib/authz";
-import { getCourseSetup } from "@/server/course-setup";
-import { addSectionAction, importRosterAction } from "../actions";
+import { getCourseSetup, withStudentsMessage } from "@/server/course-setup";
+import { addSectionAction, deleteCourseAction, importRosterAction } from "../actions";
 
 export const metadata: Metadata = { title: "Course setup · Schola" };
 
@@ -126,6 +126,34 @@ export default async function CourseSetupPage({
               </Field>
               <SubmitButton variant="outline">Add</SubmitButton>
             </form>
+          </Card>
+
+          <Card title="Delete this course">
+            {total > 0 ? (
+              <p className="text-sm text-muted-foreground">{withStudentsMessage(total)}</p>
+            ) : (
+              <form action={deleteCourseAction} className="space-y-4">
+                <input type="hidden" name="courseId" value={course.id} />
+                <p className="text-sm text-muted-foreground">
+                  Removes {course.code} with its sections, materials, concepts, questions, assessments
+                  and assignments. This cannot be undone.
+                </p>
+                <Field label={`Type ${course.code} to confirm`} htmlFor="confirm">
+                  <input
+                    id="confirm"
+                    name="confirm"
+                    required
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={40}
+                    className={inputClass}
+                  />
+                </Field>
+                <SubmitButton variant="destructive" pendingLabel="Deleting…">
+                  Delete course
+                </SubmitButton>
+              </form>
+            )}
           </Card>
         </div>
       </div>
