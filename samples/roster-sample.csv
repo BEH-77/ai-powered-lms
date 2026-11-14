@@ -1,0 +1,9 @@
+email,name,section
+amine.tazi@schola.test,Amine Tazi,A
+sara.idrissi@schola.test,Sara Idrissi,A
+omar.chraibi@schola.test,Omar Chraibi,A
+nadia.berrada@schola.test,Nadia Berrada,B
+new.student1@schola.test,Tarik Mansouri,A
+new.student2@schola.test,Kenza Belhaj,B
+leila.benali@schola.test,Dr. Leila Benali,A
+not-an-email,Broken Row,A

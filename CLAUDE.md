@@ -54,7 +54,16 @@ in the matching GitHub issue.
   (FR-014, FR-025).
 
 ## Tech stack
-TODO — to be decided by the team (GitHub issue #1).
+| Layer | Choice |
+|-------|--------|
+| Language | TypeScript |
+| Framework | Next.js (App Router) — front-end and back-end in one app |
+| Styling | Tailwind CSS + shadcn/ui |
+| Database | PostgreSQL (local, database `schola`) |
+| Database access | Prisma — schema in `prisma/schema.prisma` |
+| Sign-in and roles | Auth.js — roles: student, instructor |
+| AI | Anthropic API, called only from server code; key in `.env` (simulated in v1) |
+| File uploads | Local storage in v1 |
 
 ## Workflow
 - Repository: https://github.com/Harpouun/schola (private)
@@ -63,3 +72,5 @@ TODO — to be decided by the team (GitHub issue #1).
   `feature/wf-01-sign-in`, then open a pull request.
 - Reference the issue in commits and PRs, e.g. "Closes #2".
 - Ask before deleting files or running commands that change many files.
+- Never read, print or edit .env. Ask me to check or change values in it.
+- Before each command, explain in one plain-English sentence what it does, what it changes (files, database, packages) and whether it can be undone.

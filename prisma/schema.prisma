@@ -1,0 +1,877 @@
+// Schola data model. Grows one phase at a time; see PROGRESS.md.
+// Ratings (Strong / Okay / Weak), percentages and "current" mastery are
+// always calculated from these tables, never stored (NFR-18, third normal form).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Users and roles (FR-001, FR-002) ───────────────────────────────────────
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+}
+
+/// A person who may sign in. Only users that already exist here can sign in;
+/// their role comes from this record, never from the sign-in form.
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String
+  role           Role
+  emailVerified  DateTime?
+  image          String?
+  /// Opt-in for the 48-hour assessment reminders (FR-033).
+  remindersOptIn Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  accounts           Account[]
+  teaching           CourseInstructor[]
+  enrollments        Enrollment[]
+  masteryRecords     MasteryRecord[]
+  notifications      Notification[]
+  uploads            Material[]
+  reviewed           Question[]
+  sessions           PracticeSession[]
+  assessmentScores   AssessmentScore[]
+  assessmentFeedback AssessmentFeedback[]
+  hintUsages         HintUsage[]
+  reviewedInsights   Insight[]
+  assignedPractice   AssignedPractice[]   @relation("AssignedTo")
+  practiceAssigned   AssignedPractice[]   @relation("AssignedBy")
+  assignmentsCreated Assignment[]         @relation("AssignmentCreatedBy")
+  criteriaMessages   CriteriaMessage[]
+  submissions        Submission[]
+  gradesApproved     Grade[]              @relation("GradeApprovedBy")
+  gradesReleased     Grade[]              @relation("GradeReleasedBy")
+  feedbackApproved   Feedback[]           @relation("FeedbackApprovedBy")
+  rubricsApproved    Assignment[]         @relation("RubricApprovedBy")
+  courseChat         CourseChatMessage[]
+}
+
+// ─── Auth.js tables ─────────────────────────────────────────────────────────
+
+/// Links a user to an external sign-in provider (e.g. university SSO later).
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+/// One-time sign-in links. Auth.js stores only a hash of the token.
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// ─── Courses (FR-004, FR-005) ───────────────────────────────────────────────
+
+model Course {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  title     String
+  term      String
+  createdAt DateTime @default(now())
+
+  instructors CourseInstructor[]
+  sections    Section[]
+  concepts    Concept[]
+  assessments Assessment[]
+  materials   Material[]
+  questions   Question[]
+  sessions    PracticeSession[]
+  insights    Insight[]
+  assigned    AssignedPractice[]
+  assignments Assignment[]
+  chat        CourseChatMessage[]
+}
+
+/// Which instructors may manage a course (NFR-08).
+model CourseInstructor {
+  courseId String
+  userId   String
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([userId])
+}
+
+model Section {
+  id                 String @id @default(cuid())
+  courseId           String
+  name               String
+  /// The instructor is alerted when more than this percentage of the section
+  /// is Weak on a concept (FR-039).
+  weakAlertThreshold Int    @default(40)
+
+  course      Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrollments Enrollment[]
+  assessments Assessment[]
+  assigned    AssignedPractice[]
+  assignments Assignment[]
+
+  @@unique([courseId, name])
+}
+
+/// A student taking a section of a course.
+model Enrollment {
+  sectionId  String
+  userId     String
+  enrolledAt DateTime @default(now())
+
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([sectionId, userId])
+  @@index([userId])
+}
+
+// ─── Concepts and mastery (FR-011, FR-028) ──────────────────────────────────
+
+enum ConceptStatus {
+  PROPOSED
+  PUBLISHED
+}
+
+/// A learning concept of a course. Students only ever see PUBLISHED concepts.
+model Concept {
+  id          String        @id @default(cuid())
+  courseId    String
+  name        String
+  description String        @default("")
+  /// Marked by the instructor as especially important (FR-011).
+  emphasized  Boolean       @default(false)
+  status      ConceptStatus @default(PROPOSED)
+  createdAt   DateTime      @default(now())
+
+  course              Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  masteryRecords      MasteryRecord[]
+  assessmentQuestions AssessmentQuestion[]
+  sources             ConceptSource[]
+  questions           Question[]
+  sessions            SessionConcept[]
+  assessmentFeedback  AssessmentFeedback[]
+  insights            Insight[]
+  assigned            AssignedPractice[]
+  assignments         AssignmentConcept[]
+  assignmentQuestions AssignmentQuestion[]
+  chatMessages        CourseChatMessage[]
+
+  @@unique([courseId, name])
+}
+
+enum MasterySource {
+  BASELINE
+  PRACTICE
+  CHECK
+  ASSESSMENT
+}
+
+/// Append-only history of a student's mastery of a concept (0–100).
+/// The current mastery is the most recent row (FR-028, FR-029).
+model MasteryRecord {
+  id         String        @id @default(cuid())
+  studentId  String
+  conceptId  String
+  value      Int
+  source     MasterySource
+  recordedAt DateTime      @default(now())
+
+  student User    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  concept Concept @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, conceptId, recordedAt])
+}
+
+// ─── Assessments: quizzes and exams taken outside Schola (FR-003, FR-019) ───
+
+model Assessment {
+  id          String    @id @default(cuid())
+  courseId    String
+  sectionId   String
+  title       String
+  scheduledAt DateTime
+  /// Set when the instructor releases the results to students.
+  releasedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  course    Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  section   Section              @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  questions AssessmentQuestion[]
+  feedback  AssessmentFeedback[]
+
+  @@index([sectionId, scheduledAt])
+}
+
+/// One question of an assessment, mapped to the concept it tests (FR-019).
+model AssessmentQuestion {
+  id           String  @id @default(cuid())
+  assessmentId String
+  position     Int
+  label        String
+  maxPoints    Float
+  conceptId    String?
+
+  assessment Assessment        @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  concept    Concept?          @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+  scores     AssessmentScore[]
+
+  @@unique([assessmentId, label])
+}
+
+/// Points one student earned on one assessment question (imported from CSV, FR-019).
+model AssessmentScore {
+  questionId String
+  studentId  String
+  points     Float
+
+  question AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  student  User               @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, studentId])
+  @@index([studentId])
+}
+
+/// Why a student lost points on a concept in an assessment (FR-020). Written
+/// when the instructor releases the results.
+model AssessmentFeedback {
+  assessmentId String
+  studentId    String
+  conceptId    String
+  reason       String
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  concept    Concept    @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+
+  @@id([assessmentId, studentId, conceptId])
+}
+
+// ─── Notifications (FR-033) ─────────────────────────────────────────────────
+
+/// In-app notification. v1 has no email delivery; reminders are created the
+/// first time the student opens Schola inside the 48-hour window.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  kind      String
+  /// Id of the thing the notification is about (e.g. an assessment).
+  refId     String
+  title     String
+  body      String
+  href      String
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, refId])
+}
+
+// ─── Course materials and where concepts appear in them (FR-007–FR-009) ─────
+
+enum MaterialStatus {
+  QUEUED
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+/// An uploaded teaching resource (PDF, PPTX or DOCX). The file itself lives
+/// in the upload folder; storagePath is relative to it.
+model Material {
+  id           String         @id @default(cuid())
+  courseId     String
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  storagePath  String
+  /// Optional module or week label, e.g. "Week 7" (FR-008).
+  module       String?
+  /// Pages or slides, when it could be determined.
+  pageCount    Int?
+  status       MaterialStatus @default(QUEUED)
+  uploadedById String?
+  createdAt    DateTime       @default(now())
+
+  course      Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  uploadedBy  User?                @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  sources     ConceptSource[]
+  questions   Question[]
+  assignments AssignmentMaterial[]
+
+  @@index([courseId])
+}
+
+/// "Concept X is covered on pages 4–9 of file Y" (FR-009, FR-014).
+model ConceptSource {
+  id         String @id @default(cuid())
+  conceptId  String
+  materialId String
+  pageStart  Int
+  pageEnd    Int
+
+  concept  Concept  @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  material Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([conceptId, materialId, pageStart])
+  @@index([materialId])
+}
+
+// ─── Practice questions and hints (FR-012–FR-015, FR-022) ───────────────────
+
+enum QuestionType {
+  MCQ
+  SHORT
+  EXPLANATION
+  CODE
+}
+
+enum ReviewStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+}
+
+enum Origin {
+  AI
+  INSTRUCTOR
+}
+
+/// A practice question. Students only ever get APPROVED questions (FR-015).
+model Question {
+  id           String       @id @default(cuid())
+  courseId     String
+  conceptId    String
+  type         QuestionType
+  /// 1 (easiest) to 3 (hardest).
+  difficulty   Int
+  prompt       String
+  /// What a correct answer contains; for MCQ the correct option is flagged instead.
+  modelAnswer  String       @default("")
+  /// Shown to the student after an attempt (FR-023).
+  explanation  String       @default("")
+  /// Where in the course material the question comes from (FR-014).
+  materialId   String?
+  sourcePage   Int?
+  origin       Origin       @default(AI)
+  status       ReviewStatus @default(PROPOSED)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  course     Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  concept    Concept           @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  material   Material?         @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  reviewedBy User?             @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  options    QuestionOption[]
+  hints      Hint[]
+  attempts   Attempt[]
+  checkSlots SessionConcept[]
+  evidenceIn InsightEvidence[]
+
+  @@index([courseId, status])
+  @@index([conceptId, status, difficulty])
+}
+
+model QuestionOption {
+  id         String  @id @default(cuid())
+  questionId String
+  position   Int
+  text       String
+  isCorrect  Boolean @default(false)
+
+  question Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  chosenIn Attempt[]
+
+  @@unique([questionId, position])
+}
+
+/// A guiding hint. Students only ever see APPROVED hints (FR-022).
+model Hint {
+  id                   String       @id @default(cuid())
+  questionId           String?
+  /// Set instead of questionId for a hint on an assignment question (FR-022).
+  assignmentQuestionId String?
+  position             Int
+  text                 String
+  status               ReviewStatus @default(PROPOSED)
+
+  question           Question?           @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  assignmentQuestion AssignmentQuestion? @relation(fields: [assignmentQuestionId], references: [id], onDelete: Cascade)
+  usages             HintUsage[]
+
+  @@index([questionId])
+  @@index([assignmentQuestionId])
+}
+
+/// A hint a student asked for (FR-022, FR-059). Private to the student and
+/// to the instructors of the course.
+model HintUsage {
+  id        String   @id @default(cuid())
+  studentId String
+  hintId    String
+  /// The practice session it was used in; empty for hints on an assignment.
+  sessionId String?
+  createdAt DateTime @default(now())
+
+  student User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  hint    Hint             @relation(fields: [hintId], references: [id], onDelete: Cascade)
+  session PracticeSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, createdAt])
+  @@index([sessionId])
+}
+
+// ─── Practice and understanding-check sessions (FR-016–FR-018, FR-027) ──────
+
+enum SessionKind {
+  PRACTICE
+  CHECK
+}
+
+/// One sitting of a student: adaptive practice on a concept, or an
+/// understanding check over several concepts. Private to the student (NFR-07).
+model PracticeSession {
+  id        String      @id @default(cuid())
+  studentId String
+  courseId  String
+  kind      SessionKind
+  startedAt DateTime    @default(now())
+  endedAt   DateTime?
+
+  student  User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course   Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  concepts SessionConcept[]
+  attempts Attempt[]
+  hintUses HintUsage[]
+
+  @@index([studentId, startedAt])
+}
+
+/// A concept covered by a session. For an understanding check it also fixes
+/// the free-text question the student is asked about that concept (FR-017).
+model SessionConcept {
+  sessionId  String
+  conceptId  String
+  position   Int
+  questionId String?
+
+  session  PracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  concept  Concept         @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  question Question?       @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@id([sessionId, conceptId])
+}
+
+/// One evaluated answer. The Strong / Okay / Weak rating is derived from score.
+model Attempt {
+  id               String   @id @default(cuid())
+  sessionId        String
+  questionId       String
+  answerText       String
+  selectedOptionId String?
+  isCorrect        Boolean
+  /// 0–100 quality of the answer as evaluated.
+  score            Int
+  /// Short explanation shown to the student (FR-018, FR-023).
+  feedback         String
+  /// Difficulty level the question was asked at (1–3).
+  difficulty       Int
+  createdAt        DateTime @default(now())
+
+  session        PracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question       Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOption QuestionOption? @relation(fields: [selectedOptionId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt])
+  @@index([questionId])
+}
+
+// ─── Class insights (FR-036–FR-038, FR-061) ─────────────────────────────────
+
+enum InsightStatus {
+  PROPOSED
+  ACCEPTED
+  DISMISSED
+}
+
+/// A recurring misconception proposed by the AI for one concept of a course.
+/// It stays a proposal until an instructor accepts or dismisses it (FR-037).
+/// `affected` and `answered` are the counts at the time it was (re)generated.
+model Insight {
+  id           String        @id @default(cuid())
+  courseId     String
+  conceptId    String
+  title        String
+  /// What the students typically answer, e.g. the most common incorrect response.
+  detail       String
+  /// Students with at least one incorrect response on the concept.
+  affected     Int
+  /// Students with any response on the concept.
+  answered     Int
+  status       InsightStatus @default(PROPOSED)
+  /// The instructor's annotation (FR-037).
+  note         String        @default("")
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  course     Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  concept    Concept           @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  reviewedBy User?             @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  evidence   InsightEvidence[]
+
+  @@unique([courseId, conceptId])
+}
+
+/// An anonymized excerpt of a student response behind an insight, with the
+/// question it answers (FR-036, FR-038). It never stores who wrote it.
+model InsightEvidence {
+  id         String  @id @default(cuid())
+  insightId  String
+  position   Int
+  excerpt    String
+  questionId String?
+
+  insight  Insight   @relation(fields: [insightId], references: [id], onDelete: Cascade)
+  question Question? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@unique([insightId, position])
+}
+
+// ─── Practice and feedback given by an instructor (FR-041) ──────────────────
+
+/// A concept practice set and / or a feedback note an instructor gives to one
+/// student or to a whole section. Exactly one of sectionId and studentId is
+/// set. Whether a student has done the practice is derived from their
+/// practice sessions, never stored.
+model AssignedPractice {
+  id           String   @id @default(cuid())
+  courseId     String
+  /// The concept to practise; empty for a feedback note on its own.
+  conceptId    String?
+  sectionId    String?
+  studentId    String?
+  note         String   @default("")
+  assignedById String?
+  createdAt    DateTime @default(now())
+
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  concept    Concept? @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  section    Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  student    User?    @relation("AssignedTo", fields: [studentId], references: [id], onDelete: Cascade)
+  assignedBy User?    @relation("AssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([studentId])
+  @@index([sectionId])
+  @@index([courseId, createdAt])
+}
+
+// ─── Assignments set and graded inside Schola (FR-043, FR-044) ──────────────
+
+enum AssignmentStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AssignmentQuestionType {
+  WRITTEN
+  SHORT
+  CODE
+}
+
+/// A task for one section of a course. Students only ever see PUBLISHED
+/// assignments. Whether it is open or closed is derived from dueAt.
+model Assignment {
+  id                 String           @id @default(cuid())
+  courseId           String
+  sectionId          String
+  title              String
+  instructions       String           @default("")
+  /// A draft may still have no deadline; a published assignment always has one.
+  dueAt              DateTime?
+  status             AssignmentStatus @default(DRAFT)
+  publishedAt        DateTime?
+  createdById        String?
+  /// Set when an instructor approves the grading rubric (FR-046).
+  rubricApprovedAt   DateTime?
+  rubricApprovedById String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  course           Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  section          Section              @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  createdBy        User?                @relation("AssignmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  rubricApprovedBy User?                @relation("RubricApprovedBy", fields: [rubricApprovedById], references: [id], onDelete: SetNull)
+  criteriaMessages CriteriaMessage[]
+  rubric           RubricCriterion[]
+  submissions      Submission[]
+  questions        AssignmentQuestion[]
+  materials        AssignmentMaterial[]
+  concepts         AssignmentConcept[]
+
+  @@index([courseId, createdAt])
+  @@index([sectionId, dueAt])
+}
+
+model AssignmentQuestion {
+  id           String                 @id @default(cuid())
+  assignmentId String
+  position     Int
+  type         AssignmentQuestionType @default(WRITTEN)
+  prompt       String
+  maxPoints    Float
+  /// The concept this question tests, for the class statistics (FR-056). Optional.
+  conceptId    String?
+
+  assignment Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  concept    Concept?           @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+  hints      Hint[]
+  answers    SubmissionAnswer[]
+  gradeItems GradeItem[]
+
+  @@index([assignmentId, position])
+}
+
+/// A course resource students may use for the assignment (FR-044).
+model AssignmentMaterial {
+  assignmentId String
+  materialId   String
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  material   Material   @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@id([assignmentId, materialId])
+}
+
+/// A concept the assignment is about (FR-044).
+model AssignmentConcept {
+  assignmentId String
+  conceptId    String
+  /// A correct answer must show this concept (approved with the rubric, FR-046).
+  required     Boolean @default(false)
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  concept    Concept    @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+
+  @@id([assignmentId, conceptId])
+}
+
+// ─── Grading criteria: saved authoring chat and approved rubric (FR-045–047) ─
+
+enum CriteriaAuthor {
+  SCHOLA
+  INSTRUCTOR
+}
+
+/// One message of the grading-criteria conversation of an assignment. Rows are
+/// only ever added, one write per message (NFR-13), and kept for later
+/// review (FR-047). `seq` gives the order.
+model CriteriaMessage {
+  id           String         @id @default(cuid())
+  seq          Int            @unique @default(autoincrement())
+  assignmentId String
+  author       CriteriaAuthor
+  /// The instructor who wrote it; empty for Schola's questions.
+  authorId     String?
+  text         String
+  createdAt    DateTime       @default(now())
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  writtenBy  User?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([assignmentId, seq])
+}
+
+/// One weighted criterion of the instructor-approved rubric (FR-046).
+model RubricCriterion {
+  id           String @id @default(cuid())
+  assignmentId String
+  position     Int
+  name         String
+  description  String @default("")
+  /// Percent of the grade; the criteria of an assignment add up to 100.
+  weight       Int
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId, position])
+}
+
+// ─── Student submissions (FR-048) ───────────────────────────────────────────
+
+/// One student's work on an assignment. It can be saved and changed until the
+/// deadline; submittedAt is set when the student submits it. Only the student
+/// and the instructors of the course ever read it.
+model Submission {
+  id           String    @id @default(cuid())
+  assignmentId String
+  studentId    String
+  /// Empty while it is only a saved draft.
+  submittedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  assignment Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User               @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers    SubmissionAnswer[]
+  grade      Grade?
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+}
+
+model SubmissionAnswer {
+  submissionId String
+  questionId   String
+  text         String
+
+  submission Submission         @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   AssignmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([submissionId, questionId])
+}
+
+// ─── Draft corrections and approved grades (FR-049–FR-053) ──────────────────
+
+enum GradeStatus {
+  DRAFT
+  APPROVED
+}
+
+/// The correction of one submission. It starts as an AI draft and only an
+/// instructor can approve it; nothing here is shown to a student before it is
+/// approved and released (FR-054, NFR-17).
+model Grade {
+  id           String      @id @default(cuid())
+  submissionId String      @unique
+  status       GradeStatus @default(DRAFT)
+  generatedAt  DateTime    @default(now())
+  approvedAt   DateTime?
+  approvedById String?
+  /// Set when the instructor releases the approved grade to the student
+  /// (FR-055). The database refuses a release time on a grade that is not
+  /// approved (check constraint "Grade_released_only_when_approved", NFR-17).
+  releasedAt   DateTime?
+  releasedById String?
+
+  submission Submission  @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  approvedBy User?       @relation("GradeApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  releasedBy User?       @relation("GradeReleasedBy", fields: [releasedById], references: [id], onDelete: SetNull)
+  items      GradeItem[]
+}
+
+/// The correction of one answer. The ai* fields are written once when the
+/// draft is generated and never changed afterwards; the instructor's decision
+/// is stored next to them in the final* fields (FR-053).
+model GradeItem {
+  gradeId      String
+  questionId   String
+  aiPoints     Float
+  aiComment    String
+  /// Why the AI proposed this, naming the rubric criterion (FR-050).
+  rationale    String
+  /// The passage of the student's answer the rationale is about (FR-050).
+  excerpt      String  @default("")
+  finalPoints  Float?
+  finalComment String?
+  /// A concise summary of the answer, once the instructor asked for one (FR-051).
+  summary      String?
+
+  grade    Grade              @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  question AssignmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  feedback Feedback?
+
+  @@id([gradeId, questionId])
+}
+
+// ─── Student-specific feedback with its evidence (FR-063, FR-064) ───────────
+
+enum FeedbackStatus {
+  DRAFT
+  APPROVED
+}
+
+/// Feedback for one student on one answer, drafted by the AI about the line or
+/// passage its correction rests on (GradeItem.excerpt, FR-063 — not copied
+/// here, NFR-18). The instructor edits and approves it; it reaches the
+/// student only when it is approved and released (FR-054). The database
+/// refuses a release time on feedback that is not approved (check constraint
+/// "Feedback_released_only_when_approved", NFR-17).
+model Feedback {
+  gradeId      String
+  questionId   String
+  /// The kind of issue, used to group the review queue (e.g. "Missing base case").
+  category     String
+  /// The AI's draft, written once and never changed.
+  aiText       String
+  /// The text the instructor saved or approved (FR-064); null until then.
+  finalText    String?
+  status       FeedbackStatus @default(DRAFT)
+  approvedAt   DateTime?
+  approvedById String?
+  releasedAt   DateTime?
+
+  item       GradeItem @relation(fields: [gradeId, questionId], references: [gradeId, questionId], onDelete: Cascade)
+  approvedBy User?     @relation("FeedbackApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@id([gradeId, questionId])
+}
+
+// ─── Course chat (WF-17: FR-060) ────────────────────────────────────────────
+
+/// One message of an instructor's conversation with Schola about one course.
+/// Append-only and ordered by `seq`. Each instructor of a course has their own
+/// conversation. Schola's answers are built from the course's saved statistics
+/// and evidence; they never name a student.
+model CourseChatMessage {
+  id        String         @id @default(cuid())
+  seq       Int            @unique @default(autoincrement())
+  courseId  String
+  /// The instructor whose conversation this message belongs to.
+  userId    String
+  author    CriteriaAuthor
+  text      String
+  /// Schola's answers only: the finding in one line, shown first.
+  headline  String?
+  /// Schola's answers only: a link to the evidence behind the answer.
+  linkLabel String?
+  linkHref  String?
+  /// The concept the answer was about, so a follow-up can refer to it.
+  conceptId String?
+  createdAt DateTime       @default(now())
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  concept Concept? @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+
+  @@index([courseId, userId, seq])
+}
