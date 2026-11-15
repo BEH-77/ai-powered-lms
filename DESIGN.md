@@ -11,7 +11,7 @@ Routes, data, wireframe content and functionality unchanged. CSS-only motion
 |------|-------|
 | 0. Skill inventory | Done, plan approved |
 | 1. Design audit | Done: critique below, proposals approved |
-| 2. Refined design system | Not started |
+| 2. Refined design system | Done (tokens, motion, shared components; see "Design system v3") |
 | 3. Showcase (landing, sign-in, both homes) | Not started |
 | 4. Roll-out by group | Not started |
 
@@ -49,6 +49,61 @@ because the app has no toasts, drawers or command menu.
 9 pages × cedar/winter × light/dark at 1366, plus 360. Note: full-page
 screenshots show the fixed background only behind the first screen; that is
 how Playwright stitches a `position: fixed` layer, not a bug.
+
+### Design system v3 (Step 2), all in `src/app/globals.css` unless named
+
+- **Type:** `--app-font-heading` for every `<h1>` and `.display-title`, sentence
+  case, `--title-weight` (Fraunces 520 / Instrument Serif 400), h2 at
+  `--heading-weight`. Utilities: `text-display` (hero, fluid 2.6–4.6rem),
+  `text-title` (page h1, 1.9–2.6rem), `text-section` (h2, 1.375rem),
+  `text-numeral` + `numeral` (key number in the serif), `eyebrow` (small
+  label, sentence case, ornament ink). Archivo removed from `layout.tsx`.
+- **Numbers:** `tabular-nums lining-nums` on `table, dd, input[type=number],
+  [role=meter], .num`; `Pill`, `CountList`, `WeightRow` use `.num`.
+- **Spacing names** (Tailwind `--spacing-*`): `tight` 0.5, `stack` 1, `sheet`
+  1.5, `block` 1.75, `section` 3 rem (e.g. `mb-block`, `p-sheet`).
+- **Radius:** Cedar `--radius` 0.7 → 0.5rem (sheets `rounded-xl` = 0.7rem);
+  Winter unchanged 0.3rem.
+- **Glass:** lit rim through `--tw-inset-shadow` (`--glass-light`,
+  `--glass-shade`), `-webkit-` prefix, solid fallback for
+  `prefers-reduced-transparency` and for no `backdrop-filter`.
+- **Campus visibility:** `--overlay` 40 → 30 % (light), 60 → 50 % (dark);
+  glass raised to the computed minimum that keeps every text at 4.5:1 over the
+  photo extremes (`tests/contrast.test.ts`, 34/34): card 86 / 81 / 91 / 81 %,
+  shell 74 / 59 / 82 / 69 % (cedar light, cedar dark, winter light, winter dark).
+- **Motion tokens** (one set, Winter's separate set removed):
+  `--motion-dur-instant 100 / quick 160 / base 200 / slow 320 / fill 600 /
+  turn 640 ms`, `--motion-stagger 40ms`, `--motion-ease-enter
+  (0.16,1,0.3,1)`, `-exit (0.55,0,0.75,0.2)`, `-move (0.65,0,0.35,1)`.
+  Tailwind's `ease-out/in/in-out` and default transition map to them; old
+  `--motion-ease/rise/grow/reveal/step` are aliases.
+- **Page transitions:** `src/components/layout/page-transition.tsx` (React
+  `<ViewTransition enter="page-enter" exit="page-exit" default="none">`),
+  rendered by `src/app/template.tsx`, `src/app/student/template.tsx`,
+  `src/app/instructor/template.tsx`. Old page: fade + 4 px up, 160 ms exit;
+  new: fade + 8 px up, 200 ms enter. Form posts on the same page never animate.
+- **Entry / scroll:** `.motion-stagger` lists (40 ms steps, max 6); `.reveal`
+  (every `Card`) rises in with `animation-timeline: view()` when supported.
+  The old "every block of #main on load" stagger was removed (the page
+  transition covers navigation; the first screen paints at once, better LCP).
+- **Hover / press:** `.motion-lift` = 1 px lift + shadow on its own `::after`
+  layer (opacity only), press `scale .985`; buttons transition colours and
+  `scale` only (no `transition-all`), press `scale .98`; global
+  `:focus-visible` outline 2 px `--ring`, offset 2 px.
+- **Reduced motion (tiered):** no travel, scale or scroll-driven motion;
+  fades of 100–160 ms; page change = fade; focus and colour kept.
+- **Book:** whole turns ease in-out (cubic), released drags ease out;
+  durations from the tokens; page lifts `translateZ` up to 18 px mid-turn;
+  cast shadow (`.book-shade`) peaks just after lift-off and before landing;
+  fold light (`.book-fold`): dark crease, highlight across the curve;
+  `will-change` only while turning.
+- **Shared components:** `PageHeader` / welcome banner: serif `text-title`,
+  ornament line removed; `Card`: `rounded-xl`, `text-section`, `.reveal`;
+  `Pill`: no outline; `Meter`: 6 px, solid primary; `Row` / `RowLink`:
+  ruled ledger lines (current row: tint + 3 px bar); `Panel` plain = ruled
+  section, not a box; `EmptyState`: quiet left-aligned note; inputs `rounded-md`.
+- **Screenshots:** `scripts/design-shots.ts` turns `.reveal` off for
+  full-page captures only (they do not scroll).
 
 ### Audit (Step 1), main findings
 

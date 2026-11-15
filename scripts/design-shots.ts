@@ -100,7 +100,12 @@ async function main() {
             await page.waitForTimeout(1500);
             const name = `${key}--${theme}-${mode}--${width}`;
             await page.screenshot({ path: path.join(SHOTS!, `${name}.png`) });
-            if (full) await page.screenshot({ path: path.join(SHOTS!, `${name}--full.png`), fullPage: true });
+            if (full) {
+              // Scroll-driven reveals (.reveal) keep sections below the fold hidden
+              // until scrolled to; a full-page capture does not scroll, so show them.
+              await page.addStyleTag({ content: ".reveal { animation: none !important; }" });
+              await page.screenshot({ path: path.join(SHOTS!, `${name}--full.png`), fullPage: true });
+            }
             console.log(`saved ${name}`);
             await context.close();
           }

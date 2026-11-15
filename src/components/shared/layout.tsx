@@ -141,13 +141,15 @@ export function Subheading({ divider, children }: { divider?: boolean; children:
   return <h3 className={cn("text-sm font-semibold", divider && "border-t pt-4")}>{children}</h3>;
 }
 
+// Design v3: a plain panel is a ruled section (a line above, no box), so
+// cards no longer hold boxes inside boxes; a tinted one is a soft field.
 const PANEL_TONE = {
-  plain: "",
-  tint: "border-primary/15 bg-primary/5",
-  dashed: "border-dashed",
+  plain: "border-t pt-4 first:border-t-0 first:pt-0",
+  tint: "rounded-lg bg-primary/5 px-4 py-3",
+  dashed: "rounded-lg border border-dashed px-4 py-3",
 } as const;
 
-/** A bordered box inside a card: one question, one message, one item with details. */
+/** One question, one message, one item with details, inside a card. */
 export function Panel({
   title,
   action,
@@ -160,7 +162,7 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("rounded-lg border px-4 py-3 text-sm", PANEL_TONE[tone])}>
+    <div className={cn("text-sm", PANEL_TONE[tone])}>
       {(title || action) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           {title && <h4 className="font-semibold">{title}</h4>}
@@ -216,7 +218,7 @@ export function CountList({ items }: { items: { label: string; count: number }[]
       {items.map((item) => (
         <div key={item.label} className="flex items-center justify-between gap-3 py-3 first:pt-0">
           <dt className="font-semibold">{item.label}</dt>
-          <dd className="min-w-16 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          <dd className="num min-w-12 text-right font-heading text-xl text-foreground">
             {item.count}
           </dd>
         </div>
@@ -306,7 +308,7 @@ export function WeightRow({
         <span className="font-semibold">{label}</span>
         {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
       </span>
-      <span className="shrink-0 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+      <span className="num shrink-0 text-sm font-semibold text-primary">
         {weight}%
       </span>
     </div>

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import {
-  Archivo,
   Fraunces,
   Geist_Mono,
   Instrument_Sans,
@@ -26,9 +25,9 @@ const instrumentSerif = Instrument_Serif({
 });
 const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"], preload: false });
 
-// Both themes: page titles and heroes in a heavy, slightly wide grotesque,
-// set in capitals at poster scale (after the "Show" reference).
-const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
+// Page titles and heroes use each theme's serif in sentence case (design v3);
+// the capital grotesque (Archivo) is no longer loaded. All fonts here are
+// under the SIL Open Font License 1.1 and self-hosted by next/font.
 
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
@@ -38,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  const fonts = [archivo, instrumentSans, fraunces, instrumentSerif, manrope, geistMono]
+  const fonts = [instrumentSans, fraunces, instrumentSerif, manrope, geistMono]
     .map((font) => font.variable)
     .join(" ");
   // suppressHydrationWarning: THEME_SCRIPT sets data-theme/data-mode on <html>
