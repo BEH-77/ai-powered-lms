@@ -1,5 +1,82 @@
 # Schola redesign — progress
 
+## Premium pass v3 (branch `feature/design-v3`, started 2026-11-15)
+
+Goal: a distinctive, editorial-academic look that does not read as AI-made.
+Routes, data, wireframe content and functionality unchanged. CSS-only motion
+(no `motion` package, user's decision 2026-11-15). Fonts self-hosted through
+`next/font`, licence must allow web use.
+
+| Step | State |
+|------|-------|
+| 0. Skill inventory | Done, plan approved |
+| 1. Design audit | Done: critique below, proposals approved |
+| 2. Refined design system | Not started |
+| 3. Showcase (landing, sign-in, both homes) | Not started |
+| 4. Roll-out by group | Not started |
+
+**Skills used** (`~/.claude/skills`): ui-libraries-no-ai-look (critique lens;
+restyle radius, colour, type; one standout moment per page), glassmorphism
+(edge light, depth, grain, fallbacks, limits), 60fps-animation (transform and
+opacity only; shadows via pseudo-element opacity), accessible-animation (tiered
+reduced motion), micro-interaction (100–250 ms, ease-out in, ease-in out),
+page-transition-animation (native View Transitions only, no FrozenRouter),
+svg-animation (optional). Skipped: gsap-web, lottie, ascii, all video skills,
+media-use, find-skills; specialist libraries (Sonner, Vaul, cmdk, Number Flow)
+because the app has no toasts, drawers or command menu.
+
+**Decisions (2026-11-15, user):**
+1. Page titles: sentence-case serif everywhere (Fraunces in Cedar,
+   Instrument Serif in Winter). Archivo capitals retired (supersedes the
+   2026-11-13 "Show" decision); Archivo is no longer loaded.
+2. Tabular (fixed-width) digits wherever scores and statistics line up,
+   not only in the large serif numerals.
+3. The snowy campus stays visible enough to carry the identity in light
+   and dark, however calm the surfaces get.
+4. Step 3 also shows one data-heavy page (grade review or insights).
+5. Motion is part of the redesign, all CSS: View Transitions between pages
+   (~200 ms fade + slight slide, plain fallback), scroll-driven reveals,
+   staggered lists, hover/focus/press on every control, smoother book turns,
+   one motion token set; reduced motion = fades; 60 fps on scroll. Step 3
+   shows motion as a recording or a before/after description per page.
+6. Fonts: all SIL Open Font License 1.1 (web use and self-hosting allowed):
+   Fraunces, Instrument Sans, Instrument Serif, Manrope, Geist Mono.
+7. Demo data: a stray unsubmitted draft on "Café case study" (created
+   2026-11-14 by manual testing, not by the seed) was deleted; it hid
+   "Return to draft" and failed one smoke check.
+
+**Screenshots:** `npx tsx scripts/design-shots.ts` (see its header):
+9 pages × cedar/winter × light/dark at 1366, plus 360. Note: full-page
+screenshots show the fixed background only behind the first screen; that is
+how Playwright stitches a `position: fixed` layer, not a bug.
+
+### Audit (Step 1), main findings
+
+- **Type:** three voices on every page (Archivo 900 capitals for every h1,
+  Fraunces/Instrument Serif h2, sans body) plus tracked-capital eyebrows. The
+  shouting capital page titles ("CLASS PERFORMANCE INSIGHTS", "SETTINGS")
+  are the strongest template tell and fight the academic feel. No scale: h2s
+  are all one size, key numbers are body text.
+- **Layout:** uniform bordered cards, often nested 3–4 deep (grade review:
+  panel › book › page › question card). Landing repeats one layout three times
+  (heading + example | 2×2 icon tiles). Grids stretch columns to equal height
+  and leave dead space (instructor home "My courses").
+- **Hierarchy:** the most important item is not first (instructor home: "45
+  items need review" at the bottom; student home: the next assessment is a
+  small pill). Data is buried in sentences ("63% (alert above 40%)").
+- **Colour:** badges in five hues (tan, blue, green, amber, red) on one
+  screen; accent used for everything clickable, so nothing stands out.
+- **Surfaces:** glass panels have no edge light or depth; a flat 1px border.
+  Empty and hidden states are dashed boxes with a centred dot (generic).
+- **Motion:** route changes have no transition (View Transitions only on theme
+  switch); entry stagger animates content below the fold that nobody sees;
+  `motion-lift` and buttons animate `box-shadow` / `transition-all` (paint per
+  frame); two near-identical motion token sets per theme; hard-coded
+  durations (700, 800 ms); book turn uses an ease-out curve, so the leaving
+  page starts at full speed.
+- **Small:** 360 px top bar cuts the search field to "Sea"; Winter h2s in
+  Instrument Serif 400 read thin at 20–24 px; "UNIVERSITY LMS" tagline.
+
 Branch: `feature/design-v2` (never `main`). Commits: `Design: <summary>`.
 Scope: visual design and motion. Routes, data rules, content, flow and
 navigation of WF-01 to WF-19 stay as they are; the book changes how some
