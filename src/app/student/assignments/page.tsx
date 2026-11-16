@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { AnswerBox } from "@/components/shared/answer-box";
 import { AnswerText } from "@/components/shared/answer-text";
 import { AskAi } from "@/components/shared/ask-ai";
@@ -10,6 +11,7 @@ import {
   Inline,
   Panel,
   RowText,
+  Split,
   Stack,
   Subheading,
   Text,
@@ -106,6 +108,8 @@ export default async function StudentAssignmentsPage({
         {selected ? (
           <Stack>
             <AssignmentCard assignment={selected} now={now} initialPage={initialPage} />
+            {/* Design v3: the two kinds of help side by side on wide screens. */}
+            <HelpBand both={Boolean(tutor) && selected.open}>
             {tutor && (
               <Card title="Ask AI">
                 <AskAi
@@ -129,6 +133,7 @@ export default async function StudentAssignmentsPage({
                 </Stack>
               </Card>
             )}
+            </HelpBand>
           </Stack>
         ) : (
           <Card>
@@ -514,4 +519,9 @@ function ClosedAnswers({ assignment }: { assignment: StudentAssignment }) {
       ))}
     </Stack>
   );
+}
+
+/** Ask AI and Ask Schola: side by side on wide screens when both are offered. */
+function HelpBand({ both, children }: { both: boolean; children: ReactNode }) {
+  return both ? <Split ratio="even">{children}</Split> : <>{children}</>;
 }

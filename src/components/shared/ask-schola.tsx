@@ -73,7 +73,7 @@ export function AskSchola({
           <div className="rounded-lg border bg-muted/50 px-3.5 py-3">
             <p className="text-xs text-muted-foreground">You asked: {state.asked}</p>
             {state.refused && (
-              <p className="mt-1.5 text-xs font-semibold tracking-wide text-warn-ink uppercase">
+              <p className="mt-1.5 text-xs font-semibold text-warn-ink">
                 Guidance only
               </p>
             )}
