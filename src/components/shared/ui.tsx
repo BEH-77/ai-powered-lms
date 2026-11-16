@@ -30,7 +30,7 @@ export function PageHeader({
   if (photo) return <WelcomeBanner title={title} subtitle={subtitle} place={photo} meta={meta} />;
   return (
     // On the shell glass, so the title reads over the campus background.
-    <header className="mb-block flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-xl border glass-shell px-6 py-6 shadow-card sm:px-8 sm:py-7">
+    <header className="mb-page flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-xl border glass-shell px-6 py-6 shadow-card sm:px-8 sm:py-7">
       <div className="min-w-0">
         {back && (
           <Link
@@ -74,7 +74,7 @@ function WelcomeBanner({
   meta?: ReactNode;
 }) {
   return (
-    <header className="relative isolate mb-block overflow-hidden rounded-xl border glass-shell text-sidebar-foreground shadow-card">
+    <header className="relative isolate mb-page overflow-hidden rounded-xl border glass-shell text-sidebar-foreground shadow-card">
       <div aria-hidden className="absolute inset-0 -z-10 pattern" />
       {/* Wide screens only (the campus background already shows on phones): the
           photo fills the right side, never wider than the file itself, and

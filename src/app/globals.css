@@ -95,12 +95,13 @@
   /*
    * Spacing rhythm on a 4 px grid, named by role: inside a row (tight),
    * between items (stack), inside a sheet (sheet), between blocks of a page
-   * (block) and between page sections (section).
+   * (page) and between page sections (section). Never name one after a
+   * display keyword: "inline-block" would also read as inline-size: block.
    */
   --spacing-tight: 0.5rem;
   --spacing-stack: 1rem;
   --spacing-sheet: 1.5rem;
-  --spacing-block: 1.75rem;
+  --spacing-page: 1.75rem;
   --spacing-section: 3rem;
 
   /* Motion: one set for both themes (values in :root, below). */
@@ -467,13 +468,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-}
-div.campus-backdrop__snow {
-  opacity: 0;
-  transition: opacity 700ms ease-out;
-}
-div.campus-backdrop__snow[data-shown] {
-  opacity: 1;
 }
 
 /*

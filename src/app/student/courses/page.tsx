@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { StudentCourseCard } from "@/components/shared/course-card";
-import { EmptyState, PageHeader } from "@/components/shared/ui";
+import { CourseLedger } from "@/components/shared/course-card";
+import { Card, EmptyState, PageHeader } from "@/components/shared/ui";
 import { requireRole } from "@/lib/authz";
 import { getStudentCourses } from "@/server/student-courses";
 
@@ -19,11 +19,10 @@ export default async function StudentCoursesPage() {
           Your instructor adds you to a course section.
         </EmptyState>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {courses.map((course) => (
-            <StudentCourseCard key={course.sectionId} course={course} />
-          ))}
-        </div>
+        // Design v3: one ledger, as on the student home.
+        <Card>
+          <CourseLedger courses={courses} />
+        </Card>
       )}
     </>
   );

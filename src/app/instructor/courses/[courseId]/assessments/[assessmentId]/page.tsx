@@ -139,7 +139,7 @@ export default async function AssessmentDetailPage({
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[30rem] text-sm">
                   <thead>
-                    <tr className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
+                    <tr className="border-b text-left text-xs text-muted-foreground">
                       <th scope="col" className="py-2 pr-3 font-semibold">
                         Question
                       </th>

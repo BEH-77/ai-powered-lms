@@ -13,7 +13,7 @@ Routes, data, wireframe content and functionality unchanged. CSS-only motion
 | 1. Design audit | Done: critique below, proposals approved |
 | 2. Refined design system | Done (tokens, motion, shared components; see "Design system v3") |
 | 3. Showcase (landing, sign-in, both homes, insights) + snow | Done; **waiting for feedback** |
-| 4. Roll-out by group | Not started |
+| 4. Roll-out by group | In progress: courses done; next assignments + book, practice + progress, grading, insights, students, settings; NFR-03 load test once at the end; then `git worktree remove` the "before" build |
 
 **Skills used** (`~/.claude/skills`): ui-libraries-no-ai-look (critique lens;
 restyle radius, colour, type; one standout moment per page), glassmorphism
@@ -61,7 +61,7 @@ how Playwright stitches a `position: fixed` layer, not a bug.
 - **Numbers:** `tabular-nums lining-nums` on `table, dd, input[type=number],
   [role=meter], .num`; `Pill`, `CountList`, `WeightRow` use `.num`.
 - **Spacing names** (Tailwind `--spacing-*`): `tight` 0.5, `stack` 1, `sheet`
-  1.5, `block` 1.75, `section` 3 rem (e.g. `mb-block`, `p-sheet`).
+  1.5, `page` 1.75, `section` 3 rem (e.g. `mb-page`, `p-sheet`).
 - **Radius:** Cedar `--radius` 0.7 → 0.5rem (sheets `rounded-xl` = 0.7rem);
   Winter unchanged 0.3rem.
 - **Glass:** lit rim through `--tw-inset-shadow` (`--glass-light`,
@@ -161,6 +161,25 @@ how Playwright stitches a `position: fixed` layer, not a bug.
   `/instructor` 768·80·57 / 604·64·60 → 836·72·60 / 1324·48·60;
   `/instructor/insights` 496·88·59 / 800·72·57 → 832·56·60 / 1064·48·60.
   Warm probe of the LCP element (page title): 0.55–0.63 s. CLS 0 on all five.
+
+### Roll-out (Step 4)
+
+- **Before shots:** `scratchpad/before4` (27 pages, cedar light/dark, viewport
+  + full) from the 1cdbb9b worktree; after shots in `scratchpad/after4`.
+- **Removed (user OK 2026-11-16):** `snow-scene.tsx`, packages `three`,
+  `@react-three/fiber`, `@types/three` (drei was never installed). The
+  structure test now asserts nothing imports three.js or the scene.
+- **Shell:** sidebar tagline "University LMS" in sentence case; the "Soon"
+  tag too; the top-bar search shrinks to its icon under 640 px (it is not
+  available yet, so nothing is lost). Book cover label in sentence case.
+- **Bug fixed:** the spacing token `--spacing-block` made Tailwind's
+  `inline-block` also set `inline-size: 1.75rem` (every inline-block text
+  squeezed to 28 px since Step 2). Renamed `--spacing-page` (`mb-page`,
+  `gap-page`); `tests/design-tokens.test.ts` forbids keyword names.
+- **Courses:** student "My courses" = the course ledger (old card grid and
+  `StudentCourseCard` removed); course tabs `rounded-xl`; question review
+  headings in the serif, labels in sentence case; assessment table header in
+  sentence case.
 
 ### Audit (Step 1), main findings
 

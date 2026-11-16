@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, LinkButton, Meter } from "@/components/shared/ui";
+import { Meter } from "@/components/shared/ui";
 import type { StudentCourse } from "@/server/student-courses";
 
 function standing(course: StudentCourse): string {
@@ -49,28 +49,5 @@ export function CourseLedger({ courses }: { courses: StudentCourse[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** "My courses" card on the student pages (WF-02). */
-export function StudentCourseCard({ course }: { course: StudentCourse }) {
-  return (
-    <Card className="flex flex-col">
-      <p className="num text-xs text-muted-foreground">
-        {course.courseCode} · {course.sectionName}
-      </p>
-      <h3 className="mt-1 font-heading text-lg">{course.courseTitle}</h3>
-      <p className="num mt-2 text-sm text-muted-foreground">{standing(course)}</p>
-      <Meter
-        className="mt-3"
-        value={course.averageMastery}
-        label={`Average mastery in ${course.courseTitle}`}
-      />
-      <div className="mt-5">
-        <LinkButton href={`/student/courses/${course.courseId}`} variant="outline">
-          Open course
-        </LinkButton>
-      </div>
-    </Card>
   );
 }

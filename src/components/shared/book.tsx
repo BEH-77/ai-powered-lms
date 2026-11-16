@@ -675,7 +675,7 @@ export function Book({
 function CoverFace({ cover }: { cover: BookCover }) {
   return (
     <div className="flex h-full flex-col">
-      <p className="relative text-xs font-semibold tracking-[0.2em] uppercase">{cover.eyebrow}</p>
+      <p className="relative text-sm font-semibold opacity-90">{cover.eyebrow}</p>
       <h3
         data-page-heading
         tabIndex={-1}

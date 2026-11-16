@@ -162,7 +162,7 @@ export default async function QuestionReviewPage({
               <input type="hidden" name="courseId" value={courseId} />
               <input type="hidden" name="questionId" value={selected.id} />
               <input type="hidden" name="filter" value={filter} />
-              <h2 className="text-lg font-bold">
+              <h2 className="text-section">
                 Edit question · {selected.concept.name} · {QUESTION_TYPE_LABEL[selected.type]}
               </h2>
               <Field label="Question" htmlFor="prompt">
@@ -293,7 +293,7 @@ export default async function QuestionReviewPage({
                       : "Proposed"}
                 </Pill>
               </div>
-              <h2 className="mt-4 text-lg font-bold whitespace-pre-wrap">{selected.prompt}</h2>
+              <h2 className="mt-4 font-heading text-xl leading-snug whitespace-pre-wrap">{selected.prompt}</h2>
 
               {selected.type === "MCQ" ? (
                 <ul className="mt-4 space-y-2">
@@ -319,7 +319,7 @@ export default async function QuestionReviewPage({
                 </ul>
               ) : (
                 <div className="mt-4 rounded-lg border border-primary/15 bg-primary/5 px-3.5 py-2.5 text-sm">
-                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     A correct answer contains
                   </p>
                   <p className="mt-1 whitespace-pre-wrap">{selected.modelAnswer}</p>

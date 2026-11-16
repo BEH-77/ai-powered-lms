@@ -32,6 +32,7 @@ if (!["localhost", "127.0.0.1", "[::1]"].includes(host)) {
 
 const AMINE = "amine.tazi@schola.test";
 const LEILA = "leila.benali@schola.test";
+const SARA = "sara.idrissi@schola.test";
 
 const list = (value: string | undefined, fallback: string[]) =>
   value ? value.split(",").map((v) => v.trim()).filter(Boolean) : fallback;
@@ -43,6 +44,7 @@ async function main() {
   const [problemSet, cafeCase] = await Promise.all(["Problem Set 3", "Café case study"].map(assignment));
   // A course with five students or more, so class statistics are shown.
   const csc2302 = (await db.course.findFirstOrThrow({ where: { code: "CSC 2302" }, select: { id: true } })).id;
+  const amineId = (await db.user.findUniqueOrThrow({ where: { email: AMINE }, select: { id: true } })).id;
 
   const PAGES: Record<string, { path: string; as: string | null }> = {
     landing: { path: "/", as: null },
@@ -53,6 +55,29 @@ async function main() {
     "grade-review": { path: `/instructor/grading/${problemSet}`, as: LEILA },
     insights: { path: "/instructor/insights", as: LEILA },
     "insights-data": { path: `/instructor/insights?course=${csc2302}`, as: LEILA },
+    // Step 4 groups.
+    "student-courses": { path: "/student/courses", as: AMINE },
+    "student-course": { path: `/student/courses/${csc2302}`, as: AMINE },
+    "instructor-courses": { path: "/instructor/courses", as: LEILA },
+    "instructor-course": { path: `/instructor/courses/${csc2302}`, as: LEILA },
+    materials: { path: `/instructor/courses/${csc2302}/materials`, as: LEILA },
+    questions: { path: `/instructor/courses/${csc2302}/questions`, as: LEILA },
+    assessments: { path: `/instructor/courses/${csc2302}/assessments`, as: LEILA },
+    assessment: { path: `/instructor/courses/${csc2302}/assessments/seed-quiz-csc-2302-quiz-2`, as: LEILA },
+    assistant: { path: `/instructor/courses/${csc2302}/assistant`, as: LEILA },
+    "student-assignments": { path: "/student/assignments", as: AMINE },
+    "instructor-assignments": { path: "/instructor/assignments", as: LEILA },
+    "instructor-assignment": { path: `/instructor/assignments/${problemSet}`, as: LEILA },
+    criteria: { path: `/instructor/assignments/${problemSet}/criteria`, as: LEILA },
+    practice: { path: "/student/practice", as: AMINE },
+    "practice-session": { path: "/student/practice/seed-practice-sara-security-dilemma-1", as: SARA },
+    check: { path: "/student/check/seed-check-sara-ir-1", as: SARA },
+    progress: { path: "/student/progress", as: AMINE },
+    breakdown: { path: "/student/assessments/seed-quiz-csc-2302-quiz-2", as: AMINE },
+    grading: { path: "/instructor/grading", as: LEILA },
+    release: { path: `/instructor/grading/${problemSet}/release`, as: LEILA },
+    feedback: { path: `/instructor/grading/${problemSet}/feedback`, as: LEILA },
+    students: { path: `/instructor/students?course=${csc2302}&student=${amineId}`, as: LEILA },
     "student-settings": { path: "/student/settings", as: AMINE },
     "instructor-settings": { path: "/instructor/settings", as: LEILA },
   };
@@ -64,7 +89,7 @@ async function main() {
   const full = process.env.DESIGN_FULL === "1";
 
   const cookies = new Map<string, string>();
-  for (const email of [AMINE, LEILA]) cookies.set(email, (await sessionCookie(db, email)).slice(COOKIE.length + 1));
+  for (const email of [AMINE, LEILA, SARA]) cookies.set(email, (await sessionCookie(db, email)).slice(COOKIE.length + 1));
   await db.$disconnect();
 
   mkdirSync(SHOTS!, { recursive: true });

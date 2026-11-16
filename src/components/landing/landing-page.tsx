@@ -145,7 +145,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-block px-3 pb-12 sm:gap-section sm:px-4 sm:pb-20">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-page px-3 pb-12 sm:gap-section sm:px-4 sm:pb-20">
           {/* For students: heading and example on the left, a numbered list on the right. */}
           <section id="students" aria-labelledby="students-title" className={SHEET}>
             <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14">
