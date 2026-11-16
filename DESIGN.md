@@ -12,7 +12,7 @@ no longer loaded anywhere", "Removed … three"), the 3D pass wins.
 | Step | State |
 |------|-------|
 | 0. Skill plan | Done, approved 2026-11-16 ("OK" to all eight points below) |
-| 1. Landing + sign-in 3D scene | **In progress**: scene built and running; see "Step 1 status" |
+| 1. Landing + sign-in 3D scene | Done (2026-11-16); **waiting for feedback**; see "Step 1 results" |
 | 2. Transition into the app + in-app CSS 3D (page transitions, tilt, book, parallax, snow depth) | Not started |
 | 3. Polish, fallbacks, full checks | Not started |
 
@@ -126,35 +126,61 @@ before any other.
   rest / with the cursor / on scroll, pixel ratio, one canvas, themes, every
   fallback, landing → sign-in, reduced motion switched on and off.
 
-### Step 1 status (2026-11-16, evening)
+### Step 1 results (2026-11-16, late evening): done, waiting for feedback
 
-Done: layer images, scene, wiring, fallbacks, structure test, live check
-script. Passing: type check, lint, 270 unit tests, production build,
-`scripts/scene-check.ts` (all checks). Measured on this machine (last run):
+Checks, all on the final code: type check, lint, 270 unit tests, 127
+database tests, production build, smoke run 270 / 270 with 45 pages audited
+for accessibility, `scripts/scene-check.ts` (all checks), NFR-03 load test
+PASS (100 % within 3 s; median 68 ms, 95th percentile 155 ms).
+Screenshots: `docs/Design_screenshots/3d-step1/` (27, local only).
 
-| Page | Width | LCP | fps at rest | fps with cursor | fps on scroll |
-|---|---|---|---|---|---|
-| Landing | 1920 | 576 ms | 60 | 60 | 60 |
-| Landing | 1366 | 464 ms | 60 | 59 | 59 |
-| Landing | 360 | 552 ms | 60 | – | 60 |
-| Sign-in | 1920 | 956 ms | 60 | 60 | – |
-| Sign-in | 1366 | 780 ms | 60 | 60 | – |
-| Sign-in | 360 | 644 ms | 60 | – | – |
+`scripts/scene-check.ts` (visible Chromium, GPU on, this machine):
 
-**Remaining Step 1 tasks, in order:**
+| Page | Width | LCP | three.js requested | Pixel ratio | fps at rest | with cursor | on scroll |
+|---|---|---|---|---|---|---|---|
+| Landing | 1920 | 588 ms | 1270 ms | 1.0 | 60 | 60 | 58 |
+| Landing | 1366 | 444 ms | 1079 ms | 1.0 | 60 | 59 | 59 |
+| Landing | 360 | 504 ms | 1026 ms | 1.5 | 60 | – | 60 |
+| Sign-in | 1920 | 928 ms | 1338 ms | 1.0 | 60 | 60 | – |
+| Sign-in | 1366 | 772 ms | 1172 ms | 1.0 | 60 | 60 | – |
+| Sign-in | 360 | 664 ms | 1060 ms | 1.5 | 60 | – | – |
 
-1. Sharpness check: the 3D frame at rest against the static photo. Known so
-   far: image files line up exactly and mean colour matches within 1–3
-   levels, but the 3D frame measures softer (edge contrast 80–93 % of the
-   static photo's) and up to ~0.9 px off on the right. Measure with the snow
-   removed, find the cause, fix, and add the comparison to `scene-check.ts`.
-2. Database tests (`npm run test:db`).
-3. Production build, smoke run with the accessibility audit.
-4. `npm run perf` (INP, LCP, CLS; three.js absent from in-app pages).
-5. NFR-03 load test (`LOAD_ROUNDS=1 npm run load`, must PASS).
-6. Final screenshots to `docs/Design_screenshots/3d-step1/` (local only,
-   `docs/` is ignored by Git), numbers into this section, commit
-   "3D: Step 1 …", then show the user and wait for feedback.
+`npm run perf` (LCP · CLS · INP · scroll fps · JS):
+
+| Page | Desktop | Mobile 360 | Reduced motion |
+|---|---|---|---|
+| `/` | 504 ms · 0 · 88 ms · 59 · 425 KB | 532 ms · 0 · 64 ms · 60 · 425 KB | 400 ms · 0 · 32 ms · 58 · 189 KB |
+| `/sign-in` | 824 ms · 0 · 72 ms · 60 · 399 KB | 728 ms · 0 · 72 ms · 60 · 399 KB | 736 ms · 0 · 40 ms · 60 · 163 KB |
+
+In-app pages: 167–176 KB of JS, three.js never loaded, 23 of 24 budget runs
+within the budget.
+
+- **Sharpness, the scene at rest against the static photo** (flakes removed
+  by a per-pixel median of five frames): edge contrast 111 % (sky) and 106 %
+  (roofs, lawn) of the photo's at 1366; 126 % and 118 % at 1920. Tone +1.1 to
+  +1.6 % (the overcast light, which eases in after the fade). 4.3–5.7 grey
+  levels apart once the tone is taken out: about 2 from AVIF (page) against
+  WebP (scene), the rest from offsets under 1 px (the camera's own sway; a
+  canvas a whole number of pixels wide). A layer 1 px out of place would
+  measure 8–9. `scene-check.ts` now fails under 92 % sharpness, over 4 %
+  tone or over 7 levels.
+- **Found on the way:** the first comparison showed the scene up to 3.5 px
+  off. That was the test, not the scene: the check runs in a visible window,
+  the real mouse cursor sat over it and the camera followed it. The
+  sharpness part of the check keeps pointer moves from the page.
+- **Outside the budget, not caused by 3D:** grade review
+  (`/instructor/grading/<set>`) on desktop scrolls at 53–55 fps (4–5 long
+  frames). The pre-3D commit 215f962 measures 49–55 on the same machine the
+  same evening. It has no 3D code; left for Step 3 (polish) unless the user
+  wants it sooner.
+- **Demo data (user's OK 2026-11-16):** a stray unsubmitted draft by the
+  demo student Amine Tazi on "Café case study" (created 2026-11-16 13:29 UTC,
+  before the 3D work; the same thing as on 2026-11-15) hid "Return to draft"
+  and failed one smoke check. Deleted; smoke then 270 / 270. `npm run perf`
+  did not create it (checked before and after a run); the source is unknown.
+- `scripts/perf.ts`: the table column that was headed "3D" only said that a
+  canvas exists (the 2D snow inside the app). It is now "canvas", next to a
+  real "three" column. No check changed.
 
 ## Premium pass v3 (branch `feature/design-v3`, started 2026-11-15)
 
