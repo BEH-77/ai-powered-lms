@@ -13,7 +13,7 @@ Routes, data, wireframe content and functionality unchanged. CSS-only motion
 | 1. Design audit | Done: critique below, proposals approved |
 | 2. Refined design system | Done (tokens, motion, shared components; see "Design system v3") |
 | 3. Showcase (landing, sign-in, both homes, insights) + snow | Done; **waiting for feedback** |
-| 4. Roll-out by group | In progress: courses, assignments + book, practice + progress, grading, insights, students, settings done; NFR-03 load test once at the end; then `git worktree remove` the "before" build |
+| 4. Roll-out by group | All 7 groups done (2026-11-16); after shots taken; **NFR-03 open**: passes with `LOAD_ROUNDS=1`, fails narrowly with 3 rounds (see "Load test" below); "before" worktree kept for that comparison |
 
 **Skills used** (`~/.claude/skills`): ui-libraries-no-ai-look (critique lens;
 restyle radius, colour, type; one standout moment per page), glassmorphism
@@ -211,6 +211,27 @@ how Playwright stitches a `position: fixed` layer, not a bug.
 - **Probe note:** a hydration warning seen in dev on some pages came from the
   screenshot probe setting `style.animation` on `.reveal` before React had
   hydrated; clean loads log no console errors.
+- **After shots (2026-11-16):** same 27 pages × cedar light/dark × viewport
+  + full (108) in the old session's scratchpad `after4`, beside `before4`
+  (`…/5b649096-…/scratchpad/`), from a production build of `cd825cd`.
+- **Load test (NFR-03), 2026-11-16, this machine just after a restart:**
+  | Build | Rounds | Within 3 s | Median · p95 · slowest | Result |
+  |---|---|---|---|---|
+  | after (cd825cd) | 1 | 100 % | 71 · 216 · 435 ms | PASS |
+  | after | 3 | 94.4 % | 72 ms · 8.9 s · 150 s | FAIL (one ~145 s global stall; a leftover dev server was also running) |
+  | after | 3 | 94.4 % | 73 ms · 7.2 s · 8.7 s | FAIL (one ~7 s global stall, dev server gone) |
+  | after, fresh server | 3 | 93.8 % | 347 ms · 3.7 s · 10.4 s | FAIL (slow tail spread over all screens) |
+  | before (1cdbb9b), fresh server | 3 | 98.1 % | 279 ms · 2.4 s · 6.2 s | PASS |
+  Screens alone are equally fast in both builds (≈60–190 ms); no server
+  errors, PostgreSQL log clean. Server-side code barely differs from
+  1cdbb9b (three `template.tsx` with `<ViewTransition>`, root layout, three.js
+  removed). Not explained yet; numbers vary a lot between runs here. Next
+  idea: before/after back to back on a quiet machine, `LOAD_TRACE` on both.
+- **Gotcha:** stopping a background `npx next dev/start` task only ends the
+  shell wrapper on Windows; the server keeps its port. Stop it by PID
+  (`Get-NetTCPConnection -LocalPort <port>`).
+- **"Before" commit:** v3 uses `1cdbb9b` (worktree still registered). The
+  older resume note's `a63c509` is the v2 baseline (11 commits earlier).
 
 ### Audit (Step 1), main findings
 
