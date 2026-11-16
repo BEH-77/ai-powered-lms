@@ -1,5 +1,153 @@
 # Schola redesign — progress
 
+## 3D pass (branch `feature/3d`, started 2026-11-16)
+
+Goal: 3D design, visuals and transitions on top of design v3. Routes, data,
+wireframe content and functionality unchanged. Kept: the fixed campus
+background, the snow layer, frosted panels, the Fraunces type system, motion
+tokens, the book, both themes, light/dark, the "Falling snow" switch.
+Where the notes below disagree with older sections of this file ("three.js
+no longer loaded anywhere", "Removed … three"), the 3D pass wins.
+
+| Step | State |
+|------|-------|
+| 0. Skill plan | Done, approved 2026-11-16 ("OK" to all eight points below) |
+| 1. Landing + sign-in 3D scene | **In progress**: scene built and running; see "Step 1 status" |
+| 2. Transition into the app + in-app CSS 3D (page transitions, tilt, book, parallax, snow depth) | Not started |
+| 3. Polish, fallbacks, full checks | Not started |
+
+Process (user's brief): after each step show screenshots / numbers and wait
+for feedback; after each step run type check, lint, unit and database tests,
+production build, smoke run, accessibility audit and a live Playwright pass
+(scroll, page turns, hover, theme switch, 360 / 1366 / 1920 px, reduced
+motion); never weaken a test; stop the server after each run; commit after
+each step as "3D: <summary>"; never push, merge, touch main or read `.env`.
+Packages allowed: `three`, `@react-three/fiber`, `@react-three/drei`; ask
+before any other.
+
+### Decisions (Step 0, user OK 2026-11-16)
+
+1. `style-sampling` is not used (it is a video-episode template skill, not a
+   photo-matching tool); the photo's colours are sampled with Pillow instead.
+2. `lightweight-3d-effects`: its tilt guidance only, hand-written (CSS + a
+   small pointer handler). No Zdog / Vanta / Vanilla-Tilt package.
+3. Testing uses the project's own Playwright (as `scripts/perf.ts` does);
+   `playwright-cli` is not installed and nothing was installed for it.
+4. Packages back in: `three` **0.182** (not the latest: the latest prints a
+   deprecation warning in the console with React Three Fiber),
+   `@react-three/fiber` 9.8.2, `@types/three` (dev). drei not needed so far.
+5. The structure test's three.js rule is narrower, not weaker: three.js may
+   be imported only by `src/components/backdrop/scene3d/campus-scene.tsx`;
+   that file is reached only through one `next/dynamic` import
+   (`ssr: false`) in `campus-backdrop.tsx`; the scene is only rendered when
+   the variant is not "app". `npm run perf` still checks live that no in-app
+   page loads three.js.
+6. Photo: the largest original is 1280 × 853 (no larger one supplied), so the
+   scene cannot be sharper than today's background and the push-in (Step 2)
+   stays short.
+7. Depth layers are cut offline (Pillow / OpenCV), with the area behind each
+   cut-out filled in. No per-pixel displacement (it smeared the hedges in v2).
+8. Entering the app is a fresh page load (email link), and three.js must not
+   load there. So: the camera pushes forward on landing → sign-in and again
+   when the email is submitted; the first app page finishes the move in CSS
+   (the fixed photo settles from a slightly closer zoom, transform only).
+
+### 3D spec: the campus scene (landing and sign-in only)
+
+- **Files:** `src/components/backdrop/scene3d/campus-scene.tsx` (React Three
+  Fiber component, the only file importing three.js), `scene3d/shaders.ts`
+  (GLSL), `scene-support.ts` (`canRun3D`, `whenIdle`; no three.js),
+  `campus-backdrop.tsx` (decides 3D / 2D / static and mounts the scene),
+  `.campus-backdrop__scene` in `globals.css` (opacity fade only).
+- **Layers,** drawn back to front with no depth buffer:
+  1. *plate*: the photo with both near trees filled in
+     (`campus-plate-1280.webp`). Sky, buildings and bare trees at the far
+     depth (10 units); the lawn is a real ground plane receding from the
+     bottom edge (2 units) to the kerb (photo y 492 of 853);
+  2. far snow (70 % of the flakes) between the buildings and the near trees;
+  3. the right-hand pine, cut out by the matte: foot at the kerb (far depth),
+     crown leaning towards the camera (5 units);
+  4. the left-hand cedar, cut out, nearest (3.2 units);
+  5. near snow (30 %) in front of everything.
+- **Layer images:** `python -I scripts/campus-depth.py [preview-folder]`
+  writes `campus-matte-1280.webp` (lossless, 14 KB; white = the two trees) and
+  `campus-plate-1280.webp` (183 KB). Matte: dark pixels inside a hand-drawn
+  outline per tree, closed into a silhouette, thin branches of the bare trees
+  behind dropped, 4 px collar, 1 px feather. Plate: near the cut each hidden
+  pixel is the mirror image of the background across the edge (no smear, no
+  stretch), deep inside a soft fill. Tree colours come from the photo itself
+  (`campus-bg-1280.webp`).
+- **Projection:** every layer's colour is the photo projected from the
+  *resting* camera (computed per pixel in the fragment shader), so at rest
+  the layers put the photo back where CSS shows it (`object-fit: cover`,
+  zoom 1.05), and the hand-over from the static background is a plain
+  opacity fade. Only a moving camera reveals depth; no pixel is displaced on
+  its own. Colours stay in sRGB end to end (textures `NoColorSpace`, Canvas
+  `flat linear`); the page-colour overlay is read from the computed style of
+  `.campus-backdrop__overlay`, so canvas and CSS cannot disagree, and is
+  re-read on theme / mode change.
+- **Light:** no lights on a photo. One broad, slow brightening drifts across
+  all layers alike (±3 % landing, ±1.2 % sign-in), like thin cloud moving.
+- **Snow:** points in two depth ranges; fall, wind (three summed sines) and
+  sway in world units, so far flakes are small and slow, near ones large and
+  quick and they shift with the camera. Seeded (the same every visit).
+  280–900 flakes by window area; sign-in shows 45 % of them. Light mode:
+  white core with a faint slate rim; dark mode: core in a soft glow; very
+  near flakes are out of focus.
+- **Camera:** follows the cursor (mouse only; landing: the cedar shifts about
+  9 px and the buildings 3 px on a 768 px high window; sign-in a little over
+  half of that), eases down and forward as the landing page scrolls, and
+  sways by about a pixel on its own so depth shows without a mouse.
+- **When it runs:** the backdrop waits for `load`, then for the largest
+  contentful paint to have been settled for 350 ms, then for an idle moment;
+  only then is the three.js chunk requested (235 KB). The canvas fades in
+  after its first frame. Landing ↔ sign-in keeps the same canvas (the look
+  eases from one to the other).
+- **Fallbacks:** reduced motion or "Falling snow" off → the static photo, no
+  canvas, three.js never downloaded. No hardware WebGL 2, data saver, under
+  4 GB memory or under 4 threads → the 2D snow of v3 over the photo. A thrown
+  error, a lost WebGL context or a failed image download → the 2D snow.
+- **Budget:** pixel ratio at most 1.5; if 120 frames average over 22 ms the
+  ratio drops to 1, after three such rounds the scene gives up (2D snow).
+  Frames are drawn only while running (not while the tab is hidden or
+  someone types); everything is disposed on unmount. While it moves,
+  `<html data-backdrop-live>` takes the blur off the glass as in v3.
+- **Check:** `npx next start -p 3310`, then
+  `SCENE_URL=http://localhost:3310 SCENE_SHOTS=<folder> npx tsx scripts/scene-check.ts`
+  (a visible Chromium with the GPU on): start after the largest paint, fps at
+  rest / with the cursor / on scroll, pixel ratio, one canvas, themes, every
+  fallback, landing → sign-in, reduced motion switched on and off.
+
+### Step 1 status (2026-11-16, evening)
+
+Done: layer images, scene, wiring, fallbacks, structure test, live check
+script. Passing: type check, lint, 270 unit tests, production build,
+`scripts/scene-check.ts` (all checks). Measured on this machine (last run):
+
+| Page | Width | LCP | fps at rest | fps with cursor | fps on scroll |
+|---|---|---|---|---|---|
+| Landing | 1920 | 576 ms | 60 | 60 | 60 |
+| Landing | 1366 | 464 ms | 60 | 59 | 59 |
+| Landing | 360 | 552 ms | 60 | – | 60 |
+| Sign-in | 1920 | 956 ms | 60 | 60 | – |
+| Sign-in | 1366 | 780 ms | 60 | 60 | – |
+| Sign-in | 360 | 644 ms | 60 | – | – |
+
+**Remaining Step 1 tasks, in order:**
+
+1. Sharpness check: the 3D frame at rest against the static photo. Known so
+   far: image files line up exactly and mean colour matches within 1–3
+   levels, but the 3D frame measures softer (edge contrast 80–93 % of the
+   static photo's) and up to ~0.9 px off on the right. Measure with the snow
+   removed, find the cause, fix, and add the comparison to `scene-check.ts`.
+2. Database tests (`npm run test:db`).
+3. Production build, smoke run with the accessibility audit.
+4. `npm run perf` (INP, LCP, CLS; three.js absent from in-app pages).
+5. NFR-03 load test (`LOAD_ROUNDS=1 npm run load`, must PASS).
+6. Final screenshots to `docs/Design_screenshots/3d-step1/` (local only,
+   `docs/` is ignored by Git), numbers into this section, commit
+   "3D: Step 1 …", then show the user and wait for feedback.
+
 ## Premium pass v3 (branch `feature/design-v3`, started 2026-11-15)
 
 Goal: a distinctive, editorial-academic look that does not read as AI-made.

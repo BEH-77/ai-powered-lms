@@ -8,22 +8,47 @@
 //      the 1280 px original, chosen per screen width and pixel density),
 //      zoomed 1.05× so a few pixels of cursor parallax never show its edges;
 //   2. a gentle overlay in the page colour (contrast for the glass panels);
-//   3. snowfall (design v3): one 2D canvas in three depth layers on every
-//      page (snow-2d.ts). More snow on the public pages, less on data-heavy
-//      pages (grade review, insights, students, progress, results). No
-//      three.js anywhere at run time.
-// Motion stops for reduced motion (no snow at all), the "Falling snow"
-// switch, a hidden tab, a page Next keeps alive while hidden, and while
-// someone types. While snow falls, <html data-backdrop-live> takes the blur
-// off the glass panels (globals.css): blurring panels over a moving
-// background cost ~20 fps.
+//   3. snowfall: inside the app, one 2D canvas in three depth layers
+//      (snow-2d.ts), lighter on data-heavy pages (grade review, insights,
+//      students, progress, results). No three.js inside the app, ever.
+//   4. landing and sign-in only (3D pass): once the page has loaded and the
+//      browser is idle, the 3D campus scene (scene3d/campus-scene.tsx, its own
+//      lazily loaded chunk with three.js) fades in over the photo: the same
+//      photo in depth layers, 3D snow, a camera that follows cursor and
+//      scroll. Without hardware WebGL, on a low-power device, or if the scene
+//      fails or runs slowly, these pages keep the photo and the 2D snow.
+// Motion stops for reduced motion (no snow, no 3D: the static photo), the
+// "Falling snow" switch (the same), a hidden tab, a page Next keeps alive
+// while hidden, and while someone types. While the background moves,
+// <html data-backdrop-live> takes the blur off the glass panels
+// (globals.css): blurring panels over a moving background cost ~20 fps.
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useRef, useSyncExternalStore } from "react";
+import { Component, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { backdropStarted, useMotionOff } from "@/lib/backdrop-motion";
+import { canRun3D, whenIdle } from "./scene-support";
 import { createSnow2D } from "./snow-2d";
 
+// The only door to three.js: a dynamic import, so it is a chunk of its own
+// that the browser fetches when the scene is first shown (tests/structure.test.ts).
+const CampusScene = dynamic(() => import("./scene3d/campus-scene"), { ssr: false });
+
 type Variant = "landing" | "signin" | "app";
+
+/** If the 3D scene throws (no WebGL context after all), fall back instead of breaking the page. */
+class SceneBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 const WIDTHS = [640, 960, 1280] as const;
 const srcSet = (format: "avif" | "webp") =>
@@ -119,11 +144,18 @@ function useMedia(store: ReturnType<typeof mediaStore>, server: boolean) {
 
 function subscribeAttr(cb: () => void) {
   const o = new MutationObserver(cb);
-  o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+  o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-theme"] });
   return () => o.disconnect();
 }
 const useDark = () =>
   useSyncExternalStore(subscribeAttr, () => document.documentElement.dataset.mode === "dark", () => false);
+/** Theme and mode as one string: changes whenever the page colours do. */
+const useAppearance = () =>
+  useSyncExternalStore(
+    subscribeAttr,
+    () => `${document.documentElement.dataset.theme ?? ""}/${document.documentElement.dataset.mode ?? ""}`,
+    () => ""
+  );
 
 function subscribeVisibility(cb: () => void) {
   document.addEventListener("visibilitychange", cb);
@@ -167,18 +199,32 @@ function LiveBackdrop({
   const fine = useMedia(finePointer, false);
   const off = useMotionOff();
   const dark = useDark();
+  const appearance = useAppearance();
   const tabVisible = useTabVisible();
   const typing = useTyping();
   const motion = !reduced && !off;
   const running = motion && tabVisible && !typing;
   const isPublic = variant !== "app";
 
-  // The snow canvas exists only while snow may fall (never with reduced motion).
+  // Which background moves here. The app: always the 2D snow. Public pages:
+  // decided once the page is idle ("wait" = the static photo meanwhile), 3D
+  // if this device can, else 2D; a 3D failure also ends in 2D.
+  const [stage, setStage] = useState<"wait" | "3d" | "2d">(isPublic ? "wait" : "2d");
+  const [sceneReady, setSceneReady] = useState(false);
+  useEffect(() => {
+    if (stage !== "wait" || !motion) return;
+    return whenIdle(() => setStage(canRun3D() ? "3d" : "2d"));
+  }, [stage, motion]);
+  const scene = motion && stage === "3d";
+  const flat = motion && stage === "2d";
+  const moving = running && (stage === "2d" || (stage === "3d" && sceneReady));
+
+  // The 2D snow canvas exists only while 2D snow may fall (never with reduced motion).
   const canvas = useRef<HTMLCanvasElement>(null);
   const snow = useRef<ReturnType<typeof createSnow2D> | null>(null);
   useEffect(() => {
     const el = canvas.current;
-    if (!motion || !el) return;
+    if (!flat || !el) return;
     // The density effect below sets how much snow (it runs right after this one).
     const created = createSnow2D(el, { dark: document.documentElement.dataset.mode === "dark" });
     snow.current = created;
@@ -186,31 +232,31 @@ function LiveBackdrop({
       created.dispose();
       snow.current = null;
     };
-  }, [motion]);
+  }, [flat]);
   useEffect(() => {
     snow.current?.setDark(dark);
-  }, [dark, motion]);
+  }, [dark, flat]);
   useEffect(() => {
     snow.current?.setDensity(density);
-  }, [density, motion]);
+  }, [density, flat]);
   useEffect(() => {
     const current = snow.current;
     if (!current) return;
     if (running) current.play();
     else current.pause();
-  }, [running, motion]);
+  }, [running, flat]);
 
-  // Glass without blur while snow falls (counted; also undone when Next hides this page).
+  // Glass without blur while the background moves (counted; also undone when Next hides this page).
   useEffect(() => {
-    if (!running) return;
+    if (!moving) return;
     return backdropStarted();
-  }, [running]);
+  }, [moving]);
 
-  // Public pages, with a mouse: the photo shifts a few pixels (compositor
-  // only) and the snow layers shift by depth, so near flakes move most.
+  // Public pages without the 3D scene, with a mouse: the photo shifts a few
+  // pixels (compositor only) and the snow layers shift by depth.
   useEffect(() => {
     const img = photo.current;
-    if (!img || !isPublic || !running || !fine) return;
+    if (!img || !isPublic || !flat || !running || !fine) return;
     const max = variant === "landing" ? 8 : 5;
     let tx = 0;
     let ty = 0;
@@ -244,7 +290,64 @@ function LiveBackdrop({
       snow.current?.setParallax(0, 0);
       img.style.transform = ""; // back to the resting zoom (globals.css)
     };
-  }, [photo, variant, isPublic, running, fine]);
+  }, [photo, variant, isPublic, flat, running, fine]);
 
-  return motion ? <canvas ref={canvas} className="campus-backdrop__snow" /> : null;
+  if (scene && variant !== "app") {
+    return (
+      <SceneLayer
+        variant={variant}
+        running={running}
+        dark={dark}
+        appearance={appearance}
+        onReadyChange={setSceneReady}
+        onFail={() => setStage("2d")}
+      />
+    );
+  }
+  return flat ? <canvas ref={canvas} className="campus-backdrop__snow" /> : null;
+}
+
+/**
+ * The 3D scene's layer: invisible until its first frame is drawn, then a
+ * plain fade over the same photo. Unmounted (and so disposed) whenever the
+ * scene may not run; it tells the backdrop when it is on screen.
+ */
+function SceneLayer({
+  variant,
+  running,
+  dark,
+  appearance,
+  onReadyChange,
+  onFail,
+}: {
+  variant: "landing" | "signin";
+  running: boolean;
+  dark: boolean;
+  appearance: string;
+  onReadyChange: (ready: boolean) => void;
+  onFail: () => void;
+}) {
+  const [ready, setReady] = useState(false);
+  const report = useRef(onReadyChange);
+  useEffect(() => {
+    report.current = onReadyChange;
+  });
+  useEffect(() => () => report.current(false), []);
+  return (
+    <div className="campus-backdrop__scene" data-ready={ready ? "" : undefined}>
+      <SceneBoundary onError={onFail}>
+        <CampusScene
+          variant={variant}
+          running={running}
+          dark={dark}
+          appearance={appearance}
+          onReady={() => {
+            setReady(true);
+            report.current(true);
+          }}
+          onFail={onFail}
+        />
+      </SceneBoundary>
+    </div>
+  );
 }

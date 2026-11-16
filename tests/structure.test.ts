@@ -82,10 +82,8 @@ describe("project structure", () => {
     );
   });
 
-  // Performance budget: no three.js anywhere (design v3: one 2D snow canvas
-  // on every page; the 3D scene and the three / @react-three packages were
-  // removed; checked live by npm run perf); the background is mounted once,
-  // in the root layout.
+  // Performance budget: the background is mounted once, in the root layout;
+  // three.js stays out of the app (see the three.js test below).
   // The Groq key is read in src/lib/ai/groq.ts: only server code may reach it,
   // and no client component imports the AI service at all.
   it("keeps the Groq client and the AI service out of client code", () => {
@@ -101,13 +99,28 @@ describe("project structure", () => {
     assert.equal(sources.filter((file) => read(file).includes("GROQ_API_KEY")).sort().join(), "src/lib/ai/groq.ts,src/lib/ai/index.ts");
   });
 
-  it("keeps three.js out of the app", () => {
+  // 3D pass (user's decision, 2026-11-16): three.js is back for the landing
+  // page and sign-in only. It may be imported by the scene's own file and by
+  // nothing else; the scene is reached through one dynamic import in the
+  // background component (a chunk of its own, fetched when the scene is first
+  // shown), never through a static import, and never from a page or layout.
+  // npm run perf checks live that no in-app page loads it.
+  it("keeps three.js inside the 3D scene of the public pages, out of the app", () => {
     const sources = sourceFiles("src");
     const importing = (module: string) => {
       const pattern = new RegExp(String.raw`(from\s+|import\s*\(?\s*)["'](` + module + String.raw`)["']`);
       return sources.filter((file) => pattern.test(readFileSync(file, "utf8"))).sort();
     };
-    assert.deepEqual(importing("three(/[^\"']*)?|@react-three/[^\"']+"), []);
+    const scene = "src/components/backdrop/scene3d/campus-scene.tsx";
+    const backdrop = "src/components/backdrop/campus-backdrop.tsx";
+    assert.deepEqual(importing("three(/[^\"']*)?|@react-three/[^\"']+"), [scene]);
+    assert.deepEqual(importing("[^\"']*scene3d/[^\"']*"), [backdrop]);
+    const backdropSource = readFileSync(backdrop, "utf8");
+    assert.match(backdropSource, /dynamic\(\(\) => import\("\.\/scene3d\/campus-scene"\), \{ ssr: false \}\)/);
+    assert.doesNotMatch(backdropSource, /from\s+["'][^"']*scene3d/);
+    // The scene may only be shown on the landing page and sign-in.
+    assert.match(backdropSource, /if \(scene && variant !== "app"\)/);
+    assert.match(backdropSource, /useState<"wait" \| "3d" \| "2d">\(isPublic \? "wait" : "2d"\)/);
     assert.deepEqual(importing("[^\"']*/snow-scene"), []);
     assert.deepEqual(importing("[^\"']*/campus-backdrop"), ["src/app/layout.tsx"]);
   });

@@ -469,6 +469,18 @@
   width: 100%;
   height: 100%;
 }
+/* The 3D campus scene (landing and sign-in): at rest it draws the same photo
+   and overlay as the layers under it, so fading it in changes nothing but
+   the snow. Opacity only. */
+.campus-backdrop__scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--motion-dur-fill) var(--motion-ease-enter);
+}
+.campus-backdrop__scene[data-ready] {
+  opacity: 1;
+}
 
 /*
  * While snow falls (data-backdrop-live, set by CampusBackdrop) the glass
