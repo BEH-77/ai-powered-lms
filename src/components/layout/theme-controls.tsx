@@ -61,7 +61,7 @@ export function AppearanceOptions({ compact }: { compact?: boolean }) {
   return (
     <div className={compact ? "space-y-4" : "space-y-5"}>
       <fieldset>
-        <legend className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <legend className="mb-2 text-sm font-semibold">
           Theme
         </legend>
         <div className={cn("grid gap-2", !compact && "sm:grid-cols-2")}>
@@ -97,7 +97,7 @@ export function AppearanceOptions({ compact }: { compact?: boolean }) {
       </fieldset>
 
       <fieldset>
-        <legend className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <legend className="mb-2 text-sm font-semibold">
           Mode
         </legend>
         <div className="grid grid-cols-3 gap-1 rounded-lg border bg-background p-1">
@@ -140,7 +140,7 @@ function MotionOption() {
   const hint = useId();
   return (
     <fieldset>
-      <legend className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Motion</legend>
+      <legend className="mb-2 text-sm font-semibold">Motion</legend>
       <label className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background px-3 py-2.5 text-sm transition duration-200 hover:border-primary/40 has-focus-visible:ring-3 has-focus-visible:ring-primary/30">
         <input
           type="checkbox"
