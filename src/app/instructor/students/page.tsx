@@ -114,7 +114,7 @@ export default async function StudentsPage({
 
       <form
         method="get"
-        className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card"
+        className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card"
       >
         <Field label="Course" htmlFor="course" className="min-w-52">
           <select id="course" name="course" defaultValue={course.id} className={inputClass}>
@@ -301,15 +301,15 @@ export default async function StudentsPage({
                 </form>
               )}
 
-              <h3 className="mt-5 border-t pt-4 text-sm font-semibold">
+              <h3 className="mt-5 border-t pt-4 font-heading text-base">
                 {profile ? `Given to ${profile.student.name}` : "Given to whole sections"}
               </h3>
               {assigned.length === 0 ? (
                 <p className="mt-1.5 text-sm text-muted-foreground">Nothing yet.</p>
               ) : (
-                <ul className="mt-2 space-y-2">
+                <ul className="mt-1 divide-y divide-border/80">
                   {assigned.map((item) => (
-                    <li key={item.id} className="rounded-lg border px-4 py-3 text-sm">
+                    <li key={item.id} className="py-3 text-sm">
                       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
                         <p className="min-w-0 font-semibold">
                           {item.conceptName ? `Practice: ${item.conceptName}` : "Feedback note"}
@@ -369,9 +369,9 @@ export default async function StudentsPage({
                     {plural(profile.hintCount, "hint")} requested in{" "}
                     {plural(profile.hints.length, "attempt")}. Hints are the ones you approved.
                   </p>
-                  <ul className="space-y-3">
+                  <ul className="divide-y divide-border/80">
                     {profile.hints.map((attempt) => (
-                      <li key={attempt.key} className="rounded-lg border px-4 py-3 text-sm">
+                      <li key={attempt.key} className="py-4 text-sm first:pt-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-semibold">
                             {attempt.assignmentTitle

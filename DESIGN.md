@@ -13,7 +13,7 @@ Routes, data, wireframe content and functionality unchanged. CSS-only motion
 | 1. Design audit | Done: critique below, proposals approved |
 | 2. Refined design system | Done (tokens, motion, shared components; see "Design system v3") |
 | 3. Showcase (landing, sign-in, both homes, insights) + snow | Done; **waiting for feedback** |
-| 4. Roll-out by group | In progress: courses, assignments + book, practice + progress, grading, insights done; next students, settings; NFR-03 load test once at the end; then `git worktree remove` the "before" build |
+| 4. Roll-out by group | In progress: courses, assignments + book, practice + progress, grading, insights, students done; next settings; NFR-03 load test once at the end; then `git worktree remove` the "before" build |
 
 **Skills used** (`~/.claude/skills`): ui-libraries-no-ai-look (critique lens;
 restyle radius, colour, type; one standout moment per page), glassmorphism
@@ -203,6 +203,9 @@ how Playwright stitches a `position: fixed` layer, not a bug.
 - **Insights** (main view done in Step 3): filter bar and "Recurring gaps"
   bar `rounded-xl` like every sheet; evidence excerpts as ruled lines instead
   of boxes inside the gap card; "% weak" across assessments in tabular digits.
+- **Students:** filter bar `rounded-xl`; "Given to …" heading in the serif;
+  given practice / notes and the hint history as ruled lines instead of boxes
+  (checked on a profile with hints and on one without).
 
 ### Audit (Step 1), main findings
 
