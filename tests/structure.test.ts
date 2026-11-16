@@ -82,10 +82,10 @@ describe("project structure", () => {
     );
   });
 
-  // Performance budget: three.js (~240 KB) belongs to the public landing and
-  // sign-in pages only. Only the 3D snow scene may import it; only the page
-  // background may load that scene (on demand, for "/" and /sign-in; checked
-  // live by npm run perf); and the background is mounted once, in the root layout.
+  // Performance budget: no three.js anywhere (design v3: one 2D snow canvas
+  // on every page; the 3D scene and the three / @react-three packages were
+  // removed; checked live by npm run perf); the background is mounted once,
+  // in the root layout.
   // The Groq key is read in src/lib/ai/groq.ts: only server code may reach it,
   // and no client component imports the AI service at all.
   it("keeps the Groq client and the AI service out of client code", () => {
@@ -107,8 +107,8 @@ describe("project structure", () => {
       const pattern = new RegExp(String.raw`(from\s+|import\s*\(?\s*)["'](` + module + String.raw`)["']`);
       return sources.filter((file) => pattern.test(readFileSync(file, "utf8"))).sort();
     };
-    assert.deepEqual(importing("three(/[^\"']*)?|@react-three/[^\"']+"), ["src/components/backdrop/snow-scene.tsx"]);
-    assert.deepEqual(importing("[^\"']*/snow-scene"), ["src/components/backdrop/campus-backdrop.tsx"]);
+    assert.deepEqual(importing("three(/[^\"']*)?|@react-three/[^\"']+"), []);
+    assert.deepEqual(importing("[^\"']*/snow-scene"), []);
     assert.deepEqual(importing("[^\"']*/campus-backdrop"), ["src/app/layout.tsx"]);
   });
 });

@@ -1,5 +1,269 @@
 # Schola redesign — progress
 
+## Premium pass v3 (branch `feature/design-v3`, started 2026-11-15)
+
+Goal: a distinctive, editorial-academic look that does not read as AI-made.
+Routes, data, wireframe content and functionality unchanged. CSS-only motion
+(no `motion` package, user's decision 2026-11-15). Fonts self-hosted through
+`next/font`, licence must allow web use.
+
+| Step | State |
+|------|-------|
+| 0. Skill inventory | Done, plan approved |
+| 1. Design audit | Done: critique below, proposals approved |
+| 2. Refined design system | Done (tokens, motion, shared components; see "Design system v3") |
+| 3. Showcase (landing, sign-in, both homes, insights) + snow | Done; **waiting for feedback** |
+| 4. Roll-out by group | Done (2026-11-16): all 7 groups, after shots, NFR-03 met (back-to-back recheck in PROGRESS.md, Phase 21); "before" worktrees removed |
+
+**Skills used** (`~/.claude/skills`): ui-libraries-no-ai-look (critique lens;
+restyle radius, colour, type; one standout moment per page), glassmorphism
+(edge light, depth, grain, fallbacks, limits), 60fps-animation (transform and
+opacity only; shadows via pseudo-element opacity), accessible-animation (tiered
+reduced motion), micro-interaction (100–250 ms, ease-out in, ease-in out),
+page-transition-animation (native View Transitions only, no FrozenRouter),
+svg-animation (optional). Skipped: gsap-web, lottie, ascii, all video skills,
+media-use, find-skills; specialist libraries (Sonner, Vaul, cmdk, Number Flow)
+because the app has no toasts, drawers or command menu.
+
+**Decisions (2026-11-15, user):**
+1. Page titles: sentence-case serif everywhere (Fraunces in Cedar,
+   Instrument Serif in Winter). Archivo capitals retired (supersedes the
+   2026-11-13 "Show" decision); Archivo is no longer loaded.
+2. Tabular (fixed-width) digits wherever scores and statistics line up,
+   not only in the large serif numerals.
+3. The snowy campus stays visible enough to carry the identity in light
+   and dark, however calm the surfaces get.
+4. Step 3 also shows one data-heavy page (grade review or insights).
+5. Motion is part of the redesign, all CSS: View Transitions between pages
+   (~200 ms fade + slight slide, plain fallback), scroll-driven reveals,
+   staggered lists, hover/focus/press on every control, smoother book turns,
+   one motion token set; reduced motion = fades; 60 fps on scroll. Step 3
+   shows motion as a recording or a before/after description per page.
+6. Fonts: all SIL Open Font License 1.1 (web use and self-hosting allowed):
+   Fraunces, Instrument Sans, Instrument Serif, Manrope, Geist Mono.
+7. Demo data: a stray unsubmitted draft on "Café case study" (created
+   2026-11-14 by manual testing, not by the seed) was deleted; it hid
+   "Return to draft" and failed one smoke check.
+
+**Screenshots:** `npx tsx scripts/design-shots.ts` (see its header):
+9 pages × cedar/winter × light/dark at 1366, plus 360. Note: full-page
+screenshots show the fixed background only behind the first screen; that is
+how Playwright stitches a `position: fixed` layer, not a bug.
+
+### Design system v3 (Step 2), all in `src/app/globals.css` unless named
+
+- **Type:** `--app-font-heading` for every `<h1>` and `.display-title`, sentence
+  case, `--title-weight` (Fraunces 520 / Instrument Serif 400), h2 at
+  `--heading-weight`. Utilities: `text-display` (hero, fluid 2.6–4.6rem),
+  `text-title` (page h1, 1.9–2.6rem), `text-section` (h2, 1.375rem),
+  `text-numeral` + `numeral` (key number in the serif), `eyebrow` (small
+  label, sentence case, ornament ink). Archivo removed from `layout.tsx`.
+- **Numbers:** `tabular-nums lining-nums` on `table, dd, input[type=number],
+  [role=meter], .num`; `Pill`, `CountList`, `WeightRow` use `.num`.
+- **Spacing names** (Tailwind `--spacing-*`): `tight` 0.5, `stack` 1, `sheet`
+  1.5, `page` 1.75, `section` 3 rem (e.g. `mb-page`, `p-sheet`).
+- **Radius:** Cedar `--radius` 0.7 → 0.5rem (sheets `rounded-xl` = 0.7rem);
+  Winter unchanged 0.3rem.
+- **Glass:** lit rim through `--tw-inset-shadow` (`--glass-light`,
+  `--glass-shade`), `-webkit-` prefix, solid fallback for
+  `prefers-reduced-transparency` and for no `backdrop-filter`.
+- **Campus visibility:** `--overlay` 40 → 30 % (light), 60 → 50 % (dark);
+  glass raised to the computed minimum that keeps every text at 4.5:1 over the
+  photo extremes (`tests/contrast.test.ts`, 34/34): card 86 / 81 / 91 / 81 %,
+  shell 74 / 59 / 82 / 69 % (cedar light, cedar dark, winter light, winter dark).
+- **Motion tokens** (one set, Winter's separate set removed):
+  `--motion-dur-instant 100 / quick 160 / base 200 / slow 320 / fill 600 /
+  turn 640 ms`, `--motion-stagger 40ms`, `--motion-ease-enter
+  (0.16,1,0.3,1)`, `-exit (0.55,0,0.75,0.2)`, `-move (0.65,0,0.35,1)`.
+  Tailwind's `ease-out/in/in-out` and default transition map to them; old
+  `--motion-ease/rise/grow/reveal/step` are aliases.
+- **Page transitions:** `src/components/layout/page-transition.tsx` (React
+  `<ViewTransition enter="page-enter" exit="page-exit" default="none">`),
+  rendered by `src/app/template.tsx`, `src/app/student/template.tsx`,
+  `src/app/instructor/template.tsx`. Old page: fade + 4 px up, 160 ms exit;
+  new: fade + 8 px up, 200 ms enter. Form posts on the same page never animate.
+- **Entry / scroll:** `.motion-stagger` lists (40 ms steps, max 6); `.reveal`
+  (every `Card`) rises in with `animation-timeline: view()` when supported.
+  The old "every block of #main on load" stagger was removed (the page
+  transition covers navigation; the first screen paints at once, better LCP).
+- **Hover / press:** `.motion-lift` = 1 px lift + shadow on its own `::after`
+  layer (opacity only), press `scale .985`; buttons transition colours and
+  `scale` only (no `transition-all`), press `scale .98`; global
+  `:focus-visible` outline 2 px `--ring`, offset 2 px.
+- **Reduced motion (tiered):** no travel, scale or scroll-driven motion;
+  fades of 100–160 ms; page change = fade; focus and colour kept.
+- **Book:** whole turns ease in-out (cubic), released drags ease out;
+  durations from the tokens; page lifts `translateZ` up to 18 px mid-turn;
+  cast shadow (`.book-shade`) peaks just after lift-off and before landing;
+  fold light (`.book-fold`): dark crease, highlight across the curve;
+  `will-change` only while turning.
+- **Shared components:** `PageHeader` / welcome banner: serif `text-title`,
+  ornament line removed; `Card`: `rounded-xl`, `text-section`, `.reveal`;
+  `Pill`: no outline; `Meter`: 6 px, solid primary; `Row` / `RowLink`:
+  ruled ledger lines (current row: tint + 3 px bar); `Panel` plain = ruled
+  section, not a box; `EmptyState`: quiet left-aligned note; inputs `rounded-md`.
+- **Screenshots:** `scripts/design-shots.ts` turns `.reveal` off for
+  full-page captures only (they do not scroll).
+
+### Showcase (Step 3)
+
+- **Landing:** hero panel set low so the first screen is the campus; serif
+  `text-display` title, sentence-case eyebrow. Three different section
+  layouts, no icon tiles: students = heading + example | numbered ruled list
+  (01–04 in serif numerals); instructors = wide heading with the intro beside
+  it, then a ruled 2×2 grid (primary top rule) beside a larger example;
+  rules = one strip, four columns divided by hairlines, small line icons.
+  Closing call to sign in left-aligned (crest | text | button). Wording unchanged.
+- **Sign-in:** one sheet (folio) instead of two floating boxes: left leaf =
+  wordmark, tagline, photo (arch / postcard), caption in sentence case; right
+  leaf = crest, form, reassurance line inside the sheet. `Logo size="lg"` is
+  sentence case ("Schola").
+- **Student home:** the next deadline leads (tinted block: course as eyebrow,
+  title in the serif, due + weak concepts); later items as ledger lines;
+  Reminders and "From your instructor" share the side column (no dead space);
+  courses = `CourseLedger` (one link per line: code · section, title, standing
+  + meter, "Open course →") instead of three identical cards. Facts line
+  ("3 courses · next assessment in 3 days") in the banner (`PageHeader meta`).
+- **Instructor home:** review queue first, with the count as a serif numeral
+  and one ledger line per kind of item (each links to its queue); alerts as
+  data: `5/8` numeral, "weak on …", course · section, `ThresholdBar` (share
+  with a tick at the alert threshold), % and "alert above n%"; "This term"
+  moved into the banner, the alert count to the Alerts header; courses as a
+  ledger (title in serif, code, students, sections).
+- **Class insights (data-heavy):** share weak per concept as large serif
+  tabular numerals beside the bar; question evidence leads with its % in its
+  own column; each recurring gap shows `affected/answered` as a numeral.
+- **Snow (user request 2026-11-15):** `snow-2d.ts` rewritten, one canvas on
+  every page, three.js no longer loaded anywhere (`snow-scene.tsx` kept on
+  disk, unused; ask before deleting). Three layers: far (r 1.1–1.8 px, 10–18
+  px/s, alpha .45–.65, ~1/7000 px²), mid (r 2–3.1, 20–34 px/s, .75–.92,
+  1/15000), near (r 3.6–5.4, 38–58 px/s, .9–1, 1/60000, max 30); gusty wind
+  per layer depth, per-flake drift and sway; light mode sprite = white core +
+  slate rim, dark = core + soft glow; public pages ×1.2, data-heavy pages
+  (grading, insights, students, assessments, questions, progress, results)
+  ×0.45; depth parallax with the mouse on landing / sign-in; quality steps
+  down to 35 % if frames run long; stops for reduced motion (no canvas at
+  all), the snow switch, hidden tab, typing. Snow is behind every panel
+  (z-index -1), never over text or fields.
+- **Bug found and fixed:** the CSS minifier writes `640ms` as `.64s`; the
+  book read it as 0.64 ms and turned instantly. `src/lib/motion.ts`
+  (`durationMs`, `motionToken`) reads both units; `tests/motion.test.ts`.
+- **Tools:** `scripts/design-motion.ts` (7 WebM recordings, incl. snow light /
+  dark); `scripts/design-shots.ts` page `insights-data` (CSC 2302). "Before"
+  material: worktree of commit `1cdbb9b` built in the scratchpad (node_modules
+  copied, `.env` hard-linked, never read).
+- **Measured 2026-11-15/16** (`npm run perf`, desktop / mobile, LCP ms · INP ms
+  · fps; before = 1cdbb9b, after = this step, same machine, same day; single
+  runs vary ±0.5 s LCP and ±100 ms INP here):
+  `/` 440·112·60 / 568·72·60 → 504·192·59 / 512·56·60, JS 426 → 187 KB;
+  `/sign-in` 1084·208·60 / 524·72·60 → 1008·80·60 / 572·72·60, JS 400 → 162 KB;
+  `/student` 2096·72·59 / 1032·104·55 → 764·64·51 (re-runs 1256–1300·144·58–60) / 1056·48·60;
+  `/instructor` 768·80·57 / 604·64·60 → 836·72·60 / 1324·48·60;
+  `/instructor/insights` 496·88·59 / 800·72·57 → 832·56·60 / 1064·48·60.
+  Warm probe of the LCP element (page title): 0.55–0.63 s. CLS 0 on all five.
+
+### Roll-out (Step 4)
+
+- **Before shots:** `scratchpad/before4` (27 pages, cedar light/dark, viewport
+  + full) from the 1cdbb9b worktree; after shots in `scratchpad/after4`.
+- **Removed (user OK 2026-11-16):** `snow-scene.tsx`, packages `three`,
+  `@react-three/fiber`, `@types/three` (drei was never installed). The
+  structure test now asserts nothing imports three.js or the scene.
+- **Shell:** sidebar tagline "University LMS" in sentence case; the "Soon"
+  tag too; the top-bar search shrinks to its icon under 640 px (it is not
+  available yet, so nothing is lost). Book cover label in sentence case.
+- **Bug fixed:** the spacing token `--spacing-block` made Tailwind's
+  `inline-block` also set `inline-size: 1.75rem` (every inline-block text
+  squeezed to 28 px since Step 2). Renamed `--spacing-page` (`mb-page`,
+  `gap-page`); `tests/design-tokens.test.ts` forbids keyword names.
+- **Courses:** student "My courses" = the course ledger (old card grid and
+  `StudentCourseCard` removed); course tabs `rounded-xl`; question review
+  headings in the serif, labels in sentence case; assessment table header in
+  sentence case.
+- **Assignments + book:** book cover title in the serif at full contrast;
+  help panels (Ask Schola, Ask AI) side by side on wide screens; labels in
+  sentence case.
+- **Practice + progress:** question prompts (open and reviewed) in the serif;
+  "Your mastery" heading in the serif; finished-session list as ledger lines
+  instead of boxes; tabular digits on question counts, mastery, scores, week
+  chart scale and values, past measurements; results page: score as a serif
+  numeral, table header in sentence case on one line, action buttons side by
+  side; week-chart table header in sentence case.
+- **Bug fixed:** `Row` / `RowLink` dropped their rule with `last:border-b-0`,
+  but pages wrap each row in its own `<li>`, so every ledger line inside a
+  list had no rule (measured 0 px on progress and practice). Now only the
+  last row of a list drops it (`[li:last-child>&]`).
+- **Grading:** `Subheading` (h3 inside cards: "All feedback", "Approved
+  rubric", "Ready to release", "Instructor review and approval") in the serif
+  at base size; `RowText` takes the free width (`flex-1`), so a row's status
+  pill stays at the right instead of dropping under a long detail line (it
+  did on half the feedback queue); detail lines ("AI 8.5 · final 8.5 / 20")
+  in tabular digits. Also applies to assignment details and student
+  assignments, checked.
+- **Insights** (main view done in Step 3): filter bar and "Recurring gaps"
+  bar `rounded-xl` like every sheet; evidence excerpts as ruled lines instead
+  of boxes inside the gap card; "% weak" across assessments in tabular digits.
+- **Students:** filter bar `rounded-xl`; "Given to …" heading in the serif;
+  given practice / notes and the hint history as ruled lines instead of boxes
+  (checked on a profile with hints and on one without).
+- **Settings** (both roles): Theme / Mode / Motion legends in sentence case,
+  no tracked capitals; loading skeleton `rounded-xl` (in 3/7).
+- **Probe note:** a hydration warning seen in dev on some pages came from the
+  screenshot probe setting `style.animation` on `.reveal` before React had
+  hydrated; clean loads log no console errors.
+- **After shots (2026-11-16):** same 27 pages × cedar light/dark × viewport
+  + full (108) in the old session's scratchpad `after4`, beside `before4`
+  (`…/5b649096-…/scratchpad/`), from a production build of `cd825cd`.
+- **Load test (NFR-03), 2026-11-16, this machine just after a restart:**
+  | Build | Rounds | Within 3 s | Median · p95 · slowest | Result |
+  |---|---|---|---|---|
+  | after (cd825cd) | 1 | 100 % | 71 · 216 · 435 ms | PASS |
+  | after | 3 | 94.4 % | 72 ms · 8.9 s · 150 s | FAIL (one ~145 s global stall; a leftover dev server was also running) |
+  | after | 3 | 94.4 % | 73 ms · 7.2 s · 8.7 s | FAIL (one ~7 s global stall, dev server gone) |
+  | after, fresh server | 3 | 93.8 % | 347 ms · 3.7 s · 10.4 s | FAIL (slow tail spread over all screens) |
+  | before (1cdbb9b), fresh server | 3 | 98.1 % | 279 ms · 2.4 s · 6.2 s | PASS |
+  Screens alone are equally fast in both builds (≈60–190 ms); no server
+  errors, PostgreSQL log clean. Server-side code barely differs from
+  1cdbb9b (three `template.tsx` with `<ViewTransition>`, root layout, three.js
+  removed). Not explained yet; numbers vary a lot between runs here. Next
+  idea: before/after back to back on a quiet machine, `LOAD_TRACE` on both.
+- **Load test resolved (2026-11-16, later):** back to back on a quieter machine,
+  fresh server each, 3 rounds: a63c509 / 1cdbb9b / be7f5db all 100 % within 3 s, p95
+  138 / 141 / 150 ms. The failures above were the machine, not the code (details in
+  PROGRESS.md, Phase 21).
+- **Gotcha:** stopping a background `npx next dev/start` task only ends the
+  shell wrapper on Windows; the server keeps its port. Stop it by PID
+  (`Get-NetTCPConnection -LocalPort <port>`).
+- **"Before" commit:** v3 uses `1cdbb9b` (worktree still registered). The
+  older resume note's `a63c509` is the v2 baseline (11 commits earlier).
+
+### Audit (Step 1), main findings
+
+- **Type:** three voices on every page (Archivo 900 capitals for every h1,
+  Fraunces/Instrument Serif h2, sans body) plus tracked-capital eyebrows. The
+  shouting capital page titles ("CLASS PERFORMANCE INSIGHTS", "SETTINGS")
+  are the strongest template tell and fight the academic feel. No scale: h2s
+  are all one size, key numbers are body text.
+- **Layout:** uniform bordered cards, often nested 3–4 deep (grade review:
+  panel › book › page › question card). Landing repeats one layout three times
+  (heading + example | 2×2 icon tiles). Grids stretch columns to equal height
+  and leave dead space (instructor home "My courses").
+- **Hierarchy:** the most important item is not first (instructor home: "45
+  items need review" at the bottom; student home: the next assessment is a
+  small pill). Data is buried in sentences ("63% (alert above 40%)").
+- **Colour:** badges in five hues (tan, blue, green, amber, red) on one
+  screen; accent used for everything clickable, so nothing stands out.
+- **Surfaces:** glass panels have no edge light or depth; a flat 1px border.
+  Empty and hidden states are dashed boxes with a centred dot (generic).
+- **Motion:** route changes have no transition (View Transitions only on theme
+  switch); entry stagger animates content below the fold that nobody sees;
+  `motion-lift` and buttons animate `box-shadow` / `transition-all` (paint per
+  frame); two near-identical motion token sets per theme; hard-coded
+  durations (700, 800 ms); book turn uses an ease-out curve, so the leaving
+  page starts at full speed.
+- **Small:** 360 px top bar cuts the search field to "Sea"; Winter h2s in
+  Instrument Serif 400 read thin at 20–24 px; "UNIVERSITY LMS" tagline.
+
 Branch: `feature/design-v2` (never `main`). Commits: `Design: <summary>`.
 Scope: visual design and motion. Routes, data rules, content, flow and
 navigation of WF-01 to WF-19 stay as they are; the book changes how some

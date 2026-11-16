@@ -979,6 +979,22 @@ Since Phase 12 this only worked for imported assessments; the to-do is now close
   back within 3 s. More traffic than the reference load means more server processes.
   Seen along the way: each screen costs ~60–100 ms of server CPU, mostly rendering (data
   ~12 ms, session ~5 ms); the server grows to ~750 MB under load.
+- **NFR-03 recheck after the redesign (2026-11-16), still met.** Same test, default 3
+  rounds (1,800 screens, 100 users), each build on a freshly started `next start` server,
+  run back to back, other apps closed (background CPU still ~40 % on this machine):
+  | Build | Within 3 s | Median · p95 · slowest |
+  |---|---|---|
+  | `a63c509` (this phase, before any design work) | 100 % | 52 · 138 · 356 ms |
+  | `1cdbb9b` (before design v3) | 100 % | 56 · 141 · 363 ms |
+  | `be7f5db` (design v3 rolled out) | 100 % | 58 · 150 · 353 ms |
+  The three builds are the same within noise; the redesign did not slow the server.
+  Earlier the same evening the v3 build failed narrowly (93.8–94.4 % within 3 s): whole-
+  server stalls of 7–145 s at random moments, every screen affected, nothing in the server
+  or PostgreSQL logs, and one 3-round run of `1cdbb9b` passed at 98.1 % in between. Those
+  runs had a busier machine (browser and editor open, a forgotten `next dev` on 3301 in one
+  of them) and a server started as a Git Bash background job (`npx next start`); the clean
+  runs started it directly (`node node_modules/next/dist/bin/next start`). Treat a failure
+  like that as a machine limit and re-run on a quiet machine before suspecting the code.
 - **Found when resuming:** the interrupted session had left its server running on port 3300
   (stopped first). Its smoke run had 8 failures: the 7 routes above, and an audit false
   positive — React streams part of a row link (`<template id="P:n">` filled from

@@ -38,7 +38,7 @@ export function SignInForm({ urlError }: { urlError?: string }) {
       <div className="space-y-2">
         <label
           htmlFor="email"
-          className="block text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+          className="block text-sm font-semibold"
         >
           University email
         </label>

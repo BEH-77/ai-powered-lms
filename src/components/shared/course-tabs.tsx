@@ -20,7 +20,7 @@ export function CourseTabs({ courseId, current }: { courseId: string; current: C
     // scrolls sideways on narrow screens and would clip an outer ring.
     <nav
       aria-label="Course pages"
-      className="mb-6 overflow-x-auto rounded-2xl border glass-shell px-2 text-sidebar-foreground shadow-card"
+      className="mb-page overflow-x-auto rounded-xl border glass-shell px-2 text-sidebar-foreground shadow-card"
     >
       <ul className="flex min-w-max gap-1">
         {TABS.map((tab) => (

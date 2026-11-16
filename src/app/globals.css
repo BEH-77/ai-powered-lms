@@ -16,7 +16,7 @@
   --font-sans: var(--app-font-body);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--app-font-heading);
-  --font-display: var(--app-font-display);
+  --font-display: var(--app-font-heading);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -71,7 +71,49 @@
   --radius-4xl: calc(var(--radius) * 2.6);
   --shadow-card: var(--card-shadow);
   --shadow-raised: var(--raised-shadow);
-  --ease-soft: var(--motion-ease);
+
+  /*
+   * Type scale (design v3): about 1.25 between steps, fluid at the top.
+   * text-display = landing hero; text-title = the page's <h1>; text-section =
+   * a card or section <h2>; text-numeral = a key number set in the serif.
+   */
+  --text-display: clamp(2.6rem, 1.7rem + 3.4vw, 4.6rem);
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.025em;
+  --text-title: clamp(1.9rem, 1.45rem + 1.35vw, 2.6rem);
+  --text-title--line-height: 1.06;
+  --text-title--letter-spacing: -0.02em;
+  --text-section: 1.375rem;
+  --text-section--line-height: 1.2;
+  --text-section--letter-spacing: -0.012em;
+  --text-numeral: clamp(2rem, 1.7rem + 0.9vw, 2.6rem);
+  --text-numeral--line-height: 1;
+  --text-numeral--letter-spacing: -0.02em;
+  --text-eyebrow: 0.75rem;
+  --text-eyebrow--line-height: 1.3;
+
+  /*
+   * Spacing rhythm on a 4 px grid, named by role: inside a row (tight),
+   * between items (stack), inside a sheet (sheet), between blocks of a page
+   * (page) and between page sections (section). Never name one after a
+   * display keyword: "inline-block" would also read as inline-size: block.
+   */
+  --spacing-tight: 0.5rem;
+  --spacing-stack: 1rem;
+  --spacing-sheet: 1.5rem;
+  --spacing-page: 1.75rem;
+  --spacing-section: 3rem;
+
+  /* Motion: one set for both themes (values in :root, below). */
+  --ease-soft: var(--motion-ease-move);
+  --ease-enter: var(--motion-ease-enter);
+  --ease-exit: var(--motion-ease-exit);
+  --ease-move: var(--motion-ease-move);
+  --ease-out: var(--motion-ease-enter);
+  --ease-in: var(--motion-ease-exit);
+  --ease-in-out: var(--motion-ease-move);
+  --default-transition-duration: var(--motion-dur-quick);
+  --default-transition-timing-function: var(--motion-ease-move);
 }
 
 /*
@@ -135,29 +177,49 @@
   --sidebar-border: oklch(0.89 0.018 80);
   --sidebar-ring: oklch(0.43 0.095 158);
 
-  /* Type: page titles and heroes in a heavy grotesque, set in capitals (both
-     themes); card titles in a scholarly serif; body in a clear sans. */
-  --app-font-display: var(--font-archivo);
+  /* Type (design v3): one serif voice for titles and headings, in sentence
+     case, over a clear sans. Fraunces is variable: a lighter weight at title
+     size reads editorial, a firmer one at card size stays legible. */
   --app-font-body: var(--font-instrument-sans);
   --app-font-heading: var(--font-fraunces);
   --heading-weight: 600;
+  --title-weight: 520;
   --heading-size-adjust: none;
   /* Photos: black and white, tinted with the theme's accent (cedar here). */
   --photo-filter: grayscale(1) contrast(1.12) brightness(1.03);
   --photo-tint: var(--ornament);
   --photo-tint-opacity: 0.38;
-  /* Shape: soft corners, warm low light from above. */
-  --radius: 0.7rem;
+  /* Shape: firmer corners than shadcn's default (sheets 0.7rem, rows and
+     controls 0.4rem), warm low light from above. */
+  --radius: 0.5rem;
   --card-shadow: 0 1px 2px rgb(60 40 20 / 0.04), 0 8px 24px -14px rgb(60 40 20 / 0.16);
   --raised-shadow: 0 1px 2px rgb(60 40 20 / 0.05), 0 16px 40px -14px rgb(60 40 20 / 0.24);
   /* The eight-point star lattice of the carved ceiling: a faint watermark. */
   --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%230d5f3b' stroke-opacity='.035' stroke-width='1'%3E%3Cpath d='M28 16l12 12-12 12-12-12z'/%3E%3Cpath d='M19.5 19.5h17v17h-17z'/%3E%3Cpath d='M0 28h12M44 28h12M28 0v12M28 44v12'/%3E%3C/g%3E%3C/svg%3E");
-  /* Motion: quick and light (page entry about 220 ms, ease-out). */
-  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --motion-rise: 220ms;
-  --motion-grow: 600ms;
-  --motion-reveal: 700ms;
-  --motion-step: 35ms;
+  /*
+   * Motion (design v3), one set for every theme and mode:
+   *  instant 100 ms  press, toggles          quick 160 ms  hover, focus, exits
+   *  base    200 ms  enters, page change     slow  320 ms  panels, slides
+   *  fill    600 ms  meters filling          turn  640 ms  a book page
+   * Easings: enter = decelerate (arrives softly), exit = accelerate (leaves
+   * promptly), move = in-out (things that travel: a page, the nav highlight).
+   */
+  --motion-dur-instant: 100ms;
+  --motion-dur-quick: 160ms;
+  --motion-dur-base: 200ms;
+  --motion-dur-slow: 320ms;
+  --motion-dur-fill: 600ms;
+  --motion-dur-turn: 640ms;
+  --motion-stagger: 40ms;
+  --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-exit: cubic-bezier(0.55, 0, 0.75, 0.2);
+  --motion-ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Older names, kept so nothing that still uses them breaks. */
+  --motion-ease: var(--motion-ease-enter);
+  --motion-rise: var(--motion-dur-base);
+  --motion-grow: var(--motion-dur-fill);
+  --motion-reveal: var(--motion-dur-fill);
+  --motion-step: var(--motion-stagger);
   /*
    * Page background, both themes: the snowy campus, fixed behind everything
    * (CampusBackdrop, .campus-backdrop below), under an overlay of the page colour. Content sits on frosted glass:
@@ -167,10 +229,13 @@
    * photo as seen through the glass (computed from the image, see
    * DESIGN.md; checked in tests/contrast.test.ts).
    */
-  --overlay: 40%;
+  --overlay: 30%;
   --glass-card: 86%;
-  --glass-shell: 72%;
+  --glass-shell: 74%;
   --glass-edge: rgb(255 255 255 / 0.55);
+  /* The lit rim of a glass panel: a bright top edge and a faint lower shade. */
+  --glass-light: rgb(255 255 255 / 0.75);
+  --glass-shade: rgb(60 40 20 / 0.06);
   /* Glass while snow falls (all themes): no blur, so a white flake or the
      darkest pine can sit right behind the text; tested against pure black
      and white (tests/contrast.test.ts). */
@@ -232,10 +297,12 @@
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -16px rgb(0 0 0 / 0.6);
   --raised-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 18px 44px -16px rgb(0 0 0 / 0.7);
   --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23f4eee1' stroke-opacity='.03' stroke-width='1'%3E%3Cpath d='M28 16l12 12-12 12-12-12z'/%3E%3Cpath d='M19.5 19.5h17v17h-17z'/%3E%3Cpath d='M0 28h12M44 28h12M28 0v12M28 44v12'/%3E%3C/g%3E%3C/svg%3E");
-  --overlay: 60%;
-  --glass-card: 78%;
-  --glass-shell: 50%;
+  --overlay: 50%;
+  --glass-card: 81%;
+  --glass-shell: 59%;
   --glass-edge: rgb(255 255 255 / 0.09);
+  --glass-light: rgb(255 255 255 / 0.07);
+  --glass-shade: rgb(0 0 0 / 0.25);
 }
 
 /* Winter Quad · light */
@@ -292,6 +359,7 @@
   --app-font-body: var(--font-manrope);
   --app-font-heading: var(--font-instrument-serif);
   --heading-weight: 400;
+  --title-weight: 400;
   --heading-size-adjust: 0.5;
   /* Photos tinted with the terracotta of the roofs. */
   --photo-tint: var(--primary);
@@ -301,15 +369,10 @@
   --card-shadow: 0 0 #0000;
   --raised-shadow: 0 18px 40px -24px rgb(29 39 51 / 0.4);
   --pattern: none;
-  /* Motion: a touch softer, like falling snow, still quick. */
-  --motion-ease: cubic-bezier(0.25, 0.6, 0.25, 1);
-  --motion-rise: 240ms;
-  --motion-grow: 700ms;
-  --motion-reveal: 800ms;
-  --motion-step: 40ms;
-  --overlay: 40%;
+  --glass-shade: rgb(29 39 51 / 0.06);
+  --overlay: 30%;
   --glass-card: 91%;
-  --glass-shell: 81%;
+  --glass-shell: 82%;
 }
 
 /* Winter Quad · dark */
@@ -363,9 +426,10 @@
   --sidebar-ring: oklch(0.73 0.12 42);
 
   --raised-shadow: 0 18px 44px -20px rgb(0 0 0 / 0.7);
-  --overlay: 60%;
-  --glass-card: 78%;
-  --glass-shell: 62%;
+  --glass-shade: rgb(0 0 0 / 0.25);
+  --overlay: 50%;
+  --glass-card: 81%;
+  --glass-shell: 69%;
 }
 
 /*
@@ -405,13 +469,6 @@
   width: 100%;
   height: 100%;
 }
-div.campus-backdrop__snow {
-  opacity: 0;
-  transition: opacity 700ms ease-out;
-}
-div.campus-backdrop__snow[data-shown] {
-  opacity: 1;
-}
 
 /*
  * While snow falls (data-backdrop-live, set by CampusBackdrop) the glass
@@ -421,24 +478,60 @@ div.campus-backdrop__snow[data-shown] {
  */
 [data-backdrop-live] .glass-card {
   backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   background-color: color-mix(in srgb, var(--card) var(--glass-still-card), transparent);
 }
 [data-backdrop-live] .glass-shell {
   backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   background-color: color-mix(in srgb, var(--sidebar) var(--glass-still-shell), transparent);
 }
 
-/* Frosted glass: content cards, and the shell around them (plain text only). */
+/*
+ * Frosted glass: content cards, and the shell around them (plain text only).
+ * The rim catches light: a bright top edge and a faint lower shade, joined to
+ * the element's own shadow-* utility through Tailwind's inset-shadow slot, so
+ * it costs nothing extra to paint. Blur is never animated.
+ */
 @utility glass-card {
   background-color: color-mix(in srgb, var(--card) var(--glass-card), transparent);
   border-color: var(--glass-edge);
   backdrop-filter: blur(24px) saturate(1.15);
+  -webkit-backdrop-filter: blur(24px) saturate(1.15);
+  --tw-inset-shadow: inset 0 1px 0 0 var(--glass-light), inset 0 -1px 0 0 var(--glass-shade);
 }
 
 @utility glass-shell {
   background-color: color-mix(in srgb, var(--sidebar) var(--glass-shell), transparent);
   border-color: var(--glass-edge);
   backdrop-filter: blur(24px) saturate(1.15);
+  -webkit-backdrop-filter: blur(24px) saturate(1.15);
+  --tw-inset-shadow: inset 0 1px 0 0 var(--glass-light);
+}
+
+/* No see-through panels for people who ask for less transparency, or where
+   the browser cannot blur: the same colours, solid (or nearly). */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-card,
+  [data-backdrop-live] .glass-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--card);
+  }
+  .glass-shell,
+  [data-backdrop-live] .glass-shell {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--sidebar);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-card {
+    background-color: color-mix(in srgb, var(--card) var(--glass-still-card), transparent);
+  }
+  .glass-shell {
+    background-color: color-mix(in srgb, var(--sidebar) var(--glass-still-shell), transparent);
+  }
 }
 
 /* Fixed colours for the theme pickers, so each option previews its own theme. */
@@ -466,6 +559,26 @@ html {
     font-optical-sizing: auto;
     letter-spacing: -0.012em;
   }
+  /* Numbers that line up (scores, counts, statistics, tables, number
+     fields) use fixed-width lining digits. */
+  table,
+  dd,
+  input[type="number"],
+  [role="meter"],
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  /* Links: a quiet underline that firms up on hover. */
+  a {
+    text-underline-offset: 0.22em;
+    text-decoration-thickness: from-font;
+  }
+  /* One visible focus style for every control, unless a component draws its
+     own ring (those use outline-none + ring utilities, which win). */
+  :where(a, button, summary, select, input, textarea, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
   ::selection {
     background: var(--ornament-soft);
     color: var(--foreground);
@@ -477,33 +590,42 @@ html {
  * Instrument Serif has a single 400 weight and a small x-height). Outside
  * the layers on purpose, so it wins over font-bold on older screens.
  */
-:is(h2, .font-heading) {
+:is(h1, h2, .font-heading, .display-title) {
   font-weight: var(--heading-weight);
   font-size-adjust: var(--heading-size-adjust);
 }
 
 /*
- * Display type, after the "Show" reference: every page title (the one <h1>)
- * and the heroes, heavy and slightly wide, in capitals. Also outside the
- * layers, so older screens that set their own heading classes follow it.
+ * Page titles (the one <h1>) and heroes (design v3): the theme's serif in
+ * sentence case, lighter than the card headings, tight and balanced. Outside
+ * the layers, so older screens that set their own heading classes follow it.
  */
 :is(h1, .display-title) {
-  font-family: var(--app-font-display);
-  font-weight: 900;
-  font-stretch: 112%;
-  font-size-adjust: none;
-  text-transform: uppercase;
+  font-family: var(--app-font-heading);
+  font-optical-sizing: auto;
+  font-weight: var(--title-weight);
   letter-spacing: -0.02em;
-  line-height: 0.95;
+  line-height: 1.06;
+  text-wrap: balance;
 }
 
-/* Welcome titles: the display face at a calmer size, in normal case. */
-.title-plain {
-  text-transform: none;
-  font-weight: 800;
-  font-stretch: 100%;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
+/* A key number in the serif (counts to review, a score): fixed-width digits. */
+@utility numeral {
+  font-family: var(--app-font-heading);
+  font-optical-sizing: auto;
+  font-weight: var(--title-weight);
+  font-size: var(--text-numeral);
+  line-height: var(--text-numeral--line-height);
+  letter-spacing: var(--text-numeral--letter-spacing);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* A small label above a heading: sentence case, not tracked capitals. */
+@utility eyebrow {
+  font-size: var(--text-eyebrow);
+  line-height: var(--text-eyebrow--line-height);
+  font-weight: 600;
+  color: var(--ornament-ink);
 }
 
 /* Campus photos: black and white with the theme's accent laid over in "color" mode. */
@@ -537,12 +659,27 @@ html {
   mask: url("/images/campus/crest-mask.webp") center / contain no-repeat;
 }
 
-/* ---------- Motion: calm, short, and off for people who ask for less. ---------- */
+/* ---------- Motion (design v3): one token set, CSS only ---------- */
+/*
+ * What moves, and how (tokens in :root):
+ *  - Changing page: the old page fades out with a 4 px lift (quick, exit
+ *    easing), the new one fades in from 8 px below (base, enter easing).
+ *    React's <ViewTransition> in the student / instructor / root templates
+ *    names them page-exit and page-enter. Browsers without View Transitions
+ *    simply show the new page.
+ *  - Lists and grids (.motion-stagger): items arrive one after another.
+ *  - Sections below the fold (.reveal): rise in as they scroll into view,
+ *    driven by the scroll position (animation-timeline: view()), so it costs
+ *    no script and runs on the compositor. Not supported → simply shown.
+ *  - Hover / press: transform and opacity only (a shadow fades in on its own
+ *    layer instead of animating box-shadow).
+ * Only transform and opacity ever animate (60 fps on scroll).
+ */
 
 @keyframes schola-rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    translate: 0 8px;
   }
 }
 
@@ -572,93 +709,207 @@ html {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  /* Each page's blocks settle in one after another. */
-  #main > *,
-  .motion-rise {
-    animation: schola-rise var(--motion-rise) var(--motion-ease) both;
-  }
-  #main > :nth-child(2) {
-    animation-delay: calc(var(--motion-step) * 1);
-  }
-  #main > :nth-child(3) {
-    animation-delay: calc(var(--motion-step) * 2);
-  }
-  #main > :nth-child(4) {
-    animation-delay: calc(var(--motion-step) * 3);
-  }
-  #main > :nth-child(5) {
-    animation-delay: calc(var(--motion-step) * 4);
-  }
-  #main > :nth-child(n + 6) {
-    animation-delay: calc(var(--motion-step) * 5);
-  }
-  /* Cards and rows in a list or grid reveal one after another. */
-  .motion-stagger > * {
-    animation: schola-rise var(--motion-rise) var(--motion-ease) both;
-  }
-  .motion-stagger > :nth-child(2) {
-    animation-delay: calc(var(--motion-step) * 1.5);
-  }
-  .motion-stagger > :nth-child(3) {
-    animation-delay: calc(var(--motion-step) * 3);
-  }
-  .motion-stagger > :nth-child(n + 4) {
-    animation-delay: calc(var(--motion-step) * 4.5);
-  }
-  .motion-delay-1 {
-    animation-delay: calc(var(--motion-step) * 2.5);
-  }
-  .motion-delay-2 {
-    animation-delay: calc(var(--motion-step) * 5);
-  }
-  /* Progress bars fill from the left. */
-  .motion-grow {
-    transform-origin: left center;
-    animation: schola-grow var(--motion-grow) var(--motion-ease) 150ms both;
-  }
-  /* Campus photos come into focus. */
-  .motion-reveal {
-    animation: schola-reveal var(--motion-reveal) var(--motion-ease) both;
-  }
-  .motion-fade {
-    animation: schola-fade 800ms ease-out both;
-  }
-  .motion-pop {
-    animation: schola-pop 160ms var(--motion-ease) both;
-  }
-  /* Soft lift on hover for things you can click. */
-  .motion-lift {
-    transition:
-      transform 160ms var(--motion-ease),
-      box-shadow 160ms var(--motion-ease),
-      background-color 160ms,
-      border-color 160ms;
-  }
-  .motion-lift:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--raised-shadow);
-  }
-  /* Switching theme or mode cross-fades the whole page (View Transitions). */
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 250ms;
-    animation-timing-function: var(--motion-ease);
+@keyframes schola-scroll-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
   }
 }
 
-/* Reduced motion: nothing moves; things only fade in, quickly. */
+@keyframes schola-page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes schola-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@layer components {
+  /* Soft lift on hover for things you can click; a press settles it. */
+  .motion-lift {
+    position: relative;
+    transition:
+      translate var(--motion-dur-quick) var(--motion-ease-enter),
+      scale var(--motion-dur-instant) var(--motion-ease-enter),
+      background-color var(--motion-dur-quick) var(--motion-ease-move),
+      border-color var(--motion-dur-quick) var(--motion-ease-move),
+      color var(--motion-dur-quick) var(--motion-ease-move);
+  }
+  .motion-lift::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--raised-shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-dur-quick) var(--motion-ease-move);
+  }
+  .motion-lift:active {
+    scale: 0.985;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) {
+    .motion-lift:hover {
+      translate: 0 -1px;
+    }
+    .motion-lift:hover::after {
+      opacity: 1;
+    }
+  }
+
+  /* Lists and grids: items arrive one after another (at most six steps). */
+  .motion-stagger > *,
+  .motion-rise {
+    animation: schola-rise var(--motion-dur-base) var(--motion-ease-enter) both;
+  }
+  .motion-stagger > :nth-child(2) {
+    animation-delay: calc(var(--motion-stagger) * 1);
+  }
+  .motion-stagger > :nth-child(3) {
+    animation-delay: calc(var(--motion-stagger) * 2);
+  }
+  .motion-stagger > :nth-child(4) {
+    animation-delay: calc(var(--motion-stagger) * 3);
+  }
+  .motion-stagger > :nth-child(5) {
+    animation-delay: calc(var(--motion-stagger) * 4);
+  }
+  .motion-stagger > :nth-child(n + 6) {
+    animation-delay: calc(var(--motion-stagger) * 5);
+  }
+  .motion-delay-1 {
+    animation-delay: calc(var(--motion-stagger) * 2);
+  }
+  .motion-delay-2 {
+    animation-delay: calc(var(--motion-stagger) * 4);
+  }
+
+  /* Sections rise in as they scroll into view (not those already in a
+     staggered group, which have their own entry). */
+  @supports (animation-timeline: view()) {
+    .reveal:not(.motion-stagger > *) {
+      animation: schola-scroll-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+
+  /* Progress bars fill from the left. */
+  .motion-grow {
+    transform-origin: left center;
+    animation: schola-grow var(--motion-dur-fill) var(--motion-ease-enter) 120ms both;
+  }
+  /* Campus photos come into focus. */
+  .motion-reveal {
+    animation: schola-reveal var(--motion-dur-fill) var(--motion-ease-enter) both;
+  }
+  .motion-fade {
+    animation: schola-fade var(--motion-dur-slow) var(--motion-ease-enter) both;
+  }
+  .motion-pop {
+    animation: schola-pop var(--motion-dur-quick) var(--motion-ease-enter) both;
+  }
+
+  /* Changing page (React <ViewTransition>, see the templates). */
+  ::view-transition-old(.page-exit) {
+    animation: schola-page-out var(--motion-dur-quick) var(--motion-ease-exit) both;
+  }
+  ::view-transition-new(.page-enter) {
+    animation: schola-page-in var(--motion-dur-base) var(--motion-ease-enter) 60ms both;
+  }
+  /* Switching theme or mode cross-fades the whole page. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--motion-dur-slow);
+    animation-timing-function: var(--motion-ease-move);
+  }
+}
+
+/*
+ * Reduced motion, tiered (not a kill switch): nothing travels, scales or
+ * follows the scroll; things still fade, quickly, so nothing teleports.
+ * Focus rings, colour changes and loading indicators stay.
+ */
 @media (prefers-reduced-motion: reduce) {
-  #main > *,
   .motion-rise,
   .motion-stagger > *,
   .motion-pop,
   .motion-reveal,
   .motion-fade {
-    animation: schola-fade 150ms ease-out both;
+    animation: schola-fade var(--motion-dur-quick) ease-out both;
+  }
+  .motion-lift,
+  .motion-lift::after {
+    transition-property: background-color, border-color, color;
+  }
+  .motion-lift:active {
+    scale: none;
+  }
+  ::view-transition-old(.page-exit) {
+    animation: schola-fade var(--motion-dur-instant) ease-in both reverse;
+  }
+  ::view-transition-new(.page-enter) {
+    animation: schola-fade var(--motion-dur-quick) ease-out both;
   }
   ::view-transition-old(root),
   ::view-transition-new(root) {
-    animation-duration: 150ms;
+    animation-duration: var(--motion-dur-quick);
   }
+}
+
+/* ---------- The book (src/components/shared/book.tsx) ---------- */
+/*
+ * The turning page and the pages under it are shaded from two custom
+ * properties the book writes once per frame: --fold (0 → 1 → 0, how far the
+ * page is lifted) and --shade (shadow cast by the page above). Gradients are
+ * painted once; only their opacity changes.
+ */
+.book-shade {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: var(--shade, 0);
+}
+.book-shade[data-side="left"] {
+  background: linear-gradient(to left, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.08) 45%, transparent 85%);
+}
+.book-shade[data-side="right"] {
+  background: linear-gradient(to right, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.08) 45%, transparent 85%);
+}
+/* The light on a bending page: dark in the fold, a soft highlight across the
+   belly of the curve, then the free edge. */
+.book-fold {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: var(--fold, 0);
+}
+.book-fold[data-side="left"] {
+  background: linear-gradient(
+    to left,
+    rgb(0 0 0 / 0.28),
+    rgb(0 0 0 / 0.06) 18%,
+    rgb(255 255 255 / 0.14) 46%,
+    transparent 70%,
+    rgb(0 0 0 / 0.06)
+  );
+}
+.book-fold[data-side="right"] {
+  background: linear-gradient(
+    to right,
+    rgb(0 0 0 / 0.28),
+    rgb(0 0 0 / 0.06) 18%,
+    rgb(255 255 255 / 0.14) 46%,
+    transparent 70%,
+    rgb(0 0 0 / 0.06)
+  );
 }

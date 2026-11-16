@@ -65,7 +65,7 @@ export function Logo({
       className={cn(
         "inline-flex items-center gap-2.5 font-heading",
         on === "sidebar" ? "text-sidebar-foreground" : "text-primary winter:text-foreground",
-        size === "lg" ? "text-[28px] tracking-[0.04em]" : "text-[22px]",
+        size === "lg" ? "text-[30px] tracking-[-0.01em]" : "text-[22px]",
         className
       )}
     >
@@ -77,7 +77,7 @@ export function Logo({
           />
         }
       />
-      {size === "lg" ? "SCHOLA" : "Schola"}
+      Schola
     </span>
   );
 }

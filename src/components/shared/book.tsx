@@ -14,6 +14,7 @@ import {
 import { ChevronLeft, ChevronRight, List } from "lucide-react";
 import { Ornament } from "@/components/layout/logo";
 import { BOOK_PAGE_FIELD, type AutosaveResult } from "@/lib/book";
+import { motionToken } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 // A set of items read as an open book: a cover, one page per item, an
@@ -51,13 +52,21 @@ type SaveState =
   | { state: "saved"; at: string }
   | { state: "error"; error: string };
 
-const TURN_MS = 520;
-const SLIDE_MS = 260;
-const FADE_MS = 180;
+// Durations come from the motion tokens in globals.css (one set for the app);
+// these are the fallbacks if a token cannot be read.
+const TURN_MS = 640;
+const SLIDE_MS = 320;
+const FADE_MS = 200;
 /** The book shows two pages side by side when it is at least this wide (px). */
 const SPREAD_MIN_WIDTH = 880;
 
-const ease = (t: number) => 1 - (1 - t) ** 3;
+/** A whole turn: the page lifts slowly, travels, and lands softly. */
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+/** Finishing a turn already in motion (a released drag): decelerate only. */
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+/** A motion token (e.g. --motion-dur-turn) in milliseconds. */
+const tokenMs = motionToken;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 function isEditable(target: EventTarget | null): boolean {
@@ -158,20 +167,24 @@ export function Book({
       const under = forward ? current.to + 1 : current.to;
       const covered = forward ? current.from : current.from + 1;
       const sign = forward ? -1 : 1;
+      // Lifted towards the reader mid-turn, as a real page bows off the stack.
+      const raise = `translateZ(${(lift * 18).toFixed(1)}px)`;
       if (angle <= 90) {
-        set(leaving, "transform", `perspective(2400px) rotateY(${sign * angle}deg) rotateX(${tilt}deg)`);
+        set(leaving, "transform", `perspective(2400px) rotateY(${sign * angle}deg) rotateX(${tilt}deg) ${raise}`);
         set(leaving, "visibility", "visible");
         set(arriving, "visibility", "hidden");
       } else {
-        set(arriving, "transform", `perspective(2400px) rotateY(${-sign * (180 - angle)}deg) rotateX(${tilt}deg)`);
+        set(arriving, "transform", `perspective(2400px) rotateY(${-sign * (180 - angle)}deg) rotateX(${tilt}deg) ${raise}`);
         set(arriving, "visibility", "visible");
         set(leaving, "visibility", "hidden");
       }
       set(leaving, "--fold", String(lift));
       set(arriving, "--fold", String(lift));
-      // Soft shadow on the page being uncovered, then on the page being covered.
-      set(under, "--shade", String(angle <= 90 ? 1 - angle / 90 : 0));
-      set(covered, "--shade", String(angle > 90 ? ((angle - 90) / 90) * 0.7 : 0));
+      // The shadow the turning page casts: on the page it uncovers, deepest
+      // just after it lifts; then on the page it is about to cover, deepest
+      // just before it lands.
+      set(under, "--shade", String(angle <= 90 ? Math.sin(((90 - angle) / 90) * Math.PI) * 0.85 : 0));
+      set(covered, "--shade", String(angle > 90 ? Math.sin(((angle - 90) / 90) * (Math.PI / 2)) * 0.75 : 0));
     },
     [step]
   );
@@ -241,9 +254,17 @@ export function Book({
   const animate = useCallback(
     (current: Turn, target: 0 | 1) => {
       cancelAnimationFrame(frame.current);
-      const base = current.mode === "curl" ? TURN_MS : current.mode === "slide" ? SLIDE_MS : FADE_MS;
+      const base =
+        current.mode === "curl"
+          ? tokenMs("--motion-dur-turn", TURN_MS)
+          : current.mode === "slide"
+            ? tokenMs("--motion-dur-slow", SLIDE_MS)
+            : tokenMs("--motion-dur-base", FADE_MS);
       const start = progress.current;
       const duration = base * Math.max(0.3, Math.abs(target - start));
+      // From rest (a button, a key, a tap): ease in and out. From a drag
+      // already under way: carry its speed and settle.
+      const ease = start === 0 && target === 1 && current.mode !== "fade" ? easeInOut : easeOut;
       const t0 = performance.now();
       const tick = (now: number) => {
         const t = clamp((now - t0) / duration);
@@ -492,7 +513,9 @@ export function Book({
               data-page-id={sheet.key}
               inert={!visible || (turn !== null && !(page >= turn.to && page < turn.to + step))}
               className={cn(
-                "relative row-start-1 [transform-style:preserve-3d] will-change-transform",
+                "relative row-start-1 [transform-style:preserve-3d]",
+                // Its own layer only while a turn is under way (60fps-animation).
+                turn && turn.mode !== "fade" && visible && "will-change-transform",
                 spread ? (left ? "col-start-1 origin-right" : "col-start-2 origin-left") : "col-start-1 origin-left",
                 !visible && "invisible"
               )}
@@ -515,16 +538,9 @@ export function Book({
                     "from-foreground/12 to-transparent"
                   )}
                 />
-                {/* Shadow of the page turning above, and the light on a bending page */}
-                <div aria-hidden className="pointer-events-none absolute inset-0 bg-foreground/20 opacity-[var(--shade,0)]" />
-                <div
-                  aria-hidden
-                  className={cn(
-                    "pointer-events-none absolute inset-0 opacity-[var(--fold,0)]",
-                    left ? "bg-gradient-to-r" : "bg-gradient-to-l",
-                    "from-foreground/25 via-transparent to-transparent"
-                  )}
-                />
+                {/* Shadow of the page turning above, and the light on a bending page (globals.css). */}
+                <div aria-hidden className="book-shade" data-side={left ? "left" : "right"} />
+                <div aria-hidden className="book-fold" data-side={left ? "left" : "right"} />
                 {sheet.ribbon && <Ribbon />}
                 {/* Side padding is wider than the drag edges, so fields are never under them. */}
                 <div className={cn("relative h-full", sheet.kind === "cover" ? "p-10 sm:p-12" : "px-11 pt-7 pb-12 sm:px-12 sm:pt-8")}>
@@ -659,11 +675,11 @@ export function Book({
 function CoverFace({ cover }: { cover: BookCover }) {
   return (
     <div className="flex h-full flex-col">
-      <p className="relative text-xs font-semibold tracking-[0.2em] uppercase">{cover.eyebrow}</p>
+      <p className="relative text-sm font-semibold">{cover.eyebrow}</p>
       <h3
         data-page-heading
         tabIndex={-1}
-        className="display-title relative mt-4 text-[2.4rem] text-balance outline-none"
+        className="display-title relative mt-3 text-[clamp(2rem,1.55rem+1.3vw,2.75rem)] outline-none"
       >
         {cover.title}
       </h3>

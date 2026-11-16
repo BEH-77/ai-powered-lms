@@ -14,9 +14,9 @@ const STATUS_TONE: Record<AssignedStatus, PillTone> = {
 /** FR-041, student side: practice and feedback notes from the student's instructors. */
 export function AssignedList({ items }: { items: StudentAssigned[] }) {
   return (
-    <ul className="space-y-2">
+    <ul>
       {items.map((item) => (
-        <li key={item.id} className="rounded-lg border border-primary/15 bg-primary/5 px-4 py-3 text-sm">
+        <li key={item.id} className="border-b py-4 text-sm first:pt-0 last:border-b-0 last:pb-0">
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
             <p className="min-w-0">
               <span className="font-semibold">

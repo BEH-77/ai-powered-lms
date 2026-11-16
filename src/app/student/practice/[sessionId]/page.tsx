@@ -102,9 +102,9 @@ export default async function PracticeSessionPage({
             </p>
           )}
 
-          <h3 className="mt-6 mb-2 text-sm font-bold">Your mastery • {practice.concept.name}</h3>
+          <h3 className="mt-6 mb-2 font-heading text-base">Your mastery • {practice.concept.name}</h3>
           <Meter value={practice.mastery} label={`Mastery of ${practice.concept.name}`} />
-          <p className="mt-1.5 text-xs text-muted-foreground">
+          <p className="num mt-1.5 text-xs text-muted-foreground">
             {practice.mastery === null ? "Not rated yet" : `${practice.mastery} / 100`}
           </p>
 
@@ -255,7 +255,7 @@ function QuestionPage({ practice, question }: { practice: PracticeView; question
   return (
     <div>
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground">
-        <span>
+        <span className="num">
           Question {practice.number} / {practice.total}
         </span>
         <span aria-hidden>•</span>
@@ -270,7 +270,7 @@ function QuestionPage({ practice, question }: { practice: PracticeView; question
         The difficulty adapts to your answers: up after {UP_AFTER} correct in a row, down after{" "}
         {DOWN_AFTER} incorrect in a row. You are at level {practice.level} of {MAX_DIFFICULTY}.
       </p>
-      <p className="mt-4 mb-5 text-lg font-semibold whitespace-pre-wrap">{question.prompt}</p>
+      <p className="mt-4 mb-5 font-heading text-xl leading-snug whitespace-pre-wrap">{question.prompt}</p>
 
       {retry && question.lastFeedback && (
         <div
@@ -389,7 +389,7 @@ function ReviewCard({
           Source: <SourceLink label={review.sourceLabel} material={review.material} />
         </p>
       </div>
-      <h2 className="mt-4 text-lg font-bold whitespace-pre-wrap">{review.prompt}</h2>
+      <h2 className="mt-4 font-heading text-xl leading-snug whitespace-pre-wrap">{review.prompt}</h2>
 
       <dl className="mt-4 space-y-4 text-sm">
         <div>
@@ -464,19 +464,19 @@ function SummaryCard({ practice, page }: { practice: PracticeView; page: string 
         </p>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">
+          <p className="num text-sm text-muted-foreground">
             {correct} of {practice.history.length} question
             {practice.history.length === 1 ? "" : "s"} correct · {hints} hint
             {hints === 1 ? "" : "s"} used
           </p>
-          <ol className="mt-4 space-y-2">
+          <ol className="mt-4">
             {practice.history.map((item, index) => (
               <li
                 key={item.questionId}
-                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-lg border px-3.5 py-2.5 text-sm"
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-border/80 px-1 py-3 text-sm last:border-b-0"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="text-muted-foreground">{index + 1}. </span>
+                  <span className="num text-muted-foreground">{index + 1}. </span>
                   {item.prompt}
                 </span>
                 <span className="flex items-center gap-3">

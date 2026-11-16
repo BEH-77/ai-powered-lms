@@ -2,57 +2,62 @@ import { ThemedPhoto } from "@/components/layout/campus-photo";
 import { Crest, Logo, Ornament } from "@/components/layout/logo";
 import { ThemeMenu } from "@/components/layout/theme-controls";
 
-// WF-01 frame: no sidebar, logo and tagline top-left, centred card. The snowy
-// campus is the page background (fixed, with its lighter snowfall); on wide
-// screens the logo sits on a frosted panel with the theme's campus photo: the
-// lobby in an arch (Cedar Hall) or the snowy quad as a postcard (Winter Quad).
+// WF-01 frame (design v3): one sheet on the snowy campus. On wide screens the
+// sheet opens like a folio: the wordmark and the theme's campus photo (the
+// lobby in an arch for Cedar Hall, the snowy quad as a postcard for Winter
+// Quad) on the left leaf, the sign-in form on the right. The campus stays
+// visible all around the sheet. Phones: the form leaf only.
 export default function SignInLayout({ children }: LayoutProps<"/sign-in">) {
   return (
-    <div className="flex flex-1 flex-col gap-4 p-3 sm:p-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div className="relative isolate flex flex-col overflow-hidden rounded-2xl border glass-shell px-6 py-6 text-sidebar-foreground shadow-card pattern sm:px-10 lg:px-12 lg:py-10">
-        <header className="motion-rise">
-          <Logo size="lg" on="sidebar" />
-          <p className="mt-2 text-sidebar-muted">AI-powered learning, built around your courses</p>
-        </header>
-
-        <figure className="hidden flex-1 flex-col items-center justify-center pt-10 pb-2 lg:flex">
-          <ThemedPhoto
-            place="signIn"
-            sizes="(min-width: 1024px) 420px, 0px"
-            className="size-full"
-            frame={(name, image) =>
-              name === "lobby" ? (
-                <span className="block aspect-[365/547] h-[min(480px,58vh)] overflow-hidden rounded-t-full bg-sidebar-accent shadow-raised ring-1 ring-sidebar-primary/50 ring-offset-[10px] ring-offset-transparent">
-                  {image}
-                </span>
-              ) : (
-                <span className="block aspect-[678/452] w-full max-w-[420px] rotate-[-1.5deg] rounded-md border border-sidebar-border bg-card p-2 shadow-raised">
-                  <span className="block size-full overflow-hidden rounded-sm">{image}</span>
-                </span>
-              )
-            }
-          />
-          <figcaption className="motion-fade mt-6 text-[11px] font-semibold tracking-[0.22em] text-sidebar-muted uppercase">
-            <span className="winter:hidden">The campus lobby · Ifrane</span>
-            <span className="hidden winter:inline">The campus in winter · Ifrane</span>
-          </figcaption>
-        </figure>
+    <main className="relative flex flex-1 flex-col items-center justify-center px-3 pt-16 pb-8 sm:px-6">
+      <div className="absolute top-3 right-3 sm:top-4 sm:right-4">
+        <ThemeMenu />
       </div>
 
-      <main className="relative flex flex-1 flex-col items-center justify-center px-1 pt-16 pb-6 sm:px-8">
-        <div className="absolute top-2 right-2">
-          <ThemeMenu />
-        </div>
-        <div className="motion-rise w-full max-w-[520px] rounded-2xl border glass-card px-6 py-9 shadow-raised sm:px-12">
-          <Crest className="mb-6 w-36 text-primary winter:text-foreground" />
-          {children}
-        </div>
-        <p className="motion-fade mt-6 flex flex-wrap items-center justify-center gap-x-2 rounded-full border glass-shell px-4 py-1.5 text-center text-sm text-sidebar-muted">
-          A single sign-in for students and instructors
-          <Ornament className="size-2.5" />
-          Private course access
-        </p>
-      </main>
-    </div>
+      <div className="motion-rise grid w-full max-w-[1040px] overflow-hidden rounded-2xl border glass-card shadow-raised lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
+        <aside className="relative isolate hidden flex-col border-r bg-muted/45 px-10 py-10 lg:flex">
+          <div aria-hidden className="absolute inset-0 -z-10 pattern" />
+          <Logo size="lg" />
+          <p className="mt-2 text-muted-foreground">AI-powered learning, built around your courses</p>
+
+          <figure className="flex flex-1 flex-col items-center justify-center pt-8">
+            <ThemedPhoto
+              place="signIn"
+              sizes="(min-width: 1024px) 400px, 0px"
+              className="size-full"
+              frame={(name, image) =>
+                name === "lobby" ? (
+                  <span className="block aspect-[365/547] h-[min(440px,54vh)] overflow-hidden rounded-t-full bg-sidebar-accent shadow-raised ring-1 ring-primary/40 ring-offset-[10px] ring-offset-transparent">
+                    {image}
+                  </span>
+                ) : (
+                  <span className="block aspect-[678/452] w-full max-w-[400px] rotate-[-1.5deg] rounded-md border bg-card p-2 shadow-raised">
+                    <span className="block size-full overflow-hidden rounded-sm">{image}</span>
+                  </span>
+                )
+              }
+            />
+            <figcaption className="eyebrow mt-6 text-muted-foreground">
+              <span className="winter:hidden">The campus lobby, Ifrane</span>
+              <span className="hidden winter:inline">The campus in winter, Ifrane</span>
+            </figcaption>
+          </figure>
+        </aside>
+
+        <section className="flex flex-col px-6 py-9 sm:px-12 sm:py-12">
+          <div className="mb-8 lg:hidden">
+            <Logo size="lg" />
+            <p className="mt-1.5 text-sm text-muted-foreground">AI-powered learning, built around your courses</p>
+          </div>
+          <Crest className="mb-8 w-32 text-primary winter:text-foreground" />
+          <div className="flex-1">{children}</div>
+          <p className="mt-10 flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-4 text-sm text-muted-foreground">
+            A single sign-in for students and instructors
+            <Ornament className="size-2.5" />
+            Private course access
+          </p>
+        </section>
+      </div>
+    </main>
   );
 }

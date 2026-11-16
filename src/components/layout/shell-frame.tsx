@@ -103,7 +103,7 @@ export function ShellFrame({
         <div className="relative mb-10 flex items-start justify-between px-3">
           <div>
             <Logo on="sidebar" />
-            <p className="mt-1.5 text-[10.5px] font-semibold tracking-[0.2em] text-sidebar-primary uppercase">
+            <p className="mt-1 text-xs font-semibold text-sidebar-primary">
               University LMS
             </p>
           </div>
@@ -149,7 +149,7 @@ export function ShellFrame({
           >
             <Menu className="size-5" />
           </button>
-          <div className="relative min-w-0 flex-1 md:max-w-md">
+          <div className="relative min-w-0 max-sm:size-5 sm:flex-1 md:max-w-md">
             <Search
               className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
@@ -159,7 +159,7 @@ export function ShellFrame({
               disabled
               placeholder="Search everything…"
               aria-label="Search (coming soon)"
-              className="w-full bg-transparent py-2 pl-6 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+              className="hidden w-full bg-transparent py-2 pl-6 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed sm:block"
             />
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4">
@@ -245,7 +245,7 @@ function NavLink({
       >
         <Icon className="size-4" aria-hidden />
         {item.label}
-        <span className="ml-auto rounded bg-sidebar-accent px-1.5 py-0.5 text-[10px] font-medium uppercase">
+        <span className="ml-auto rounded bg-sidebar-accent px-1.5 py-0.5 text-[11px] font-medium">
           Soon
         </span>
       </span>

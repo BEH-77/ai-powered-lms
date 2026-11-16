@@ -119,7 +119,7 @@ export default async function InsightsPage({
       {/* FR-034: filter by course, section and assessment. */}
       <form
         method="get"
-        className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card"
+        className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card"
       >
         <Field label="Course" htmlFor="course" className="min-w-52">
           <select id="course" name="course" defaultValue={course.id} className={inputClass}>
@@ -188,10 +188,10 @@ export default async function InsightsPage({
                 : "Publish the concept list of this course first."}
             </EmptyState>
           ) : (
-            <ul className="space-y-4">
+            <ul>
               {overview.weak.map((row) => (
-                <li key={row.conceptId}>
-                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3.5rem] items-center gap-3 text-sm">
+                <li key={row.conceptId} className="border-b py-3.5 first:pt-0 last:border-b-0 last:pb-0">
+                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_4.5rem] items-center gap-4 text-sm">
                     <span className="flex items-center gap-1.5 font-semibold">
                       {row.emphasized && <EmphasisStar />}
                       {row.conceptName}
@@ -200,9 +200,9 @@ export default async function InsightsPage({
                       value={row.percentWeak}
                       label={`Share of students weak on ${row.conceptName}`}
                     />
-                    <span className="text-right font-semibold">
+                    <span className="num text-right font-heading text-2xl leading-none">
                       {row.percentWeak === null ? (
-                        <span title={SMALL_GROUP_MESSAGE} className="font-normal text-muted-foreground">
+                        <span title={SMALL_GROUP_MESSAGE} className="font-sans text-sm text-muted-foreground">
                           Hidden
                         </span>
                       ) : (
@@ -210,7 +210,7 @@ export default async function InsightsPage({
                       )}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className="num mt-1 text-xs text-muted-foreground">
                     {row.percentWeak === null
                       ? `${row.students} student${row.students === 1 ? "" : "s"} with a result`
                       : `${row.weak} of ${row.students} students`}
@@ -237,10 +237,13 @@ export default async function InsightsPage({
             </EmptyState>
           ) : (
             <>
-              <ul className="space-y-2">
+              <ul>
                 {questions.map((q) => (
                   <li key={q.id}>
                     <Row className="items-start">
+                      <span aria-hidden className="num w-16 shrink-0 font-heading text-2xl leading-none">
+                        {q.percentCorrect === null ? "–" : `${q.percentCorrect}%`}
+                      </span>
                       <div className="min-w-0 flex-1">
                         <p>
                           <span className="font-semibold">
@@ -255,7 +258,7 @@ export default async function InsightsPage({
                           )}
                         </p>
                         <p className="mt-0.5">{q.label}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
+                        <p className="num mt-0.5 text-xs text-muted-foreground">
                           {q.students} student{q.students === 1 ? "" : "s"}
                           {q.meanAttempts !== null && ` · ${q.meanAttempts} attempts per student`}
                           {q.percentCorrect === null && ` · ${SMALL_GROUP_MESSAGE}`}
@@ -294,9 +297,9 @@ export default async function InsightsPage({
       </div>
 
       <section aria-labelledby="gaps-heading" className="mt-6">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3 rounded-2xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3 rounded-xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card">
           <div>
-            <h2 id="gaps-heading" className="text-lg font-bold">
+            <h2 id="gaps-heading" className="text-section">
               Recurring gaps
             </h2>
             <p className="text-sm text-sidebar-muted">
@@ -324,10 +327,15 @@ export default async function InsightsPage({
               <li key={insight.id}>
                 <Card>
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <h3 className="text-lg font-bold">{insight.title}</h3>
+                    <h3 className="flex items-baseline gap-3 font-heading text-xl leading-snug">
+                      <span aria-hidden className="numeral text-[1.75rem] text-primary">
+                        {insight.affected}/{insight.answered}
+                      </span>
+                      {insight.title}
+                    </h3>
                     <Pill tone={STATUS[insight.status].tone}>{STATUS[insight.status].label}</Pill>
                   </div>
-                  <p className="mt-2 text-sm">
+                  <p className="num mt-2 text-sm">
                     {insight.affected} of {insight.answered} students affected
                     {insight.detail && ` • ${insight.detail}`}
                     {" • "}Evidence: {insight.evidence.length} anonymized excerpt
@@ -344,9 +352,9 @@ export default async function InsightsPage({
                     <summary className="inline-flex cursor-pointer rounded-full border border-primary/20 bg-primary/10 px-3 py-1 font-semibold text-primary">
                       Review evidence
                     </summary>
-                    <ul className="mt-3 space-y-3">
+                    <ul className="mt-2 divide-y divide-border/80">
                       {insight.evidence.map((item, index) => (
-                        <li key={index} className="rounded-lg border px-4 py-3">
+                        <li key={index} className="py-3">
                           <p className="text-xs text-muted-foreground">
                             Student response {index + 1}, to the question:{" "}
                             <span className="text-foreground">
@@ -372,7 +380,7 @@ export default async function InsightsPage({
                         {insight.trend.map((point, index) => (
                           <li key={point.assessmentId} className="flex items-center gap-2">
                             {index > 0 && <span aria-hidden>→</span>}
-                            <span className="rounded-lg border bg-muted/50 px-2.5 py-1">
+                            <span className="num rounded-lg border bg-muted/50 px-2.5 py-1">
                               {point.title} · {shortDate(point.at)}:{" "}
                               <span className="font-semibold">
                                 {point.percentWeak === null
