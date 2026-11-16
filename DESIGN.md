@@ -13,7 +13,7 @@ Routes, data, wireframe content and functionality unchanged. CSS-only motion
 | 1. Design audit | Done: critique below, proposals approved |
 | 2. Refined design system | Done (tokens, motion, shared components; see "Design system v3") |
 | 3. Showcase (landing, sign-in, both homes, insights) + snow | Done; **waiting for feedback** |
-| 4. Roll-out by group | In progress: courses, assignments + book, practice + progress done; next grading, insights, students, settings; NFR-03 load test once at the end; then `git worktree remove` the "before" build |
+| 4. Roll-out by group | In progress: courses, assignments + book, practice + progress, grading done; next insights, students, settings; NFR-03 load test once at the end; then `git worktree remove` the "before" build |
 
 **Skills used** (`~/.claude/skills`): ui-libraries-no-ai-look (critique lens;
 restyle radius, colour, type; one standout moment per page), glassmorphism
@@ -193,6 +193,13 @@ how Playwright stitches a `position: fixed` layer, not a bug.
   but pages wrap each row in its own `<li>`, so every ledger line inside a
   list had no rule (measured 0 px on progress and practice). Now only the
   last row of a list drops it (`[li:last-child>&]`).
+- **Grading:** `Subheading` (h3 inside cards: "All feedback", "Approved
+  rubric", "Ready to release", "Instructor review and approval") in the serif
+  at base size; `RowText` takes the free width (`flex-1`), so a row's status
+  pill stays at the right instead of dropping under a long detail line (it
+  did on half the feedback queue); detail lines ("AI 8.5 · final 8.5 / 20")
+  in tabular digits. Also applies to assignment details and student
+  assignments, checked.
 
 ### Audit (Step 1), main findings
 

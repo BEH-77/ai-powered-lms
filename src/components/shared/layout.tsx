@@ -138,7 +138,7 @@ export function Text({
 
 /** Heading of a part inside a card; `divider` draws a line above it. */
 export function Subheading({ divider, children }: { divider?: boolean; children: ReactNode }) {
-  return <h3 className={cn("text-sm font-semibold", divider && "border-t pt-4")}>{children}</h3>;
+  return <h3 className={cn("font-heading text-base", divider && "border-t pt-4")}>{children}</h3>;
 }
 
 // Design v3: a plain panel is a ruled section (a line above, no box), so
@@ -230,9 +230,10 @@ export function CountList({ items }: { items: { label: string; count: number }[]
 /** The text of a list row: a title with an optional second line. */
 export function RowText({ title, detail }: { title: ReactNode; detail?: ReactNode }) {
   return (
-    <span className="min-w-0">
+    // Takes the free width, so a trailing pill or score stays on the right.
+    <span className="min-w-0 flex-1">
       <span className="font-semibold">{title}</span>
-      {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
+      {detail && <span className="num block text-xs text-muted-foreground">{detail}</span>}
     </span>
   );
 }
