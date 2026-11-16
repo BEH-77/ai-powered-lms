@@ -13,7 +13,7 @@ Routes, data, wireframe content and functionality unchanged. CSS-only motion
 | 1. Design audit | Done: critique below, proposals approved |
 | 2. Refined design system | Done (tokens, motion, shared components; see "Design system v3") |
 | 3. Showcase (landing, sign-in, both homes, insights) + snow | Done; **waiting for feedback** |
-| 4. Roll-out by group | All 7 groups done (2026-11-16); after shots taken; **NFR-03 open**: passes with `LOAD_ROUNDS=1`, fails narrowly with 3 rounds (see "Load test" below); "before" worktree kept for that comparison |
+| 4. Roll-out by group | Done (2026-11-16): all 7 groups, after shots, NFR-03 met (back-to-back recheck in PROGRESS.md, Phase 21); "before" worktrees removed |
 
 **Skills used** (`~/.claude/skills`): ui-libraries-no-ai-look (critique lens;
 restyle radius, colour, type; one standout moment per page), glassmorphism
@@ -227,6 +227,10 @@ how Playwright stitches a `position: fixed` layer, not a bug.
   1cdbb9b (three `template.tsx` with `<ViewTransition>`, root layout, three.js
   removed). Not explained yet; numbers vary a lot between runs here. Next
   idea: before/after back to back on a quiet machine, `LOAD_TRACE` on both.
+- **Load test resolved (2026-11-16, later):** back to back on a quieter machine,
+  fresh server each, 3 rounds: a63c509 / 1cdbb9b / be7f5db all 100 % within 3 s, p95
+  138 / 141 / 150 ms. The failures above were the machine, not the code (details in
+  PROGRESS.md, Phase 21).
 - **Gotcha:** stopping a background `npx next dev/start` task only ends the
   shell wrapper on Windows; the server keeps its port. Stop it by PID
   (`Get-NetTCPConnection -LocalPort <port>`).
