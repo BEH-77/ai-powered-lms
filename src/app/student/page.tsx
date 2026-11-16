@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { AssignedList } from "@/components/shared/assigned-list";
-import { StudentCourseCard } from "@/components/shared/course-card";
+import { CourseLedger } from "@/components/shared/course-card";
 import { Card, EmptyState, PageHeader, Pill, Row } from "@/components/shared/ui";
 import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
@@ -13,7 +13,12 @@ import { dismissReminder } from "./settings/actions";
 
 export const metadata: Metadata = { title: "Dashboard · Schola" };
 
+const weakLabel = (count: number) =>
+  count > 0 ? `${count} weak concept${count === 1 ? "" : "s"}` : "no weak concepts";
+
 // WF-02 · Student home (FR-003, FR-033)
+// Design v3: the next deadline leads; reminders and the instructor's notes
+// sit beside it; courses are one ledger, not a grid of identical cards.
 export default async function StudentHome() {
   const user = await requireRole("STUDENT");
   const now = new Date();
@@ -32,7 +37,7 @@ export default async function StudentHome() {
     .slice(0, 3);
   const optedIn = settings?.remindersOptIn ?? false;
   const reminders = await syncReminders(user.id, optedIn, upcoming, now);
-  const next = upcoming[0];
+  const [next, ...later] = upcoming;
 
   return (
     <>
@@ -40,106 +45,124 @@ export default async function StudentHome() {
         title={`${greeting(now)}, ${user.name.split(" ")[0]}`}
         subtitle="Here is what is happening in your courses"
         photo="studentHome"
+        meta={
+          <p>
+            {courses.length} course{courses.length === 1 ? "" : "s"}
+            <span aria-hidden className="mx-2">
+              ·
+            </span>
+            {next ? `next assessment ${inDays(next.at, now)}` : "no assessment scheduled"}
+          </p>
+        }
       />
-      <p className="-mt-2 mb-4 inline-flex rounded-full border glass-shell px-3.5 py-1 text-sm text-sidebar-muted">
-        {courses.length} course{courses.length === 1 ? "" : "s"}
-        <span aria-hidden className="mx-2">
-          •
-        </span>
-        {next ? `next assessment ${inDays(next.at, now)}` : "no assessment scheduled"}
-      </p>
 
-      <div className="motion-stagger grid gap-4 lg:grid-cols-[1.8fr_1fr]">
+      <div className="motion-stagger grid items-start gap-stack lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <Card title="Coming up">
-          {upcoming.length === 0 ? (
+          {!next ? (
             <EmptyState title="Nothing scheduled">
               Your next quizzes and deadlines will appear here.
             </EmptyState>
           ) : (
-            <ul className="divide-y border-y">
-              {upcoming.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    href={item.href}
-                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-primary/30"
-                  >
-                    <span className="font-semibold">
-                      {item.courseTitle} — {item.title}
-                    </span>
-                    <Pill tone={item.weakConcepts > 0 ? "blue" : "neutral"}>
-                      {dueLabel(item.at, now)} •{" "}
-                      {item.weakConcepts > 0
-                        ? `${item.weakConcepts} weak concept${item.weakConcepts === 1 ? "" : "s"}`
-                        : "no weak concepts"}
-                    </Pill>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <>
+              {/* The next deadline, set large: what to prepare first. */}
+              <Link
+                href={next.href}
+                className="group block rounded-lg bg-primary/5 px-5 py-5 outline-none transition-colors hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-primary/30"
+              >
+                <span className="eyebrow block">{next.courseTitle}</span>
+                <span className="mt-1 block font-heading text-2xl leading-tight transition-colors group-hover:text-primary">
+                  {next.title}
+                </span>
+                <span className="num mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+                  <span className="font-semibold">{dueLabel(next.at, now)}</span>
+                  <span className={next.weakConcepts > 0 ? "text-ornament-ink" : "text-muted-foreground"}>
+                    {weakLabel(next.weakConcepts)}
+                  </span>
+                </span>
+              </Link>
+              {later.length > 0 && (
+                <ul className="mt-2">
+                  {later.map((item) => (
+                    <li key={item.id} className="border-b last:border-b-0">
+                      <Link
+                        href={item.href}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md px-2 py-3 text-sm outline-none transition-colors hover:bg-primary/5 focus-visible:ring-3 focus-visible:ring-primary/30"
+                      >
+                        <span className="font-semibold">
+                          {item.courseTitle} — {item.title}
+                        </span>
+                        <Pill tone={item.weakConcepts > 0 ? "blue" : "neutral"}>
+                          {dueLabel(item.at, now)} • {weakLabel(item.weakConcepts)}
+                        </Pill>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </Card>
 
-        <Card title="Reminders">
-          <div className="space-y-2">
-            {reminders.map((reminder) => (
-              <Row key={reminder.id}>
-                <Link href={reminder.href} className="min-w-0 flex-1 hover:text-primary">
-                  <span className="block font-semibold">{reminder.title}</span>
-                  <span className="text-muted-foreground">{reminder.body}</span>
-                </Link>
-                <form action={dismissReminder}>
-                  <input type="hidden" name="id" value={reminder.id} />
-                  <button
-                    type="submit"
-                    className="rounded-md p-1 text-muted-foreground hover:bg-primary/10 hover:text-foreground"
-                    aria-label={`Dismiss reminder: ${reminder.body}`}
-                  >
-                    <X className="size-4" aria-hidden />
-                  </button>
-                </form>
-              </Row>
-            ))}
-            {reminders.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                {optedIn
-                  ? "No assessment in the next 48 hours."
-                  : "Turn on 48-hour alerts to be reminded before each assessment."}
-              </p>
-            )}
-          </div>
-          <Link href="/student/settings" className="mt-4 inline-block">
-            <Pill tone={optedIn ? "green" : "neutral"}>
-              48-hour alerts {optedIn ? "on" : "off"}
-            </Pill>
-            <span className="sr-only"> — change in settings</span>
-          </Link>
-        </Card>
+        <div className="grid gap-stack">
+          <Card title="Reminders">
+            <div>
+              {reminders.map((reminder) => (
+                <Row key={reminder.id}>
+                  <Link href={reminder.href} className="min-w-0 flex-1 hover:text-primary">
+                    <span className="block font-semibold">{reminder.title}</span>
+                    <span className="text-muted-foreground">{reminder.body}</span>
+                  </Link>
+                  <form action={dismissReminder}>
+                    <input type="hidden" name="id" value={reminder.id} />
+                    <button
+                      type="submit"
+                      className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground"
+                      aria-label={`Dismiss reminder: ${reminder.body}`}
+                    >
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  </form>
+                </Row>
+              ))}
+              {reminders.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {optedIn
+                    ? "No assessment in the next 48 hours."
+                    : "Turn on 48-hour alerts to be reminded before each assessment."}
+                </p>
+              )}
+            </div>
+            <Link href="/student/settings" className="mt-4 inline-block">
+              <Pill tone={optedIn ? "green" : "neutral"}>
+                48-hour alerts {optedIn ? "on" : "off"}
+              </Pill>
+              <span className="sr-only"> — change in settings</span>
+            </Link>
+          </Card>
+
+          {fromInstructor.length > 0 && (
+            <Card title="From your instructor">
+              <AssignedList items={fromInstructor} />
+              <Link
+                href="/student/practice"
+                className="mt-3 inline-block text-sm font-semibold text-primary hover:underline"
+              >
+                See everything your instructors assigned
+              </Link>
+            </Card>
+          )}
+        </div>
       </div>
 
-      {fromInstructor.length > 0 && (
-        <Card title="From your instructor" className="mt-4">
-          <AssignedList items={fromInstructor} />
-          <Link
-            href="/student/practice"
-            className="mt-3 inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline"
-          >
-            See everything your instructors assigned
-          </Link>
-        </Card>
-      )}
-
-      <h2 className="mt-6 mb-3 inline-flex rounded-full border glass-shell px-4 py-1 text-lg">My courses</h2>
-      {courses.length === 0 ? (
-        <EmptyState title="You are not enrolled in a course yet">
-          Your instructor adds you to a course section.
-        </EmptyState>
-      ) : (
-        <div className="motion-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {courses.map((course) => (
-            <StudentCourseCard key={course.sectionId} course={course} />
-          ))}
-        </div>
-      )}
+      <Card title="My courses" className="mt-stack">
+        {courses.length === 0 ? (
+          <EmptyState title="You are not enrolled in a course yet">
+            Your instructor adds you to a course section.
+          </EmptyState>
+        ) : (
+          <CourseLedger courses={courses} />
+        )}
+      </Card>
     </>
   );
 }

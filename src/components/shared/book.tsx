@@ -14,6 +14,7 @@ import {
 import { ChevronLeft, ChevronRight, List } from "lucide-react";
 import { Ornament } from "@/components/layout/logo";
 import { BOOK_PAGE_FIELD, type AutosaveResult } from "@/lib/book";
+import { motionToken } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 // A set of items read as an open book: a cover, one page per item, an
@@ -65,10 +66,7 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 /
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 /** A motion token (e.g. --motion-dur-turn) in milliseconds. */
-function tokenMs(name: string, fallback: number): number {
-  const value = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
-  return Number.isFinite(value) && value > 0 ? value : fallback;
-}
+const tokenMs = motionToken;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 function isEditable(target: EventTarget | null): boolean {

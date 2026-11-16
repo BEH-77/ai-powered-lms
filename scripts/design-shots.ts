@@ -41,6 +41,8 @@ async function main() {
   const assignment = async (title: string) =>
     (await db.assignment.findFirstOrThrow({ where: { title }, select: { id: true } })).id;
   const [problemSet, cafeCase] = await Promise.all(["Problem Set 3", "Café case study"].map(assignment));
+  // A course with five students or more, so class statistics are shown.
+  const csc2302 = (await db.course.findFirstOrThrow({ where: { code: "CSC 2302" }, select: { id: true } })).id;
 
   const PAGES: Record<string, { path: string; as: string | null }> = {
     landing: { path: "/", as: null },
@@ -50,6 +52,7 @@ async function main() {
     "assignment-book": { path: `/student/assignments?open=${cafeCase}`, as: AMINE },
     "grade-review": { path: `/instructor/grading/${problemSet}`, as: LEILA },
     insights: { path: "/instructor/insights", as: LEILA },
+    "insights-data": { path: `/instructor/insights?course=${csc2302}`, as: LEILA },
     "student-settings": { path: "/student/settings", as: AMINE },
     "instructor-settings": { path: "/instructor/settings", as: LEILA },
   };

@@ -12,7 +12,7 @@ Routes, data, wireframe content and functionality unchanged. CSS-only motion
 | 0. Skill inventory | Done, plan approved |
 | 1. Design audit | Done: critique below, proposals approved |
 | 2. Refined design system | Done (tokens, motion, shared components; see "Design system v3") |
-| 3. Showcase (landing, sign-in, both homes) | Not started |
+| 3. Showcase (landing, sign-in, both homes, insights) + snow | Done; **waiting for feedback** |
 | 4. Roll-out by group | Not started |
 
 **Skills used** (`~/.claude/skills`): ui-libraries-no-ai-look (critique lens;
@@ -104,6 +104,63 @@ how Playwright stitches a `position: fixed` layer, not a bug.
   section, not a box; `EmptyState`: quiet left-aligned note; inputs `rounded-md`.
 - **Screenshots:** `scripts/design-shots.ts` turns `.reveal` off for
   full-page captures only (they do not scroll).
+
+### Showcase (Step 3)
+
+- **Landing:** hero panel set low so the first screen is the campus; serif
+  `text-display` title, sentence-case eyebrow. Three different section
+  layouts, no icon tiles: students = heading + example | numbered ruled list
+  (01–04 in serif numerals); instructors = wide heading with the intro beside
+  it, then a ruled 2×2 grid (primary top rule) beside a larger example;
+  rules = one strip, four columns divided by hairlines, small line icons.
+  Closing call to sign in left-aligned (crest | text | button). Wording unchanged.
+- **Sign-in:** one sheet (folio) instead of two floating boxes: left leaf =
+  wordmark, tagline, photo (arch / postcard), caption in sentence case; right
+  leaf = crest, form, reassurance line inside the sheet. `Logo size="lg"` is
+  sentence case ("Schola").
+- **Student home:** the next deadline leads (tinted block: course as eyebrow,
+  title in the serif, due + weak concepts); later items as ledger lines;
+  Reminders and "From your instructor" share the side column (no dead space);
+  courses = `CourseLedger` (one link per line: code · section, title, standing
+  + meter, "Open course →") instead of three identical cards. Facts line
+  ("3 courses · next assessment in 3 days") in the banner (`PageHeader meta`).
+- **Instructor home:** review queue first, with the count as a serif numeral
+  and one ledger line per kind of item (each links to its queue); alerts as
+  data: `5/8` numeral, "weak on …", course · section, `ThresholdBar` (share
+  with a tick at the alert threshold), % and "alert above n%"; "This term"
+  moved into the banner, the alert count to the Alerts header; courses as a
+  ledger (title in serif, code, students, sections).
+- **Class insights (data-heavy):** share weak per concept as large serif
+  tabular numerals beside the bar; question evidence leads with its % in its
+  own column; each recurring gap shows `affected/answered` as a numeral.
+- **Snow (user request 2026-11-15):** `snow-2d.ts` rewritten, one canvas on
+  every page, three.js no longer loaded anywhere (`snow-scene.tsx` kept on
+  disk, unused; ask before deleting). Three layers: far (r 1.1–1.8 px, 10–18
+  px/s, alpha .45–.65, ~1/7000 px²), mid (r 2–3.1, 20–34 px/s, .75–.92,
+  1/15000), near (r 3.6–5.4, 38–58 px/s, .9–1, 1/60000, max 30); gusty wind
+  per layer depth, per-flake drift and sway; light mode sprite = white core +
+  slate rim, dark = core + soft glow; public pages ×1.2, data-heavy pages
+  (grading, insights, students, assessments, questions, progress, results)
+  ×0.45; depth parallax with the mouse on landing / sign-in; quality steps
+  down to 35 % if frames run long; stops for reduced motion (no canvas at
+  all), the snow switch, hidden tab, typing. Snow is behind every panel
+  (z-index -1), never over text or fields.
+- **Bug found and fixed:** the CSS minifier writes `640ms` as `.64s`; the
+  book read it as 0.64 ms and turned instantly. `src/lib/motion.ts`
+  (`durationMs`, `motionToken`) reads both units; `tests/motion.test.ts`.
+- **Tools:** `scripts/design-motion.ts` (7 WebM recordings, incl. snow light /
+  dark); `scripts/design-shots.ts` page `insights-data` (CSC 2302). "Before"
+  material: worktree of commit `1cdbb9b` built in the scratchpad (node_modules
+  copied, `.env` hard-linked, never read).
+- **Measured 2026-11-15/16** (`npm run perf`, desktop / mobile, LCP ms · INP ms
+  · fps; before = 1cdbb9b, after = this step, same machine, same day; single
+  runs vary ±0.5 s LCP and ±100 ms INP here):
+  `/` 440·112·60 / 568·72·60 → 504·192·59 / 512·56·60, JS 426 → 187 KB;
+  `/sign-in` 1084·208·60 / 524·72·60 → 1008·80·60 / 572·72·60, JS 400 → 162 KB;
+  `/student` 2096·72·59 / 1032·104·55 → 764·64·51 (re-runs 1256–1300·144·58–60) / 1056·48·60;
+  `/instructor` 768·80·57 / 604·64·60 → 836·72·60 / 1324·48·60;
+  `/instructor/insights` 496·88·59 / 800·72·57 → 832·56·60 / 1064·48·60.
+  Warm probe of the LCP element (page title): 0.55–0.63 s. CLS 0 on all five.
 
 ### Audit (Step 1), main findings
 

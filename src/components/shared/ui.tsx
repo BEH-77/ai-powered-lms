@@ -16,6 +16,7 @@ export function PageHeader({
   back,
   actions,
   photo,
+  meta,
 }: {
   title: string;
   subtitle?: string;
@@ -23,8 +24,10 @@ export function PageHeader({
   actions?: ReactNode;
   /** Turns the header into a welcome banner with the theme's campus photo (home pages). */
   photo?: "studentHome" | "instructorHome";
+  /** A short line of facts under the subtitle, e.g. "3 courses · next assessment in 3 days". */
+  meta?: ReactNode;
 }) {
-  if (photo) return <WelcomeBanner title={title} subtitle={subtitle} place={photo} />;
+  if (photo) return <WelcomeBanner title={title} subtitle={subtitle} place={photo} meta={meta} />;
   return (
     // On the shell glass, so the title reads over the campus background.
     <header className="mb-block flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-xl border glass-shell px-6 py-6 shadow-card sm:px-8 sm:py-7">
@@ -42,6 +45,7 @@ export function PageHeader({
         )}
         <h1 className="text-title">{title}</h1>
         {subtitle && <p className="mt-2 max-w-prose text-muted-foreground">{subtitle}</p>}
+        {meta && <div className="num mt-3 text-sm text-muted-foreground">{meta}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -62,10 +66,12 @@ function WelcomeBanner({
   title,
   subtitle,
   place,
+  meta,
 }: {
   title: string;
   subtitle?: string;
   place: "studentHome" | "instructorHome";
+  meta?: ReactNode;
 }) {
   return (
     <header className="relative isolate mb-block overflow-hidden rounded-xl border glass-shell text-sidebar-foreground shadow-card">
@@ -92,6 +98,7 @@ function WelcomeBanner({
       <div className="px-6 py-7 sm:px-8 sm:py-9 lg:max-w-[min(36rem,48%)]">
         <h1 className="text-title">{title}</h1>
         {subtitle && <p className="mt-2 text-sidebar-muted">{subtitle}</p>}
+        {meta && <div className="num mt-6 border-t border-sidebar-border pt-4 text-sm text-sidebar-muted">{meta}</div>}
       </div>
     </header>
   );
@@ -191,6 +198,28 @@ export function Meter({
         className="motion-grow h-full rounded-full bg-primary"
         style={{ width: `${shown}%` }}
       />
+    </div>
+  );
+}
+
+/**
+ * A share against a limit, e.g. 63% weak where alerts start above 40%: the
+ * fill, and a tick at the limit. Decorative: the numbers are in the text beside it.
+ */
+export function ThresholdBar({
+  value,
+  threshold,
+  className,
+}: {
+  value: number;
+  threshold: number;
+  className?: string;
+}) {
+  const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+  return (
+    <div aria-hidden className={cn("relative h-1.5 w-full rounded-full bg-foreground/10", className)}>
+      <div className="motion-grow h-full rounded-full bg-ornament" style={{ width: `${clamp(value)}%` }} />
+      <span className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-foreground/55" style={{ left: `${clamp(threshold)}%` }} />
     </div>
   );
 }

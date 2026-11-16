@@ -8,25 +8,42 @@
 //      the 1280 px original, chosen per screen width and pixel density),
 //      zoomed 1.05× so a few pixels of cursor parallax never show its edges;
 //   2. a gentle overlay in the page colour (contrast for the glass panels);
-//   3. snowfall: 3D (three.js, loaded on demand) on the landing and sign-in
-//      pages, light 2D canvas snow inside the app.
-// Motion stops for reduced motion, the "Falling snow" switch, a hidden tab,
-// a page Next keeps alive while hidden, and while someone types. While snow
-// falls, <html data-backdrop-live> takes the blur off the glass panels
-// (globals.css): blurring panels over a moving background cost ~20 fps.
+//   3. snowfall (design v3): one 2D canvas in three depth layers on every
+//      page (snow-2d.ts). More snow on the public pages, less on data-heavy
+//      pages (grade review, insights, students, progress, results). No
+//      three.js anywhere at run time.
+// Motion stops for reduced motion (no snow at all), the "Falling snow"
+// switch, a hidden tab, a page Next keeps alive while hidden, and while
+// someone types. While snow falls, <html data-backdrop-live> takes the blur
+// off the glass panels (globals.css): blurring panels over a moving
+// background cost ~20 fps.
 
 import { usePathname } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
+import { Suspense, useEffect, useRef, useSyncExternalStore } from "react";
 import { backdropStarted, useMotionOff } from "@/lib/backdrop-motion";
 import { createSnow2D } from "./snow-2d";
-import type { SnowVariant } from "./snow-scene";
 
-type Variant = SnowVariant | "app";
-type SceneModule = { default: ComponentType<React.ComponentProps<typeof import("./snow-scene").default>> };
+type Variant = "landing" | "signin" | "app";
 
 const WIDTHS = [640, 960, 1280] as const;
 const srcSet = (format: "avif" | "webp") =>
   WIDTHS.map((w) => `/images/campus/campus-bg-${w}.${format} ${w}w`).join(", ");
+
+/** Pages full of numbers and tables: lighter snow, so it never competes with the data. */
+const DATA_HEAVY = [
+  /^\/instructor\/grading/,
+  /^\/instructor\/insights/,
+  /^\/instructor\/students/,
+  /^\/instructor\/courses\/[^/]+\/(assessments|questions)/,
+  /^\/student\/progress/,
+  /^\/student\/assessments/,
+];
+
+/** How much snow: the public pages are the showcase, data-heavy pages are calm. */
+function densityFor(variant: Variant, pathname: string): number {
+  if (variant !== "app") return 1.2;
+  return DATA_HEAVY.some((pattern) => pattern.test(pathname)) ? 0.45 : 1;
+}
 
 /** The photo and overlay: also the server-rendered fallback, so nothing flashes. */
 function Photo({ photoRef }: { photoRef?: React.Ref<HTMLImageElement> }) {
@@ -69,7 +86,16 @@ export function CampusBackdrop() {
 function RouteBackdrop({ photo }: { photo: React.RefObject<HTMLImageElement | null> }) {
   const pathname = usePathname();
   const variant: Variant = pathname === "/" ? "landing" : pathname.startsWith("/sign-in") ? "signin" : "app";
-  return <LiveBackdrop key={variant === "app" ? "app" : "public"} variant={variant} photo={photo} />;
+  // One canvas for the app and one for the public pages: moving between pages
+  // of the same kind keeps the snow falling where it is.
+  return (
+    <LiveBackdrop
+      key={variant === "app" ? "app" : "public"}
+      variant={variant}
+      density={densityFor(variant, pathname)}
+      photo={photo}
+    />
+  );
 }
 
 // ---- device and preference signals -------------------------------------------------
@@ -126,28 +152,17 @@ const useTyping = () =>
     () => false
   );
 
-/** WebGL on real hardware, enough memory and cores, no data saver. */
-function canRun3D(): boolean {
-  try {
-    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
-    if (nav.connection?.saveData) return false;
-    if (nav.deviceMemory !== undefined && nav.deviceMemory < 4) return false;
-    if (nav.hardwareConcurrency !== undefined && nav.hardwareConcurrency < 4) return false;
-    const probe = document.createElement("canvas");
-    const gl =
-      probe.getContext("webgl2", { failIfMajorPerformanceCaveat: true }) ??
-      probe.getContext("webgl", { failIfMajorPerformanceCaveat: true });
-    if (!gl) return false;
-    (gl as WebGLRenderingContext).getExtension("WEBGL_lose_context")?.loseContext();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // ---- the live layer ------------------------------------------------------------------
 
-function LiveBackdrop({ variant, photo }: { variant: Variant; photo: React.RefObject<HTMLImageElement | null> }) {
+function LiveBackdrop({
+  variant,
+  density,
+  photo,
+}: {
+  variant: Variant;
+  density: number;
+  photo: React.RefObject<HTMLImageElement | null>;
+}) {
   const reduced = useMedia(reducedMotion, true);
   const fine = useMedia(finePointer, false);
   const off = useMotionOff();
@@ -156,70 +171,46 @@ function LiveBackdrop({ variant, photo }: { variant: Variant; photo: React.RefOb
   const typing = useTyping();
   const motion = !reduced && !off;
   const running = motion && tabVisible && !typing;
-  const wants3D = variant !== "app";
+  const isPublic = variant !== "app";
 
-  // 3D snow (landing, sign-in): loaded when the page is idle, on capable devices.
-  const [Scene, setScene] = useState<SceneModule["default"] | null>(null);
-  const [scene3D, setScene3D] = useState<"pending" | "ready" | "failed">("pending");
+  // The snow canvas exists only while snow may fall (never with reduced motion).
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const snow = useRef<ReturnType<typeof createSnow2D> | null>(null);
   useEffect(() => {
-    if (!wants3D || !motion) return;
-    let cancelled = false;
-    const start = () => {
-      if (!canRun3D()) return setScene3D("failed");
-      import("./snow-scene")
-        .then((mod: SceneModule) => !cancelled && setScene(() => mod.default))
-        .catch(() => !cancelled && setScene3D("failed"));
-    };
-    const hasIdle = "requestIdleCallback" in window;
-    const idle = hasIdle ? requestIdleCallback(start, { timeout: 2500 }) : window.setTimeout(start, 600);
+    const el = canvas.current;
+    if (!motion || !el) return;
+    // The density effect below sets how much snow (it runs right after this one).
+    const created = createSnow2D(el, { dark: document.documentElement.dataset.mode === "dark" });
+    snow.current = created;
     return () => {
-      cancelled = true;
-      if (hasIdle) cancelIdleCallback(idle);
-      else window.clearTimeout(idle);
+      created.dispose();
+      snow.current = null;
     };
-  }, [wants3D, motion]);
-  const onReady = useCallback(() => setScene3D("ready"), []);
-  const onFail = useCallback(() => setScene3D("failed"), []);
-  // A scene that unmounts (snow switched off, "/" to /sign-in) is pending
-  // again: the glass keeps its blur until the next one has compiled and shows.
-  const onGone = useCallback(() => setScene3D((state) => (state === "failed" ? state : "pending")), []);
-  const use3D = wants3D && motion && Scene && scene3D !== "failed";
-
-  // 2D snow (the app, and the public pages when 3D is not possible).
-  const canvas2D = useRef<HTMLCanvasElement>(null);
-  const use2D = motion && (!wants3D || scene3D === "failed");
-  const snow2D = useRef<ReturnType<typeof createSnow2D> | null>(null);
+  }, [motion]);
   useEffect(() => {
-    const canvas = canvas2D.current;
-    if (!use2D || !canvas) return;
-    const snow = createSnow2D(canvas, { dark: document.documentElement.dataset.mode === "dark" });
-    snow2D.current = snow;
-    return () => {
-      snow.dispose();
-      snow2D.current = null;
-    };
-  }, [use2D]);
+    snow.current?.setDark(dark);
+  }, [dark, motion]);
   useEffect(() => {
-    snow2D.current?.setDark(dark);
-  }, [dark, use2D]);
+    snow.current?.setDensity(density);
+  }, [density, motion]);
   useEffect(() => {
-    const snow = snow2D.current;
-    if (!snow) return;
-    if (running) snow.play();
-    else snow.pause();
-  }, [running, use2D]);
+    const current = snow.current;
+    if (!current) return;
+    if (running) current.play();
+    else current.pause();
+  }, [running, motion]);
 
   // Glass without blur while snow falls (counted; also undone when Next hides this page).
-  const falling = running && (use2D || (use3D && scene3D === "ready"));
   useEffect(() => {
-    if (!falling) return;
+    if (!running) return;
     return backdropStarted();
-  }, [falling]);
+  }, [running]);
 
-  // Cursor parallax on the photo: a few pixels, eased, compositor-only.
+  // Public pages, with a mouse: the photo shifts a few pixels (compositor
+  // only) and the snow layers shift by depth, so near flakes move most.
   useEffect(() => {
     const img = photo.current;
-    if (!img || !wants3D || !running || !fine) return;
+    if (!img || !isPublic || !running || !fine) return;
     const max = variant === "landing" ? 8 : 5;
     let tx = 0;
     let ty = 0;
@@ -233,13 +224,14 @@ function LiveBackdrop({ variant, photo }: { variant: Variant; photo: React.RefOb
       const ease = 1 - Math.exp(-dt * 2.2);
       x += (tx - x) * ease;
       y += (ty - y) * ease;
-      img.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(1.05)`;
-      frame = Math.abs(tx - x) + Math.abs(ty - y) > 0.02 ? requestAnimationFrame(tick) : 0;
+      img.style.transform = `translate3d(${(x * max).toFixed(2)}px, ${(y * max * 0.6).toFixed(2)}px, 0) scale(1.05)`;
+      frame = Math.abs(tx - x) + Math.abs(ty - y) > 0.002 ? requestAnimationFrame(tick) : 0;
     };
     const onMove = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
-      tx = -((event.clientX / window.innerWidth) * 2 - 1) * max;
-      ty = -((event.clientY / window.innerHeight) * 2 - 1) * max * 0.6;
+      tx = -((event.clientX / window.innerWidth) * 2 - 1);
+      ty = -((event.clientY / window.innerHeight) * 2 - 1);
+      snow.current?.setParallax(tx, ty);
       if (!frame) {
         last = performance.now();
         frame = requestAnimationFrame(tick);
@@ -249,26 +241,10 @@ function LiveBackdrop({ variant, photo }: { variant: Variant; photo: React.RefOb
     return () => {
       window.removeEventListener("pointermove", onMove);
       cancelAnimationFrame(frame);
+      snow.current?.setParallax(0, 0);
       img.style.transform = ""; // back to the resting zoom (globals.css)
     };
-  }, [photo, variant, wants3D, running, fine]);
+  }, [photo, variant, isPublic, running, fine]);
 
-  return (
-    <>
-      {use2D ? <canvas ref={canvas2D} className="campus-backdrop__snow" /> : null}
-      {use3D ? (
-        <div className="campus-backdrop__snow" data-shown={scene3D === "ready" || undefined}>
-          <Scene
-            key={variant}
-            variant={variant as SnowVariant}
-            dark={dark}
-            active={running}
-            onReady={onReady}
-            onFail={onFail}
-            onGone={onGone}
-          />
-        </div>
-      ) : null}
-    </>
-  );
+  return motion ? <canvas ref={canvas} className="campus-backdrop__snow" /> : null;
 }
