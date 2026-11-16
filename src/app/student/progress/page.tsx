@@ -142,7 +142,7 @@ export default async function ProgressPage({
                       )}
                     </p>
                     {concept.trend.latest !== null && (
-                      <p className="mt-1 text-muted-foreground">
+                      <p className="num mt-1 text-muted-foreground">
                         {concept.trend.first} → {concept.trend.latest} / 100
                         {concept.trend.change !== null && concept.trend.change !== 0 && (
                           <>
@@ -164,8 +164,8 @@ export default async function ProgressPage({
                         <ol className="mt-1.5 space-y-1">
                           {concept.measurements.map((m, index) => (
                             <li key={index} className="flex flex-wrap items-center gap-x-2">
-                              <span className="w-14 text-muted-foreground">{shortDate(m.at)}</span>
-                              <span className="w-16 font-medium">{m.value} / 100</span>
+                              <span className="num w-14 text-muted-foreground">{shortDate(m.at)}</span>
+                              <span className="num w-16 font-medium">{m.value} / 100</span>
                               <RatingBadge value={m.value} />
                               <span className="text-muted-foreground">{m.source}</span>
                             </li>

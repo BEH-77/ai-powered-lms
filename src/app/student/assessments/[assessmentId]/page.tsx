@@ -51,10 +51,8 @@ export default async function AssessmentBreakdownPage({
 
       <div className="grid gap-4 sm:grid-cols-[13rem_1fr]">
         <Card>
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Your score
-          </p>
-          <p className="mt-2 text-5xl font-bold text-primary">
+          <p className="text-sm font-semibold text-muted-foreground">Your score</p>
+          <p className="numeral mt-3 text-[3.25rem] text-primary">
             {result.percent === null ? "—" : `${result.percent}%`}
           </p>
         </Card>
@@ -68,7 +66,7 @@ export default async function AssessmentBreakdownPage({
           <table className="w-full min-w-[46rem] text-sm">
             <caption className="sr-only">Points lost, rating and reason for each concept</caption>
             <thead>
-              <tr className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
+              <tr className="border-b text-left text-xs whitespace-nowrap text-muted-foreground">
                 <th scope="col" className="py-2 pr-3 font-semibold">
                   Concept
                 </th>
@@ -113,7 +111,7 @@ export default async function AssessmentBreakdownPage({
                     )}
                   </td>
                   <td className="py-4">
-                    <div className="flex flex-wrap justify-end gap-2">
+                    <div className="flex justify-end gap-2">
                       {/* FR-026: a concept rated Weak here leads straight into practice. */}
                       {ratingFor(row.percent) === "WEAK" && (
                         <PracticeButton

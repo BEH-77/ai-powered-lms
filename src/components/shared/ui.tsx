@@ -229,7 +229,7 @@ export function Row({ className, children }: { className?: string; children: Rea
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border/80 px-1 py-3 text-sm last:border-b-0",
+        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border/80 px-1 py-3 text-sm [&:last-child:not(li>*)]:border-b-0 [li:last-child>&]:border-b-0",
         className
       )}
     >
@@ -256,7 +256,7 @@ export function RowLink({
       aria-current={active ? "true" : undefined}
       className={cn(
         // A ruled ledger line; hover tints it, the current one carries a bar.
-        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-md border-b border-border/80 px-3 py-3 text-sm outline-none transition-colors active:bg-primary/10 focus-visible:ring-3 focus-visible:ring-primary/30 last:border-b-0",
+        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-md border-b border-border/80 px-3 py-3 text-sm outline-none transition-colors active:bg-primary/10 focus-visible:ring-3 focus-visible:ring-primary/30 [&:last-child:not(li>*)]:border-b-0 [li:last-child>&]:border-b-0",
         active
           ? "bg-primary/10 font-semibold shadow-[inset_3px_0_0_var(--primary)]"
           : "hover:bg-primary/5",

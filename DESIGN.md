@@ -13,7 +13,7 @@ Routes, data, wireframe content and functionality unchanged. CSS-only motion
 | 1. Design audit | Done: critique below, proposals approved |
 | 2. Refined design system | Done (tokens, motion, shared components; see "Design system v3") |
 | 3. Showcase (landing, sign-in, both homes, insights) + snow | Done; **waiting for feedback** |
-| 4. Roll-out by group | In progress: courses done; next assignments + book, practice + progress, grading, insights, students, settings; NFR-03 load test once at the end; then `git worktree remove` the "before" build |
+| 4. Roll-out by group | In progress: courses, assignments + book, practice + progress done; next grading, insights, students, settings; NFR-03 load test once at the end; then `git worktree remove` the "before" build |
 
 **Skills used** (`~/.claude/skills`): ui-libraries-no-ai-look (critique lens;
 restyle radius, colour, type; one standout moment per page), glassmorphism
@@ -180,6 +180,19 @@ how Playwright stitches a `position: fixed` layer, not a bug.
   `StudentCourseCard` removed); course tabs `rounded-xl`; question review
   headings in the serif, labels in sentence case; assessment table header in
   sentence case.
+- **Assignments + book:** book cover title in the serif at full contrast;
+  help panels (Ask Schola, Ask AI) side by side on wide screens; labels in
+  sentence case.
+- **Practice + progress:** question prompts (open and reviewed) in the serif;
+  "Your mastery" heading in the serif; finished-session list as ledger lines
+  instead of boxes; tabular digits on question counts, mastery, scores, week
+  chart scale and values, past measurements; results page: score as a serif
+  numeral, table header in sentence case on one line, action buttons side by
+  side; week-chart table header in sentence case.
+- **Bug fixed:** `Row` / `RowLink` dropped their rule with `last:border-b-0`,
+  but pages wrap each row in its own `<li>`, so every ledger line inside a
+  list had no rule (measured 0 px on progress and practice). Now only the
+  last row of a list drops it (`[li:last-child>&]`).
 
 ### Audit (Step 1), main findings
 

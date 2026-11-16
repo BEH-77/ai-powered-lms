@@ -29,7 +29,7 @@ export function WeekChart({ bars, caption }: { bars: WeekBar[]; caption: string 
         {/* Scale: only the two thresholds that give the numbers a meaning. */}
         <div
           aria-hidden
-          className="relative w-16 shrink-0 text-[11px] leading-none text-muted-foreground"
+          className="num relative w-16 shrink-0 text-[11px] leading-none text-muted-foreground"
           style={{ height: PLOT_HEIGHT }}
         >
           <span className="absolute right-0 -translate-y-1/2" style={{ bottom: `${STRONG_MIN}%` }}>
@@ -74,7 +74,7 @@ export function WeekChart({ bars, caption }: { bars: WeekBar[]; caption: string 
                         style={{ height: `${Math.max(bar.value, 1)}%` }}
                       >
                         {labelled && (
-                          <span className="absolute inset-x-0 -top-5 text-center text-xs font-semibold text-foreground">
+                          <span className="num absolute inset-x-0 -top-5 text-center text-xs font-semibold text-foreground">
                             {bar.value}
                           </span>
                         )}
@@ -87,7 +87,7 @@ export function WeekChart({ bars, caption }: { bars: WeekBar[]; caption: string 
                         "group-hover:block group-focus-visible:block"
                       )}
                     >
-                      <p className="font-semibold">
+                      <p className="num font-semibold">
                         {bar.value === null ? "No measurement yet" : `${bar.value} / 100`}
                         {bar.value !== null && (
                           <span className="font-normal text-muted-foreground">
@@ -120,7 +120,7 @@ export function WeekChart({ bars, caption }: { bars: WeekBar[]; caption: string 
         <table className="mt-2 w-full max-w-md text-left">
           <caption className="sr-only">{caption}</caption>
           <thead>
-            <tr className="border-b text-xs tracking-wide text-muted-foreground uppercase">
+            <tr className="border-b text-xs text-muted-foreground">
               <th scope="col" className="py-1.5 pr-3 font-semibold">
                 Week
               </th>

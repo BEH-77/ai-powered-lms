@@ -132,7 +132,7 @@ export default async function PracticeHomePage({
                           · {shortDate(session.startedAt)}
                         </span>
                       </span>
-                      <span className="text-muted-foreground">
+                      <span className="num text-muted-foreground">
                         {session.correct} of {session.answered} correct
                       </span>
                     </RowLink>
