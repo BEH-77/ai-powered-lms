@@ -9,6 +9,9 @@
 //  - frame rate at rest, while the cursor moves, and while the page scrolls;
 //  - the canvas pixel ratio (at most 1.5) and that it fills the background;
 //  - screenshots: at rest, cursor far left / far right, scrolled, dark mode.
+// Then sharpness: at 1920 and 1366 the scene at rest against the static photo
+// (edge contrast at least 92 % of the photo's, tone within 4 %, at most 7
+// grey levels apart once the tone is taken out).
 // Then the fallbacks: reduced motion and "Falling snow" off (static photo, no
 // canvas at all, three.js never downloaded), no WebGL (the 2D snow), that the
 // scene survives landing → sign-in (same canvas), and that it is removed and
@@ -103,7 +106,67 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOTS, name + ".png") });
 }
 
-async function open(browser: Browser, size: (typeof SIZES)[number], options: { reduced?: boolean; storage?: Record<string, string> } = {}) {
+// Two parts of the window with no panel over the background (fractions of the
+// window, at 1366 and 1920): sky and bare branches; roofs, hedge and lawn.
+const OPEN_VIEWS = [
+  { name: "sky", x: 0.3, y: 0.12, w: 0.2, h: 0.18 },
+  { name: "roofs and lawn", x: 0.62, y: 0.34, w: 0.33, h: 0.44 },
+];
+// Runs in a blank page. Given several PNGs of the 3D scene and one of the
+// static photo (same part of the window), returns how sharp the scene is
+// against the photo (variance of the Laplacian, as a ratio) and how far the
+// two are apart (mean difference in grey levels). The per-pixel median of the
+// 3D frames is used: a flake is never on the same pixel in most of them.
+const COMPARE = `async ({ frames, still }) => {
+  const grey = async (url) => {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const out = new Float32Array(width * height);
+    for (let i = 0; i < out.length; i++) out[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+    return { out, width, height };
+  };
+  const photo = await grey(still);
+  const shots = [];
+  for (const url of frames) shots.push((await grey(url)).out);
+  const { width, height } = photo;
+  const scene = new Float32Array(width * height);
+  const column = new Float32Array(shots.length);
+  for (let i = 0; i < scene.length; i++) {
+    for (let k = 0; k < shots.length; k++) column[k] = shots[k][i];
+    column.sort();
+    scene[i] = column[shots.length >> 1];
+  }
+  const sharpness = (g) => {
+    let sum = 0, squares = 0, n = 0;
+    for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      const v = g[i - 1] + g[i + 1] + g[i - width] + g[i + width] - 4 * g[i];
+      sum += v; squares += v * v; n++;
+    }
+    return squares / n - (sum / n) ** 2;
+  };
+  // Tone first (the scene's slow overcast light makes it a little brighter or
+  // darker than the photo): the best single gain. Then what is left.
+  let cross = 0, own = 0;
+  for (let i = 0; i < scene.length; i++) { cross += scene[i] * photo.out[i]; own += photo.out[i] * photo.out[i]; }
+  const gain = cross / own;
+  let apart = 0;
+  for (let i = 0; i < scene.length; i++) apart += Math.abs(scene[i] - gain * photo.out[i]);
+  return { ratio: sharpness(scene) / sharpness(photo.out), gain, apart: apart / scene.length };
+}`;
+
+async function open(
+  browser: Browser,
+  size: (typeof SIZES)[number],
+  options: { reduced?: boolean; storage?: Record<string, string>; still?: boolean } = {}
+) {
   const context = await browser.newContext({
     viewport: { width: size.width, height: size.height },
     deviceScaleFactor: size.mobile ? 2 : 1,
@@ -115,6 +178,11 @@ async function open(browser: Browser, size: (typeof SIZES)[number], options: { r
   await context.addInitScript(
     `${OBSERVE}; try { for (const [k, v] of Object.entries(${JSON.stringify(storage)})) localStorage.setItem(k, v); } catch {}`
   );
+  // This is a visible window: the real mouse cursor may sit over it and the
+  // camera would follow it. "still" keeps pointer moves from the page.
+  if (options.still) {
+    await context.addInitScript(`window.addEventListener("pointermove", (e) => e.stopImmediatePropagation(), true);`);
+  }
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 200)));
@@ -215,6 +283,53 @@ async function main() {
       check(state.ready, `${name}: the 3D scene did not appear`);
       check(errors.length === 0, `${name}: console errors: ${errors.join(" | ")}`);
       await shot(page, `landing-1366-${name}`);
+      await context.close();
+    }
+
+    // Sharpness and the hand-over: with the camera at rest the scene must show
+    // the photo as sharply as the static background does (it enlarges it with
+    // the same kind of filter), in the same place and tone, so fading from
+    // one to the other shows nothing but the snow. Before the bicubic filter
+    // the ratio was about 0.7.
+    for (const size of [SIZES[0], SIZES[1]]) {
+      const { context, page } = await open(browser, size, { still: true });
+      await page.goto(BASE + "/", { waitUntil: "load" });
+      await waitForScene(page);
+      const clips = OPEN_VIEWS.map((view) => ({
+        x: Math.round(size.width * view.x),
+        y: Math.round(size.height * view.y),
+        width: Math.round(size.width * view.w),
+        height: Math.round(size.height * view.h),
+      }));
+      const url = (png: Buffer) => "data:image/png;base64," + png.toString("base64");
+      const frames: string[][] = clips.map(() => []);
+      for (let i = 0; i < 5; i++) {
+        for (const [k, clip] of clips.entries()) frames[k].push(url(await page.screenshot({ clip })));
+        await page.waitForTimeout(250);
+      }
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.waitForTimeout(1500);
+      const lab = await context.newPage();
+      const parts: string[] = [];
+      for (const [k, clip] of clips.entries()) {
+        const still = url(await page.screenshot({ clip }));
+        const result = (await lab.evaluate(`(${COMPARE})(${JSON.stringify({ frames: frames[k], still })})`)) as {
+          ratio: number;
+          gain: number;
+          apart: number;
+        };
+        const view = OPEN_VIEWS[k].name;
+        const tone = (result.gain - 1) * 100;
+        check(result.ratio >= 0.92, `sharpness ${size.name}, ${view}: the scene has ${Math.round(result.ratio * 100)} % of the photo's edge contrast`);
+        // Tone: the overcast light is at most ±3 %. Apart: measured 5.2–5.7
+        // (the photo is AVIF in the page and WebP in the scene, about 2; the
+        // camera's own sway and a canvas a whole number of pixels wide, under
+        // 1 px, the rest); a layer 1 px out of place measures 8–9.
+        check(Math.abs(tone) <= 4, `hand-over ${size.name}, ${view}: the scene at rest is ${tone.toFixed(1)} % brighter than the photo`);
+        check(result.apart <= 7, `hand-over ${size.name}, ${view}: the scene at rest is ${result.apart.toFixed(1)} grey levels from the photo`);
+        parts.push(`${view} ${Math.round(result.ratio * 100)} % sharp, tone ${tone >= 0 ? "+" : ""}${tone.toFixed(1)} %, ${result.apart.toFixed(1)} levels apart`);
+      }
+      rows.push(`${("at rest vs photo, " + size.name).padEnd(28)} ${parts.join(" · ")}`);
       await context.close();
     }
 

@@ -142,6 +142,9 @@ function buildRig(maps: { photo: THREE.Texture; plate: THREE.Texture; matte: THR
   };
   const disposables: { dispose: () => void }[] = [maps.photo, maps.plate, maps.matte];
   const group = new THREE.Group();
+  // Photo and plate are the same size (scripts/campus-depth.py).
+  const image = maps.photo.image as { width: number; height: number };
+  const texels = new THREE.Vector2(image.width, image.height);
 
   const layer = (
     order: number,
@@ -156,6 +159,7 @@ function buildRig(maps: { photo: THREE.Texture; plate: THREE.Texture; matte: THR
       defines: { [kind]: "" },
       uniforms: {
         uCover: shared.uCover,
+        uTexels: { value: texels },
         uDepth: { value: depth },
         uMap: { value: map },
         uMatte: { value: maps.matte },

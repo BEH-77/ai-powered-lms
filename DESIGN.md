@@ -86,6 +86,14 @@ before any other.
   `flat linear`); the page-colour overlay is read from the computed style of
   `.campus-backdrop__overlay`, so canvas and CSS cannot disagree, and is
   re-read on theme / mode change.
+- **Sharpness:** the photo is shown larger than it is (1280 texels across a
+  1366 px or wider window). The browser enlarges the static `<img>` with a
+  bicubic filter; the GPU's bilinear filter gave only about 70 % of its edge
+  contrast (measured, flakes removed). The layer shader therefore enlarges
+  with Catmull-Rom (nine bilinear fetches); when the photo is shown smaller
+  than it is, it uses the mipmaps. Cut-out layers discard pixels outside the
+  matte before any photo fetch. Result: 106–126 % of the static photo's edge
+  contrast, same frame rate.
 - **Light:** no lights on a photo. One broad, slow brightening drifts across
   all layers alike (±3 % landing, ±1.2 % sign-in), like thin cloud moving.
 - **Snow:** points in two depth ranges; fall, wind (three summed sines) and

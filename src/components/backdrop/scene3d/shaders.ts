@@ -35,11 +35,44 @@ export const LAYER_FRAGMENT = /* glsl */ `
   uniform sampler2D uMap;
   uniform sampler2D uMatte;
   uniform vec2 uCover;
+  uniform vec2 uTexels;    // size of the photo in texels (1280 x 853)
   uniform vec3 uPage;      // the page colour, sRGB
   uniform float uOverlay;  // how much of it lies over the photo (the CSS --overlay)
   uniform float uTime;
   uniform float uLight;    // strength of the drifting overcast light (0 = the photo as it is)
   varying vec3 vRest;
+
+  // The photo is shown larger than it is (1280 texels across a 1366 px or
+  // wider window). The browser enlarges the static <img> with a bicubic
+  // filter; the GPU's own bilinear filter is visibly softer (measured: about
+  // 70 % of the edge contrast). So the scene enlarges it the same way:
+  // Catmull-Rom, as nine bilinear fetches (the 16 texels, pairwise).
+  vec3 photo(vec2 uv, float texelsPerPixel) {
+    // Shown smaller than it is (a small window): the mipmaps are the right filter.
+    if (texelsPerPixel > 1.0) return textureLod(uMap, uv, log2(texelsPerPixel)).rgb;
+    vec2 at = uv * uTexels;
+    vec2 centre = floor(at - 0.5) + 0.5;
+    vec2 f = at - centre;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2;
+    vec2 t0 = (centre - 1.0) / uTexels;
+    vec2 t12 = (centre + w2 / w12) / uTexels;
+    vec2 t3 = (centre + 2.0) / uTexels;
+    vec3 rgb =
+      textureLod(uMap, vec2(t0.x, t0.y), 0.0).rgb * (w0.x * w0.y) +
+      textureLod(uMap, vec2(t12.x, t0.y), 0.0).rgb * (w12.x * w0.y) +
+      textureLod(uMap, vec2(t3.x, t0.y), 0.0).rgb * (w3.x * w0.y) +
+      textureLod(uMap, vec2(t0.x, t12.y), 0.0).rgb * (w0.x * w12.y) +
+      textureLod(uMap, vec2(t12.x, t12.y), 0.0).rgb * (w12.x * w12.y) +
+      textureLod(uMap, vec2(t3.x, t12.y), 0.0).rgb * (w3.x * w12.y) +
+      textureLod(uMap, vec2(t0.x, t3.y), 0.0).rgb * (w0.x * w3.y) +
+      textureLod(uMap, vec2(t12.x, t3.y), 0.0).rgb * (w12.x * w3.y) +
+      textureLod(uMap, vec2(t3.x, t3.y), 0.0).rgb * (w3.x * w3.y);
+    return clamp(rgb, 0.0, 1.0);
+  }
 
   void main() {
     // The photo is projected from the resting camera onto the layer: every
@@ -47,12 +80,15 @@ export const LAYER_FRAGMENT = /* glsl */ `
     // Exact whatever the mesh (interpolating texture coordinates across a
     // tilted triangle is not, and showed as small waves in the pine).
     vec2 vUv = vRest.xy / (-vRest.z * uCover) * 0.5 + 0.5;
-    vec3 rgb = texture2D(uMap, vUv).rgb;
+    vec2 rate = fwidth(vUv) * uTexels;
+    float texelsPerPixel = max(rate.x, rate.y);
     #ifdef CUTOUT
-      float alpha = texture2D(uMatte, vUv).r;
+      float alpha = textureLod(uMatte, vUv, 0.0).r;
+      if (alpha < 0.004) discard; // outside the tree: nothing to draw, nothing to fetch
     #else
       float alpha = 1.0;
     #endif
+    vec3 rgb = photo(vUv, texelsPerPixel);
     // Overcast light: one broad, slow brightening that drifts across the campus,
     // as when thin cloud moves. Same on every layer, so no seam appears.
     float drift = sin(vUv.x * 2.4 + uTime * 0.07) * sin(vUv.y * 1.7 - uTime * 0.045 + 1.3);
