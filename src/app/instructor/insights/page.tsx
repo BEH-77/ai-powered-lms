@@ -119,7 +119,7 @@ export default async function InsightsPage({
       {/* FR-034: filter by course, section and assessment. */}
       <form
         method="get"
-        className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card"
+        className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card"
       >
         <Field label="Course" htmlFor="course" className="min-w-52">
           <select id="course" name="course" defaultValue={course.id} className={inputClass}>
@@ -297,7 +297,7 @@ export default async function InsightsPage({
       </div>
 
       <section aria-labelledby="gaps-heading" className="mt-6">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3 rounded-2xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3 rounded-xl border glass-shell px-5 py-4 text-sidebar-foreground shadow-card">
           <div>
             <h2 id="gaps-heading" className="text-section">
               Recurring gaps
@@ -352,9 +352,9 @@ export default async function InsightsPage({
                     <summary className="inline-flex cursor-pointer rounded-full border border-primary/20 bg-primary/10 px-3 py-1 font-semibold text-primary">
                       Review evidence
                     </summary>
-                    <ul className="mt-3 space-y-3">
+                    <ul className="mt-2 divide-y divide-border/80">
                       {insight.evidence.map((item, index) => (
-                        <li key={index} className="rounded-lg border px-4 py-3">
+                        <li key={index} className="py-3">
                           <p className="text-xs text-muted-foreground">
                             Student response {index + 1}, to the question:{" "}
                             <span className="text-foreground">
@@ -380,7 +380,7 @@ export default async function InsightsPage({
                         {insight.trend.map((point, index) => (
                           <li key={point.assessmentId} className="flex items-center gap-2">
                             {index > 0 && <span aria-hidden>→</span>}
-                            <span className="rounded-lg border bg-muted/50 px-2.5 py-1">
+                            <span className="num rounded-lg border bg-muted/50 px-2.5 py-1">
                               {point.title} · {shortDate(point.at)}:{" "}
                               <span className="font-semibold">
                                 {point.percentWeak === null
