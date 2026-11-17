@@ -22,11 +22,20 @@
 // while hidden, and while someone types. While the background moves,
 // <html data-backdrop-live> takes the blur off the glass panels
 // (globals.css): blurring panels over a moving background cost ~20 fps.
+//
+// Depth (3D pass, Step 2): the 3D camera moves into the campus on sign-in and
+// further on "check your email" (src/lib/depth.ts), which also leaves a mark
+// for the first app page: its photo starts from that closer view and settles
+// (<html data-entering>, set before paint by ENTER_SCRIPT). Inside the app,
+// with a mouse, the photo and the snow shift a few pixels by depth and cards
+// lean towards the cursor (card-tilt.ts); none of it without motion.
 
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { Component, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { startCardTilt } from "@/components/layout/card-tilt";
 import { backdropStarted, useMotionOff } from "@/lib/backdrop-motion";
+import { ENTER_KEY, cameraPushFor } from "@/lib/depth";
 import { canRun3D, whenIdle } from "./scene-support";
 import { createSnow2D } from "./snow-2d";
 
@@ -98,6 +107,25 @@ export function CampusBackdrop() {
   // The photo is rendered once, outside the Suspense boundary: it is never
   // replaced when the route-dependent part arrives, so it cannot flash.
   const photo = useRef<HTMLImageElement>(null);
+  // The first app page after "check your email": the photo settles from the
+  // pushed-in view (a CSS animation); then the mark goes, and parallax may start.
+  useEffect(() => {
+    const html = document.documentElement;
+    const img = photo.current;
+    if (!html.hasAttribute("data-entering") || !img) return;
+    const done = () => html.removeAttribute("data-entering");
+    const onEnd = (event: AnimationEvent) => {
+      if (event.animationName === "schola-enter") done();
+    };
+    img.addEventListener("animationend", onEnd);
+    // No animation runs (reduced motion switched on meanwhile, a hidden tab): do not wait forever.
+    const timer = window.setTimeout(done, 2500);
+    return () => {
+      img.removeEventListener("animationend", onEnd);
+      window.clearTimeout(timer);
+      done();
+    };
+  }, []);
   return (
     <div className="campus-backdrop" aria-hidden>
       <Photo photoRef={photo} />
@@ -113,11 +141,22 @@ function RouteBackdrop({ photo }: { photo: React.RefObject<HTMLImageElement | nu
   const variant: Variant = pathname === "/" ? "landing" : pathname.startsWith("/sign-in") ? "signin" : "app";
   // One canvas for the app and one for the public pages: moving between pages
   // of the same kind keeps the snow falling where it is.
+  // "Check your email": the next app page loaded settles in from this view.
+  const checkEmail = pathname.startsWith("/sign-in/check-email");
+  useEffect(() => {
+    if (!checkEmail) return;
+    try {
+      localStorage.setItem(ENTER_KEY, String(Date.now()));
+    } catch {
+      // Private mode: the app simply opens without the settle.
+    }
+  }, [checkEmail]);
   return (
     <LiveBackdrop
       key={variant === "app" ? "app" : "public"}
       variant={variant}
       density={densityFor(variant, pathname)}
+      push={cameraPushFor(pathname)}
       photo={photo}
     />
   );
@@ -189,10 +228,13 @@ const useTyping = () =>
 function LiveBackdrop({
   variant,
   density,
+  push,
   photo,
 }: {
   variant: Variant;
   density: number;
+  /** How far the 3D camera has moved into the campus (public pages). */
+  push: number;
   photo: React.RefObject<HTMLImageElement | null>;
 }) {
   const reduced = useMedia(reducedMotion, true);
@@ -252,12 +294,19 @@ function LiveBackdrop({
     return backdropStarted();
   }, [moving]);
 
-  // Public pages without the 3D scene, with a mouse: the photo shifts a few
-  // pixels (compositor only) and the snow layers shift by depth.
+  // Inside the app, with a mouse and motion allowed: cards lean towards the cursor.
+  useEffect(() => {
+    if (variant !== "app" || !motion || !fine) return;
+    return startCardTilt();
+  }, [variant, motion, fine]);
+
+  // Without the 3D scene (the app, or public pages without WebGL), with a
+  // mouse: the photo shifts a few pixels (compositor only) and the snow layers
+  // shift by depth, the near flakes most. Not while the first app page settles in.
   useEffect(() => {
     const img = photo.current;
-    if (!img || !isPublic || !flat || !running || !fine) return;
-    const max = variant === "landing" ? 8 : 5;
+    if (!img || !flat || !running || !fine) return;
+    const max = variant === "landing" ? 8 : variant === "signin" ? 5 : 4;
     let tx = 0;
     let ty = 0;
     let x = 0;
@@ -274,7 +323,7 @@ function LiveBackdrop({
       frame = Math.abs(tx - x) + Math.abs(ty - y) > 0.002 ? requestAnimationFrame(tick) : 0;
     };
     const onMove = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
+      if (event.pointerType !== "mouse" || document.documentElement.hasAttribute("data-entering")) return;
       tx = -((event.clientX / window.innerWidth) * 2 - 1);
       ty = -((event.clientY / window.innerHeight) * 2 - 1);
       snow.current?.setParallax(tx, ty);
@@ -290,12 +339,13 @@ function LiveBackdrop({
       snow.current?.setParallax(0, 0);
       img.style.transform = ""; // back to the resting zoom (globals.css)
     };
-  }, [photo, variant, isPublic, flat, running, fine]);
+  }, [photo, variant, flat, running, fine]);
 
   if (scene && variant !== "app") {
     return (
       <SceneLayer
         variant={variant}
+        push={push}
         running={running}
         dark={dark}
         appearance={appearance}
@@ -314,6 +364,7 @@ function LiveBackdrop({
  */
 function SceneLayer({
   variant,
+  push,
   running,
   dark,
   appearance,
@@ -321,6 +372,7 @@ function SceneLayer({
   onFail,
 }: {
   variant: "landing" | "signin";
+  push: number;
   running: boolean;
   dark: boolean;
   appearance: string;
@@ -338,6 +390,7 @@ function SceneLayer({
       <SceneBoundary onError={onFail}>
         <CampusScene
           variant={variant}
+          push={push}
           running={running}
           dark={dark}
           appearance={appearance}

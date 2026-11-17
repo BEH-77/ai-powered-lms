@@ -674,8 +674,9 @@ html {
 /* ---------- Motion (design v3): one token set, CSS only ---------- */
 /*
  * What moves, and how (tokens in :root):
- *  - Changing page: the old page fades out with a 4 px lift (quick, exit
- *    easing), the new one fades in from 8 px below (base, enter easing).
+ *  - Changing page: the old page fades out falling back a little (quick,
+ *    exit easing), the new one fades in from slightly nearer (base, enter
+ *    easing): a perspective push / pull (3D pass).
  *    React's <ViewTransition> in the student / instructor / root templates
  *    names them page-exit and page-enter. Browsers without View Transitions
  *    simply show the new page.
@@ -728,17 +729,20 @@ html {
   }
 }
 
+/* Changing page with depth (3D pass): the old page falls back a little, the
+   new one arrives from slightly nearer (about 3 % either way), so moving
+   through the app feels like moving forward. */
 @keyframes schola-page-out {
   to {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: perspective(1200px) translateZ(-40px);
   }
 }
 
 @keyframes schola-page-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: perspective(1200px) translateZ(32px);
   }
 }
 
@@ -878,18 +882,141 @@ html {
   }
 }
 
+/* ---------- Depth inside the app (3D pass, Step 2) ---------- */
+/*
+ * Transform and opacity only. Nothing here moves with reduced motion; the
+ * script parts (card tilt, parallax, the entry mark) also stop for "Falling
+ * snow" off (campus-backdrop.tsx, src/lib/depth.ts).
+ */
+:root {
+  /* Where the first app page's photo starts settling from: the far campus as
+     the pushed-in camera on "check your email" sees it. enterZoom() in
+     src/lib/depth.ts (tests/depth.test.ts keeps the two equal). */
+  --enter-from: 1.1053;
+  /* The light that follows the cursor on a card's glass, and on its edge
+     (light mode: the theme's brass or gold, since white barely shows on the
+     pale glass). */
+  --glare: rgb(255 255 255 / 0.55);
+  --rim: color-mix(in srgb, var(--ornament) 70%, transparent);
+}
+[data-mode="dark"] {
+  --glare: rgb(255 255 255 / 0.09);
+  --rim: rgb(255 255 255 / 0.45);
+}
+
+@keyframes schola-enter {
+  from {
+    transform: scale(var(--enter-from));
+  }
+  to {
+    transform: scale(1.05);
+  }
+}
+
+/* The light on a card's glass: under the text (the card is isolated, this
+   sits at z-index -1), moved by transform, shown while the card tilts. With
+   reduced motion it never shows (opacity stays 0; card-tilt.ts never starts). */
+.tilt-glare {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+/* The lit edge: the same moving light, seen only through a 1.5 px ring over
+   the card's border (a mask cut out of the middle). */
+.tilt-rim {
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  overflow: hidden;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.tilt-glare > span,
+.tilt-rim > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34rem;
+  height: 34rem;
+  margin: -17rem 0 0 -17rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--glare), transparent);
+  /* Moved to the cursor by card-tilt.ts (transform). */
+}
+.tilt-rim > span {
+  width: 22rem;
+  height: 22rem;
+  margin: -11rem 0 0 -11rem;
+  background: radial-gradient(closest-side, var(--rim), transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The first app page after sign-in: the photo settles from the 3D view. */
+  [data-entering] .campus-backdrop__photo {
+    animation: schola-enter 1100ms var(--motion-ease-enter) both;
+  }
+
+  /* Cards lean towards the cursor and lift 2 px (card-tilt.ts writes the
+     transform), catch the light, and settle back when it leaves. */
+  [data-tilt] {
+    transition: transform var(--motion-dur-slow) var(--motion-ease-enter);
+  }
+  [data-tilt][data-tilting] {
+    transition-duration: var(--motion-dur-quick);
+  }
+  [data-tilt]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--raised-shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-dur-slow) var(--motion-ease-move);
+  }
+  [data-tilt][data-tilting]::after {
+    opacity: 1;
+  }
+  .tilt-glare,
+  .tilt-rim {
+    transition: opacity var(--motion-dur-slow) var(--motion-ease-move);
+  }
+  [data-tilting] > :is(.tilt-glare, .tilt-rim) {
+    opacity: 1;
+  }
+  [data-tilting] > :is(.tilt-glare, .tilt-rim) > span {
+    will-change: transform;
+  }
+
+  /* The open book lies at a slight angle, as on a desk (two-page spread). */
+  .book-pose {
+    transform: perspective(2400px) rotateX(2deg);
+    transform-origin: 50% 100%;
+  }
+}
+
 /* ---------- The book (src/components/shared/book.tsx) ---------- */
 /*
- * The turning page and the pages under it are shaded from two custom
- * properties the book writes once per frame: --fold (0 → 1 → 0, how far the
- * page is lifted) and --shade (shadow cast by the page above). Gradients are
- * painted once; only their opacity changes.
+ * The turning page and the pages under it are shaded by layers whose opacity
+ * (and, for the bend, transform) the book writes once per frame, straight onto
+ * each layer: how far the page is lifted (0 → 1 → 0) and the shadow cast by
+ * the page above. Gradients are painted once; at rest every layer is hidden.
+ * (Not through inherited custom properties: those restyle the whole page.)
  */
 .book-shade {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  opacity: var(--shade, 0);
+  opacity: 0;
 }
 .book-shade[data-side="left"] {
   background: linear-gradient(to left, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.08) 45%, transparent 85%);
@@ -898,30 +1025,87 @@ html {
   background: linear-gradient(to right, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.08) 45%, transparent 85%);
 }
 /* The light on a bending page: dark in the fold, a soft highlight across the
-   belly of the curve, then the free edge. */
+   belly of the curve, then the free edge. The layer is a quarter wider than
+   the page and the book slides it by up to 20 % as the page lifts, so the
+   bend travels from the spine across the page and back as it lands (the
+   curl; transform only). Fully lifted, it lies exactly on the page. */
 .book-fold {
   pointer-events: none;
   position: absolute;
-  inset: 0;
-  opacity: var(--fold, 0);
+  top: 0;
+  bottom: 0;
+  width: 125%;
+  opacity: 0;
 }
 .book-fold[data-side="left"] {
+  right: -25%;
   background: linear-gradient(
     to left,
-    rgb(0 0 0 / 0.28),
-    rgb(0 0 0 / 0.06) 18%,
-    rgb(255 255 255 / 0.14) 46%,
-    transparent 70%,
+    rgb(0 0 0 / 0.28) 20%,
+    rgb(0 0 0 / 0.06) 34.4%,
+    rgb(255 255 255 / 0.14) 56.8%,
+    transparent 76%,
     rgb(0 0 0 / 0.06)
   );
 }
 .book-fold[data-side="right"] {
+  left: -25%;
   background: linear-gradient(
     to right,
-    rgb(0 0 0 / 0.28),
-    rgb(0 0 0 / 0.06) 18%,
-    rgb(255 255 255 / 0.14) 46%,
-    transparent 70%,
+    rgb(0 0 0 / 0.28) 20%,
+    rgb(0 0 0 / 0.06) 34.4%,
+    rgb(255 255 255 / 0.14) 56.8%,
+    transparent 76%,
     rgb(0 0 0 / 0.06)
+  );
+}
+/* While a page turns, its light and the cast shadow are layers of their own. */
+[data-turning] .book-fold,
+[data-turning] .book-cast {
+  will-change: transform, opacity;
+}
+
+/* The thickness of a sheet: a thin edge standing at right angles at the
+   page's free edge. Flat to the reader only when the page stands edge-on,
+   which is exactly when the page itself has no width. */
+.book-edge {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  /* Shown only near edge-on (the book writes lift³ × 0.6), in the border's
+     tone: a sheet of paper, not a line of light. */
+  opacity: 0;
+  background: linear-gradient(to right, var(--border), var(--muted) 50%, var(--border));
+}
+.book-edge[data-side="right"] {
+  right: 0;
+  transform-origin: right center;
+  transform: rotateY(-90deg);
+}
+.book-edge[data-side="left"] {
+  left: 0;
+  transform-origin: left center;
+  transform: rotateY(90deg);
+}
+
+/* The shadow the turning page casts across the spine: deepest when the page
+   stands upright, halfway through the turn (the book writes lift × 0.9). */
+.book-cast {
+  pointer-events: none;
+  position: absolute;
+  inset-block: 0;
+  left: 28%;
+  right: 28%;
+  z-index: 2;
+  opacity: 0;
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgb(0 0 0 / 0.08) 30%,
+    rgb(0 0 0 / 0.24) 50%,
+    rgb(0 0 0 / 0.08) 70%,
+    transparent
   );
 }

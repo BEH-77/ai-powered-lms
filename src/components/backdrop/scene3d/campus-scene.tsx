@@ -15,7 +15,8 @@
 // Layers are drawn back to front (no depth buffer). At rest they rebuild the
 // photo exactly, so the hand-over from the static background is a plain fade.
 // The camera follows the cursor a little (mouse only), eases down and forward
-// as the landing page scrolls, and sways by a pixel on its own.
+// as the landing page scrolls, moves into the campus on the way to sign-in
+// (the `push` prop), and sways by a pixel on its own.
 //
 // Budget: pixel ratio at most 1.5 (then 1 if frames run long, then the scene
 // gives up and the 2D background returns); frames are drawn only while
@@ -30,6 +31,8 @@ export type SceneVariant = "landing" | "signin";
 
 export type CampusSceneProps = {
   variant: SceneVariant;
+  /** How far the camera has moved into the campus (src/lib/depth.ts): further on sign-in and "check your email". */
+  push: number;
   /** Draw frames (false: tab hidden, someone is typing). The last frame stays. */
   running: boolean;
   dark: boolean;
@@ -249,10 +252,15 @@ function readOverlay(): { rgb: [number, number, number]; alpha: number } {
 
 type SceneProps = Omit<CampusSceneProps, "running"> & { onSlow: () => void };
 
-function Scene({ variant, dark, appearance, onReady, onFail, onSlow }: SceneProps) {
+function Scene({ variant, push, dark, appearance, onReady, onFail, onSlow }: SceneProps) {
   const gl = useThree((state) => state.gl);
   const rig = useRef<Rig | null>(null);
   const [group, setGroup] = useState<THREE.Group | null>(null);
+  // Where the camera is heading; it eases there over about a second.
+  const pushTarget = useRef(push);
+  useEffect(() => {
+    pushTarget.current = push;
+  }, [push]);
 
   // The latest callbacks, without rebuilding the scene when the parent re-renders.
   const callbacks = useRef({ onReady, onFail, onSlow });
@@ -334,6 +342,9 @@ function Scene({ variant, dark, appearance, onReady, onFail, onSlow }: SceneProp
     wind: 0,
     sway: LOOK[variant].sway,
     scroll: 0,
+    // Starts at rest even when the page opens on sign-in, so the fade from the
+    // static photo stays seamless; then the camera moves in.
+    push: 0,
     announced: false,
     age: 0,
     frames: 0,
@@ -380,15 +391,17 @@ function Scene({ variant, dark, appearance, onReady, onFail, onSlow }: SceneProp
     shared.uDensity.value = damp(shared.uDensity.value, look.density, 2, dt);
     m.sway = damp(m.sway, look.sway, 2, dt);
     m.scroll = damp(m.scroll, input.current.scroll * look.scroll, 4, dt);
+    m.push = damp(m.push, pushTarget.current, 1.8, dt);
 
-    // Camera: right with the cursor, down and forward with the scroll, and a
-    // one-pixel sway of its own (so the depth also shows without a mouse).
+    // Camera: right with the cursor, down and forward with the scroll, forward
+    // into the campus on the way to sign-in, and a one-pixel sway of its own
+    // (so the depth also shows without a mouse).
     const camera = state.camera;
     const idleX = Math.sin(m.time * 0.13) * 0.004;
     const idleY = Math.sin(m.time * 0.09 + 0.6) * 0.002;
     camera.position.x = damp(camera.position.x, input.current.x * m.sway + idleX, 2.4, dt);
     camera.position.y = damp(camera.position.y, -input.current.y * m.sway * 0.6 + idleY - m.scroll * 0.02, 2.4, dt);
-    camera.position.z = -m.scroll * 0.22;
+    camera.position.z = -(m.scroll * 0.22 + m.push);
 
     if (!m.announced) {
       // This frame uploads the textures and compiles the shaders; fade in after it.

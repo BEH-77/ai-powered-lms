@@ -12,8 +12,8 @@ no longer loaded anywhere", "Removed … three"), the 3D pass wins.
 | Step | State |
 |------|-------|
 | 0. Skill plan | Done, approved 2026-11-16 ("OK" to all eight points below) |
-| 1. Landing + sign-in 3D scene | Done (2026-11-16); **waiting for feedback**; see "Step 1 results" |
-| 2. Transition into the app + in-app CSS 3D (page transitions, tilt, book, parallax, snow depth) | Not started |
+| 1. Landing + sign-in 3D scene | Done (2026-11-16); user said "continue" (2026-11-17) |
+| 2. Transition into the app + in-app CSS 3D (page transitions, tilt, book, parallax, snow depth) | Done (2026-11-17); **waiting for feedback**; see "Step 2" |
 | 3. Polish, fallbacks, full checks | Not started |
 
 Process (user's brief): after each step show screenshots / numbers and wait
@@ -181,6 +181,95 @@ within the budget.
 - `scripts/perf.ts`: the table column that was headed "3D" only said that a
   canvas exists (the 2D snow inside the app). It is now "canvas", next to a
   real "three" column. No check changed.
+
+### Step 2: the way into the app, and depth inside it (2026-11-17)
+
+Shared numbers and rules: `src/lib/depth.ts` (tested in `tests/depth.test.ts`).
+Everything moves by transform and opacity only.
+
+- **The way in.** The 3D camera moves into the campus a little at each step:
+  landing 0, sign-in 0.2, "check your email" 0.5 scene units (buildings at
+  10, the lawn's bottom edge at 2, so it is enlarged at most 1.33×; the
+  photo is only 1280 px wide). It eases there over about a second; a page
+  that opens on sign-in starts at rest so the fade from the static photo
+  stays seamless. "Check your email" leaves a mark (`schola-enter-at`,
+  localStorage); the first app page loaded within 20 minutes (the sign-in
+  link lasts 15) is marked `<html data-entering>` by `ENTER_SCRIPT` in
+  `<head>`, before anything paints, and its photo settles from the zoom the
+  pushed-in camera showed (`--enter-from` 1.1053 = 1.05 × 10 / 9.5) to its
+  rest (1.05) over 1.1 s. The mark is used once. Not with reduced motion or
+  "Falling snow" off. (Entering the app is a fresh page load through the
+  email link, so this hand-over is how the move continues; three.js never
+  loads in the app.)
+- **Page transitions.** The existing View Transitions (160 ms out, 200 ms in
+  after 60 ms) now have depth: the old page falls back
+  (`perspective(1200px) translateZ(-40px)`, about 3 % smaller) and the new
+  one arrives from slightly nearer (`translateZ(32px)`). Reduced motion:
+  the plain fades as before.
+- **Cards** (`<Card>` has `data-tilt`; `src/components/layout/card-tilt.ts`,
+  started by the background inside the app with a mouse and motion allowed):
+  the part under the cursor dips away, at most 3° on a card of 360 px or
+  less, proportionally less on larger ones (a 640 px card about 1.7°); the
+  card lifts 2 px with the raised shadow; a soft light follows the cursor on
+  the glass, under the text, and the nearest edge catches it (brass or gold
+  in light mode, where white does not show on the pale glass; white in dark
+  mode). Never on a card holding a book, on a card whose text field has the
+  focus, while a button is held, or while the page scrolls. Settles back in
+  320 ms when the cursor leaves.
+- **The book.** An open spread lies at a 2° angle, as on a desk (flat with
+  reduced motion). The page edges under it stack up on the side already read
+  and the side still to read (0–3 lines each, `stackEdges`). The turning
+  sheet has a 3 px edge, shown only near edge-on, in the border's tone; the
+  light on its bend travels from the spine across the page as it lifts and
+  back as it lands; a shadow across the spine is deepest halfway. The turn
+  now uses one perspective (3200 px): the book used to apply two (a
+  `perspective` on the frame and `perspective()` in each page's transform),
+  which swung the page far past the book's top and bottom mid-turn.
+- **Background.** Inside the app, with a mouse, the photo shifts up to 4 px
+  with the cursor (8 px measured from far left to far right) and the 2D snow
+  layers by depth, 2 / 5 / 11 px, so near flakes visibly pass in front of
+  the campus. The snow stays behind the panels, never over text. Not while
+  the first app page settles in.
+- **Fallbacks.** Reduced motion: no settle, no tilt, no parallax, the book
+  flat, plain fades. "Falling snow" off: no settle, no tilt, no parallax;
+  the book's angle and page transitions follow reduced motion only (they
+  are not the background). Touch: no tilt, no parallax.
+- **Decision (interpretation, flag to the user):** "near flakes pass in front
+  of the background, never over text" is read as depth within the background
+  layer (near flakes larger, faster and shifting most), not as a snow layer
+  above the panels.
+- **Performance lesson:** driving the tilt and the book's light through CSS
+  custom properties cost 3–6 fps: they are inherited, so the browser
+  restyled the whole card or book (forms included) every frame. The script
+  now writes `transform` / `opacity` on the few moving elements only.
+- **Check / material:** `scripts/depth-shots.ts` (headed Chromium placed off
+  screen, because the real mouse resting over a visible window sends its own
+  pointer moves and the page follows them). Screenshots before / after,
+  frame rates, and with `DEPTH_LABEL=after…` the fallback checks (exit 1 on a
+  problem). `DEPTH_SIZE=1920x1080` for another size.
+
+**Step 2 results (this machine, 2026-11-17).** Before = Step 1 build
+(9259a75), after = Step 2; same machine, same session, window off screen.
+
+| What | Before | After (1366) | After (1920) |
+|---|---|---|---|
+| Cursor sweeping the background | 60 fps | 60 fps (p95 17 ms) | 60 fps |
+| Cursor circling a card | 60 fps (no tilt) | 54–57 fps (p95 17 ms, 1–2 long frames) | 57 fps |
+| Page turns (4 in a row) | 54 / 59 / 60 / 60 | 55–60 (p95 17 ms) | 59–60 |
+| Background shift, cursor left → right | 0 px | 7.7 px | – |
+
+Card hover, isolated (each light / shadow layer switched off in turn, two
+rounds): every variant 59–60 fps; occasional long frames appear in any
+variant, including the tilt alone, on this machine's background load.
+`npm run perf`: all 24 budget runs within the budget (grade review desktop
+now 56 fps, was 53–55); INP 40–104 ms; LCP 456–1564 ms; CLS ≤ 0.068 (the
+assignments page on mobile, as before); in-app JS 168–178 KB (+1–2 KB);
+three.js on "/" and "/sign-in" only. `scripts/scene-check.ts`: all checks
+pass (landing at rest unchanged: 106–126 % sharp). Smoke 270 / 270 (45
+pages audited for accessibility). NFR-03 PASS (100 % within 3 s; median 70
+ms, p95 173 ms). Unit tests 278, database tests 127, type check, lint,
+build: pass. Screenshots: `docs/Design_screenshots/3d-step2/` (local only;
+`sheet-*.png` are side-by-side sheets).
 
 ## Premium pass v3 (branch `feature/design-v3`, started 2026-11-15)
 

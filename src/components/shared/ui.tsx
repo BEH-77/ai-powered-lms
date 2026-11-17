@@ -116,7 +116,19 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("reveal rounded-xl border glass-card p-5 shadow-card sm:p-sheet", className)}>
+    // data-tilt: leans towards a mouse inside the app (card-tilt.ts). The
+    // glare is the light on the glass, under the text (isolate + z-index -1);
+    // the rim is the edge nearest the cursor catching it (globals.css).
+    <section
+      data-tilt
+      className={cn("reveal relative isolate rounded-xl border glass-card p-5 shadow-card sm:p-sheet", className)}
+    >
+      <span aria-hidden className="tilt-glare">
+        <span />
+      </span>
+      <span aria-hidden className="tilt-rim">
+        <span />
+      </span>
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {title && <h2 className="text-section">{title}</h2>}
