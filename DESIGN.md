@@ -13,8 +13,8 @@ no longer loaded anywhere", "Removed … three"), the 3D pass wins.
 |------|-------|
 | 0. Skill plan | Done, approved 2026-11-16 ("OK" to all eight points below) |
 | 1. Landing + sign-in 3D scene | Done (2026-11-16); user said "continue" (2026-11-17) |
-| 2. Transition into the app + in-app CSS 3D (page transitions, tilt, book, parallax, snow depth) | Done (2026-11-17); **waiting for feedback**; see "Step 2" |
-| 3. Polish, fallbacks, full checks | Not started |
+| 2. Transition into the app + in-app CSS 3D (page transitions, tilt, book, parallax, snow depth) | Done, approved 2026-11-17 (snow stays behind the panels); see "Step 2" |
+| 3. Polish, fallbacks, full checks | Next; task list in "Step 3: remaining tasks" |
 
 Process (user's brief): after each step show screenshots / numbers and wait
 for feedback; after each step run type check, lint, unit and database tests,
@@ -234,10 +234,10 @@ Everything moves by transform and opacity only.
   flat, plain fades. "Falling snow" off: no settle, no tilt, no parallax;
   the book's angle and page transitions follow reduced motion only (they
   are not the background). Touch: no tilt, no parallax.
-- **Decision (interpretation, flag to the user):** "near flakes pass in front
-  of the background, never over text" is read as depth within the background
-  layer (near flakes larger, faster and shifting most), not as a snow layer
-  above the panels.
+- **Decision (user confirmed 2026-11-17):** "near flakes pass in front of
+  the background, never over text" means depth within the background layer
+  only (near flakes larger, faster and shifting most). No snow layer above
+  the panels. Keep it as built.
 - **Performance lesson:** driving the tilt and the book's light through CSS
   custom properties cost 3–6 fps: they are inherited, so the browser
   restyled the whole card or book (forms included) every frame. The script
@@ -270,6 +270,42 @@ pages audited for accessibility). NFR-03 PASS (100 % within 3 s; median 70
 ms, p95 173 ms). Unit tests 278, database tests 127, type check, lint,
 build: pass. Screenshots: `docs/Design_screenshots/3d-step2/` (local only;
 `sheet-*.png` are side-by-side sheets).
+
+**Step 2 status:** approved by the user 2026-11-17 ("Approved"), committed
+on `feature/3d` (b18a6ab, this note in the next commit). Not pushed.
+
+### Step 3: remaining tasks (polish, fallbacks, full checks)
+
+Not started. Same rules as before: transform / opacity only, no new
+package without asking, stop and show results at the end.
+
+1. **Card hover frames.** Circling a card measures 54–57 fps at 1366 (1–2
+   long frames) against 60 before. Find the cause (profile one hover in a
+   trace); aim for 58–60 or record why it is machine noise.
+2. **Grade review scroll** (`/instructor/grading/<set>`, desktop): 56 fps
+   now, 49–55 before 3D. Check the remaining long frames (the book with
+   many pages); keep it within the budget.
+3. **CLS on the assignments page, mobile** (0.068, older than 3D): find the
+   moving element and remove the shift if it is cheap.
+4. **Fallbacks, all at once,** on landing, sign-in and two app pages:
+   reduced motion, "Falling snow" off, no WebGL 2 / low memory (2D snow),
+   lost WebGL context, failed image download, touch (no tilt, no parallax),
+   theme switch mid-motion, and the entry settle with an expired or reused
+   `schola-enter-at` mark.
+5. **Keyboard and focus.** Tilt off while a field inside the card has focus
+   (built); check focus rings are not clipped or skewed by the tilt or the
+   book's 2° angle, and that tab order is unchanged.
+6. **Widths.** 360 / 1366 / 1920 px screenshots of every 3D surface
+   (landing, sign-in, "check your email", entry settle, a tilted card, a
+   book turn, page transition mid-frame); narrow-width and real touch need
+   a person (Chrome here is 1280×551).
+7. **Clean-up.** Remove dead code or unused tokens left by Steps 1–2;
+   bring the older sections of this file that still say "three.js no longer
+   loaded" in line with the 3D pass, or point them here.
+8. **Full checks:** type check, lint, unit and database tests, production
+   build, smoke + accessibility audit, NFR-03 load test, `npm run perf`,
+   `scripts/scene-check.ts`, `scripts/depth-shots.ts` with the fallback
+   labels; stop the server; commit "3D: Step 3 …".
 
 ## Premium pass v3 (branch `feature/design-v3`, started 2026-11-15)
 
