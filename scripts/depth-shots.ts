@@ -234,6 +234,12 @@ async function main() {
       } else rows.push(`${mode}: no plain card on screen`);
       if (mode === "light") {
         await page.mouse.move(SIZE.width - 20, SIZE.height - 20);
+        // Narrow windows keep the navigation in the menu.
+        const menu = page.getByRole("button", { name: "Open menu" });
+        if (await menu.isVisible()) {
+          await menu.click();
+          await page.waitForTimeout(400);
+        }
         await page.evaluate(PAUSE_NEXT_TRANSITION);
         await page.getByRole("link", { name: "My Courses" }).click();
         await page.waitForFunction("window.__vt !== ''", null, { timeout: 8000 }).catch(() => null);
@@ -311,15 +317,14 @@ async function main() {
         const tilting = await page.locator("[data-tilting]").count();
         await page.goto(BASE + "/student/assignments", { waitUntil: "load" });
         await page.waitForTimeout(800);
-        const pose = await page
-          .locator(".book-pose")
-          .first()
-          .evaluate((el) => getComputedStyle(el).transform)
-          .catch(() => "no spread");
-        const ok = !entering && left === right && tilting === 0 && (!options.reduced || pose === "none");
+        // Narrow windows show one page at a time: no spread, nothing angled.
+        const spreads = page.locator(".book-pose");
+        const pose = (await spreads.count()) ? await spreads.first().evaluate((el) => getComputedStyle(el).transform) : "one page";
+        const flat = pose === "none" || pose === "one page";
+        const ok = !entering && left === right && tilting === 0 && (!options.reduced || flat);
         if (!ok) process.exitCode = 1;
         rows.push(
-          `${name}: entry settle ${entering ? "ON" : "off"} · background ${left === right ? "still" : "MOVES"} · cards tilting ${tilting} · book ${pose === "none" ? "flat" : "angled"} → ${ok ? "ok" : "PROBLEM"}`
+          `${name}: entry settle ${entering ? "ON" : "off"} · background ${left === right ? "still" : "MOVES"} · cards tilting ${tilting} · book ${pose === "one page" ? "one page" : flat ? "flat" : "angled"} → ${ok ? "ok" : "PROBLEM"}`
         );
         await ctx.close();
       }

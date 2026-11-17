@@ -14,7 +14,7 @@ no longer loaded anywhere", "Removed … three"), the 3D pass wins.
 | 0. Skill plan | Done, approved 2026-11-16 ("OK" to all eight points below) |
 | 1. Landing + sign-in 3D scene | Done (2026-11-16); user said "continue" (2026-11-17) |
 | 2. Transition into the app + in-app CSS 3D (page transitions, tilt, book, parallax, snow depth) | Done, approved 2026-11-17 (snow stays behind the panels); see "Step 2" |
-| 3. Polish, fallbacks, full checks | Next; task list in "Step 3: remaining tasks" |
+| 3. Polish, fallbacks, full checks | Done (2026-11-17); **waiting for feedback**; see "Step 3" |
 
 Process (user's brief): after each step show screenshots / numbers and wait
 for feedback; after each step run type check, lint, unit and database tests,
@@ -274,10 +274,10 @@ build: pass. Screenshots: `docs/Design_screenshots/3d-step2/` (local only;
 **Step 2 status:** approved by the user 2026-11-17 ("Approved"), committed
 on `feature/3d` (b18a6ab, this note in the next commit). Not pushed.
 
-### Step 3: remaining tasks (polish, fallbacks, full checks)
+### Step 3: polish, fallbacks, full checks (2026-11-17)
 
-Not started. Same rules as before: transform / opacity only, no new
-package without asking, stop and show results at the end.
+The task list as planned (results below it). Same rules as before:
+transform / opacity only, no new package.
 
 1. **Card hover frames.** Circling a card measures 54–57 fps at 1366 (1–2
    long frames) against 60 before. Find the cause (profile one hover in a
@@ -306,6 +306,89 @@ package without asking, stop and show results at the end.
    build, smoke + accessibility audit, NFR-03 load test, `npm run perf`,
    `scripts/scene-check.ts`, `scripts/depth-shots.ts` with the fallback
    labels; stop the server; commit "3D: Step 3 …".
+
+**Step 3 results.** Measured with throwaway trace scripts (Chrome traces,
+1366 × 768, window off screen; kept out of the repo).
+
+1. **Card hover.** The cost was style work, not drawing: about 6.5–8 ms of
+   style recalculation per frame while circling a card (0.7 ms with the
+   tilt off). Any inline change on a card restyles about 13 elements
+   inside it (Chrome's own behaviour, even for opacity), and each was made
+   dearer by the finished entrance animations still holding their end
+   state (`fill: both`). Fixes: entrances fill `backwards` (they have only a
+   `from` frame, so nothing changes on screen; isolated: 3.1 → 1.3 ms a
+   frame), and the tilt eases in script (`follow()` in `src/lib/depth.ts`,
+   50 ms time constant, the feel of the old 160 ms transition) instead of
+   restarting a CSS transition on every pointer move (a small gain: 5.0
+   against 5.3 ms with a transition put back; kept because it no longer
+   starts a transition on every move). Result: circling a card 58–60 fps
+   in four rounds (was 53–57), 60 fps in `depth-shots.ts` at 1366 and
+   1920, 57–58 at 360. `will-change: transform` was tried: no gain.
+2. **Grade review scroll.** Warm (second visit onwards): 57–58 fps. Cold
+   (fresh browser, first scroll): 51–54, before and after Step 3 alike, and
+   49–55 before any 3D: the first paint and rasterising of a very long page
+   (every book page is in the HTML) and shader compiling. Switching off the
+   snow, the book's depth, all animations or the glass each gained only 2–3
+   fps on the cold round. Putting the scroll reveal back on `fill: both`
+   made the warm rounds worse (55–56 fps, about 40 % more raster), so
+   `backwards` helps here too. `npm run perf` (full run): 58 fps, within the
+   budget. A single-page run of `perf.ts` stays cold (its warm-up is the
+   landing page) and can read 53; not changed.
+3. **CLS, assignments page on phones: 0.068 → 0.000–0.001.** Not 3D: the
+   book renders as a two-page spread until its script measures its width,
+   then switches to one page, and the cover jumped from half to full width
+   (and the spine shade from right to left). Under 880 px the first paint
+   now already shows one page (CSS on `[data-book-frame]:not([data-measured])`
+   in `globals.css`; `tests/depth.test.ts` keeps 880 equal to
+   `SPREAD_MIN_WIDTH`). Grade review on phones: 0. The 0.0012 left is the
+   top bar's account group growing 2 px after a click (counted as input).
+4. **Fallbacks:** new `scripts/fallback-check.ts` (exit 1 on a problem).
+   Under 4 GB memory, under 4 threads, data saver → 2D snow, three.js never
+   downloaded; WebGL context lost and a scene image failing → the 2D snow
+   takes over, no script error; theme switched while the camera moves → the
+   scene keeps running (57–60 fps); theme switched while a card tilts → it
+   keeps tilting, its light recolours, the snow stays; touch on a phone and
+   on a touch-screen desktop → no tilt, no background shift; an expired
+   "check your email" mark → no settle and cleared; a fresh one → the first
+   app page settles, a reload does not; it survives a visit to "/" first.
+   Reduced motion / snow off / no WebGL remain in `scene-check.ts` and
+   `depth-shots.ts` (all pass).
+5. **Keyboard.** A tilting card now also lets go when anything inside it
+   has keyboard focus (`:focus-visible`), not only a text field, so a focus
+   ring is never drawn at an angle (mouse clicks do not count). The book
+   keeps its 2° angle (approved in Step 2; flattening it on focus would move
+   the page as a student starts typing). `fallback-check.ts` tabs through
+   student home (mouse resting on a card) and the assignments book: 19 and
+   17 stops, order as in the page, no positive tabindex, nothing focused in
+   a tilted card, a decorative layer or a hidden page, no focus ring cut off.
+6. **Widths:** `docs/Design_screenshots/3d-step3/` (local only):
+   `depth-1366x768`, `depth-1920x1080`, `depth-360x740` (14 each: the way
+   in, entry settle, parallax, tilted card light/dark, page transition
+   mid-frame, book at rest and turning) and `scene/` (landing and sign-in at
+   1920 / 1366 / 360, themes, fallbacks). `depth-shots.ts` now opens the
+   phone menu before the page-transition step and treats a one-page book as
+   flat (both failed at 360 px; script fixes, not app fixes). Real touch
+   and a real narrow window still need a person.
+7. **Clean-up.** Removed four unused motion aliases (`--motion-rise`,
+   `--motion-grow`, `--motion-reveal`, `--motion-step`; nothing read them).
+   Older sections of this file that said "three.js no longer loaded" now
+   point here; the book's spread rule corrected (a book ≥ 880 px wide, not a
+   ≥ 1280 px screen). No dead code from Steps 1–2 found
+   (`useBackdropLive` in `backdrop-motion.ts` is unused but from design v3,
+   2026-11-13; left).
+8. **Full checks (final code):** type check, lint, unit tests 281, database
+   tests 127, production build, smoke 270 / 270 (45 pages audited for
+   accessibility), NFR-03 PASS (100 % within 3 s; median 83 ms, p95 263 ms),
+   `npm run perf` 23 / 24 within the budget (the miss: assignments desktop
+   INP 208 ms once; three re-runs 64–72 ms), `scene-check.ts` all pass on
+   the second run (the first had landing 1920 "cursor" at 53 fps once; the
+   check runs in a visible window), `depth-shots.ts` all pass at three
+   widths, `fallback-check.ts` all pass. Server stopped.
+
+**Flag for the user (not 3D):** the load test's information-only
+"capacity" part (100 users, no pause) took 505 s: median 3.1 s, only
+49.5 % within 3 s, and the slowest 5 % about 8 minutes; the server log
+shows no error. No earlier capacity numbers are recorded here to compare with.
 
 ## Premium pass v3 (branch `feature/design-v3`, started 2026-11-15)
 
@@ -442,7 +525,9 @@ how Playwright stitches a `position: fixed` layer, not a bug.
   own column; each recurring gap shows `affected/answered` as a numeral.
 - **Snow (user request 2026-11-15):** `snow-2d.ts` rewritten, one canvas on
   every page, three.js no longer loaded anywhere (`snow-scene.tsx` kept on
-  disk, unused; ask before deleting). Three layers: far (r 1.1–1.8 px, 10–18
+  disk, unused; ask before deleting). *Superseded on the public pages by the
+  3D pass (top of this file): landing and sign-in draw the 3D campus scene;
+  the 2D snow is the app's and the fallback.* Three layers: far (r 1.1–1.8 px, 10–18
   px/s, alpha .45–.65, ~1/7000 px²), mid (r 2–3.1, 20–34 px/s, .75–.92,
   1/15000), near (r 3.6–5.4, 38–58 px/s, .9–1, 1/60000, max 30); gusty wind
   per layer depth, per-flake drift and sway; light mode sprite = white core +
@@ -476,6 +561,9 @@ how Playwright stitches a `position: fixed` layer, not a bug.
 - **Removed (user OK 2026-11-16):** `snow-scene.tsx`, packages `three`,
   `@react-three/fiber`, `@types/three` (drei was never installed). The
   structure test now asserts nothing imports three.js or the scene.
+  *3D pass: `three`, `@react-three/fiber` and `@types/three` are back, and the
+  structure test allows three.js in `scene3d/campus-scene.tsx` only (see the
+  3D pass, decisions 4 and 5).*
 - **Shell:** sidebar tagline "University LMS" in sentence case; the "Soon"
   tag too; the top-bar search shrinks to its icon under 640 px (it is not
   available yet, so nothing is lost). Book cover label in sentence case.
@@ -656,11 +744,10 @@ Winter dark page #0E1217, text #ECEFF2, primary #E78D6A.
   largest original. Copies `campus-bg-{640,960,1280}.{avif,webp}` at quality 85
   (`python -I scripts/campus-backdrop.py`). No 1920/2560/3840: never upscaled.
   A larger original dropped in and the script re-run gives them.
-- Snow: landing and sign-in = 3D points in three.js (`snow-scene.tsx`, loaded
-  on demand when idle, WebGL on real hardware only; 1000 / 450 flakes, 450 / 220
-  on phones; canvas pixel ratio ≤ 1.5, then 1 if frames drop, then off).
-  Inside the app = 2D canvas (`snow-2d.ts`, 35–90 flakes), never three.js
-  (structure test + `npm run perf` check).
+- Snow: landing and sign-in = the 3D campus scene (see "3D spec: the campus
+  scene" at the top; `snow-scene.tsx` is gone). Inside the app = 2D canvas
+  (`snow-2d.ts`, 35–90 flakes), never three.js (structure test + `npm run
+  perf` check); also the fallback wherever the scene cannot run.
 - Parallax (landing 8 px, sign-in 5 px, mouse only): the photo shifts a few
   pixels (compositor transform) and the 3D camera follows, so near flakes
   move more. No per-pixel depth displacement any more (it smeared the hedges).
@@ -720,7 +807,9 @@ badges, labelled "Example"), closing call to sign in, footer. Hero inside
   details), one page per item, optional end page listing unfinished items,
   page numbers, ribbon bookmark on unfinished items, contents (jump to any
   page), Previous/Next, live announcement, focus moves to the new page.
-- Wide screens (≥ 1280 px): two-page spread; turn = 3D curl (~520 ms):
+- A book at least 880 px wide (measured, `SPREAD_MIN_WIDTH`): two-page
+  spread; under 880 px screens the first paint already shows one page (CSS,
+  before the book measures itself; 3D Step 3). Turn = 3D curl (~520 ms):
   the leaving page folds up to edge-on around the spine, then the arriving
   page comes down; soft shadows on the curling and underlying pages.
   Each page is one element, never duplicated (forms stay valid).

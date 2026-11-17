@@ -72,6 +72,20 @@ export function tiltFor(box: Box, x: number, y: number): { rx: number; ry: numbe
   return { rx: -ny * MAX_TILT * scale + 0, ry: nx * MAX_TILT * scale + 0 };
 }
 
+/**
+ * While a card tilts, its angle and lift follow the cursor with this time
+ * constant (ms; 95 % of the way in about 150 ms, the feel of the quick motion
+ * token). Done in script, not by a CSS transition: restarting a transition on
+ * every pointer move cost about 6 ms of style work per frame (Step 3, traced).
+ */
+export const TILT_FOLLOW_MS = 50;
+
+/** One frame of following: where a value is after dt ms on its way to target (frame-rate independent). */
+export function follow(current: number, target: number, dt: number, tau: number = TILT_FOLLOW_MS): number {
+  if (!(dt > 0) || !(tau > 0)) return dt > 0 ? target : current;
+  return target + (current - target) * Math.exp(-dt / tau);
+}
+
 // ---- The book: the page edges stacked on either side ----
 
 /** Visible page edges on each side of an open book (0–3): pages already read on the left, still to read on the right. */

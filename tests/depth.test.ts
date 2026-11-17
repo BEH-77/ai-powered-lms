@@ -10,8 +10,10 @@ import {
   MAX_TILT,
   PHOTO_ZOOM,
   SCENE_FAR,
+  TILT_FOLLOW_MS,
   cameraPushFor,
   enterZoom,
+  follow,
   stackEdges,
   tiltFor,
 } from "@/lib/depth";
@@ -105,6 +107,25 @@ describe("depth: cards lean towards the cursor", () => {
     assert.ok(Math.abs(tall.rx) > MAX_TILT / 2.5);
     assert.deepEqual(tiltFor({ left: 0, top: 0, width: 0, height: 0 }, 5, 5), { rx: 0, ry: 0 });
   });
+
+  it("eases towards the cursor at the same speed whatever the frame rate", () => {
+    // 95 % of the way in about 150 ms, as the quick motion token felt.
+    assert.ok(Math.abs(follow(0, 3, 150) - 3 * 0.95) < 0.01);
+    // Ten 15 ms frames land where one 150 ms step does.
+    let stepped = 0;
+    for (let i = 0; i < 10; i++) stepped = follow(stepped, 3, 15);
+    assert.ok(Math.abs(stepped - follow(0, 3, 150)) < 1e-9);
+    // Never overshoots, never moves without time, works downwards too.
+    assert.ok(follow(0, 3, 10_000) <= 3);
+    assert.equal(follow(1, 3, 0), 1);
+    assert.ok(follow(3, -3, 16) < 3 && follow(3, -3, 16) > -3);
+    assert.equal(TILT_FOLLOW_MS, 50);
+  });
+
+  it("does not restart a CSS transition on every move while a card tilts", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    assert.match(css, /\[data-tilt\]\[data-tilting\]\s*\{\s*transition:\s*none;/);
+  });
 });
 
 describe("depth: the book's page edges", () => {
@@ -118,5 +139,17 @@ describe("depth: the book's page edges", () => {
     // One page at a time (narrow screens).
     assert.deepEqual(stackEdges(1, 4, 1), { left: 1, right: 3 });
     assert.deepEqual(stackEdges(0, 0, 2), { left: 0, right: 0 });
+  });
+
+  it("shows the unmeasured book as one page below the width a spread needs", () => {
+    // The first paint is a spread; CSS shows it as one page where the script
+    // will switch to one page, so nothing jumps (CLS on phones).
+    const book = readFileSync("src/components/shared/book.tsx", "utf8");
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const min = Number(/SPREAD_MIN_WIDTH = (\d+)/.exec(book)?.[1]);
+    const query = Number(/@media \(width < (\d+)px\) \{\s*\[data-book-frame\]:not\(\[data-measured\]\)/.exec(css)?.[1]);
+    assert.ok(min > 0);
+    assert.equal(query, min);
+    assert.match(book, /data-measured=\{measured \? "" : undefined\}/);
   });
 });

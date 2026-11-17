@@ -214,12 +214,8 @@
   --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-ease-exit: cubic-bezier(0.55, 0, 0.75, 0.2);
   --motion-ease-move: cubic-bezier(0.65, 0, 0.35, 1);
-  /* Older names, kept so nothing that still uses them breaks. */
+  /* Older name, still used. */
   --motion-ease: var(--motion-ease-enter);
-  --motion-rise: var(--motion-dur-base);
-  --motion-grow: var(--motion-dur-fill);
-  --motion-reveal: var(--motion-dur-fill);
-  --motion-step: var(--motion-stagger);
   /*
    * Page background, both themes: the snowy campus, fixed behind everything
    * (CampusBackdrop, .campus-backdrop below), under an overlay of the page colour. Content sits on frosted glass:
@@ -687,6 +683,11 @@ html {
  *  - Hover / press: transform and opacity only (a shadow fades in on its own
  *    layer instead of animating box-shadow).
  * Only transform and opacity ever animate (60 fps on scroll).
+ * Entrances fill "backwards", not "both": they have only a `from` frame and
+ * end on the element's own style, so holding the end changes nothing on
+ * screen, but a held animation makes every later style update of that
+ * element dearer (a tilting card's style cost 3.1 → 1.3 ms a frame, Step 3).
+ * Only animations that end somewhere else (the old page fading out) hold it.
  */
 
 @keyframes schola-rise {
@@ -785,7 +786,7 @@ html {
   /* Lists and grids: items arrive one after another (at most six steps). */
   .motion-stagger > *,
   .motion-rise {
-    animation: schola-rise var(--motion-dur-base) var(--motion-ease-enter) both;
+    animation: schola-rise var(--motion-dur-base) var(--motion-ease-enter) backwards;
   }
   .motion-stagger > :nth-child(2) {
     animation-delay: calc(var(--motion-stagger) * 1);
@@ -813,7 +814,7 @@ html {
      staggered group, which have their own entry). */
   @supports (animation-timeline: view()) {
     .reveal:not(.motion-stagger > *) {
-      animation: schola-scroll-in linear both;
+      animation: schola-scroll-in linear backwards;
       animation-timeline: view();
       animation-range: entry 0% entry 40%;
     }
@@ -822,17 +823,17 @@ html {
   /* Progress bars fill from the left. */
   .motion-grow {
     transform-origin: left center;
-    animation: schola-grow var(--motion-dur-fill) var(--motion-ease-enter) 120ms both;
+    animation: schola-grow var(--motion-dur-fill) var(--motion-ease-enter) 120ms backwards;
   }
   /* Campus photos come into focus. */
   .motion-reveal {
-    animation: schola-reveal var(--motion-dur-fill) var(--motion-ease-enter) both;
+    animation: schola-reveal var(--motion-dur-fill) var(--motion-ease-enter) backwards;
   }
   .motion-fade {
-    animation: schola-fade var(--motion-dur-slow) var(--motion-ease-enter) both;
+    animation: schola-fade var(--motion-dur-slow) var(--motion-ease-enter) backwards;
   }
   .motion-pop {
-    animation: schola-pop var(--motion-dur-quick) var(--motion-ease-enter) both;
+    animation: schola-pop var(--motion-dur-quick) var(--motion-ease-enter) backwards;
   }
 
   /* Changing page (React <ViewTransition>, see the templates). */
@@ -840,7 +841,7 @@ html {
     animation: schola-page-out var(--motion-dur-quick) var(--motion-ease-exit) both;
   }
   ::view-transition-new(.page-enter) {
-    animation: schola-page-in var(--motion-dur-base) var(--motion-ease-enter) 60ms both;
+    animation: schola-page-in var(--motion-dur-base) var(--motion-ease-enter) 60ms backwards;
   }
   /* Switching theme or mode cross-fades the whole page. */
   ::view-transition-old(root),
@@ -861,7 +862,7 @@ html {
   .motion-pop,
   .motion-reveal,
   .motion-fade {
-    animation: schola-fade var(--motion-dur-quick) ease-out both;
+    animation: schola-fade var(--motion-dur-quick) ease-out backwards;
   }
   .motion-lift,
   .motion-lift::after {
@@ -874,7 +875,7 @@ html {
     animation: schola-fade var(--motion-dur-instant) ease-in both reverse;
   }
   ::view-transition-new(.page-enter) {
-    animation: schola-fade var(--motion-dur-quick) ease-out both;
+    animation: schola-fade var(--motion-dur-quick) ease-out backwards;
   }
   ::view-transition-old(root),
   ::view-transition-new(root) {
@@ -966,12 +967,13 @@ html {
   }
 
   /* Cards lean towards the cursor and lift 2 px (card-tilt.ts writes the
-     transform), catch the light, and settle back when it leaves. */
+     transform and eases it), catch the light, and settle back when it leaves.
+     No transition while tilting: it would restart on every pointer move. */
   [data-tilt] {
     transition: transform var(--motion-dur-slow) var(--motion-ease-enter);
   }
   [data-tilt][data-tilting] {
-    transition-duration: var(--motion-dur-quick);
+    transition: none;
   }
   [data-tilt]::after {
     content: "";
@@ -1005,6 +1007,39 @@ html {
 }
 
 /* ---------- The book (src/components/shared/book.tsx) ---------- */
+/*
+ * Before the book has measured itself (the server's HTML, first paint) it is
+ * a two-page spread; under 880 px it is certainly too narrow for one, so it
+ * is shown as the single page the script will switch to: one column, the
+ * first visible page only, flat, no spine shadow or page edges. Without this
+ * the cover jumped from half width to full width on phones (CLS 0.068).
+ * Kept in step with SPREAD_MIN_WIDTH in book.tsx.
+ */
+@media (width < 880px) {
+  [data-book-frame]:not([data-measured]) {
+    grid-template-columns: minmax(0, 1fr);
+    transform: none;
+  }
+  [data-book-frame]:not([data-measured]) > [data-book-page] {
+    grid-column-start: 1;
+  }
+  [data-book-frame]:not([data-measured]) > [data-book-page] > :first-child {
+    border-right-width: 1px;
+    border-radius: var(--radius-xl);
+  }
+  [data-book-frame]:not([data-measured]) > [data-book-page]:not(.invisible) ~ [data-book-page] {
+    visibility: hidden;
+  }
+  [data-book-frame]:not([data-measured]) :is(.book-cast, .book-edge) {
+    display: none;
+  }
+  /* A single page has its spine on the left. */
+  [data-book-frame]:not([data-measured]) .book-spine {
+    right: auto;
+    left: 0;
+    --tw-gradient-position: to right in oklab;
+  }
+}
 /*
  * The turning page and the pages under it are shaded by layers whose opacity
  * (and, for the bend, transform) the book writes once per frame, straight onto

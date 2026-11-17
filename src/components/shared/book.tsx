@@ -123,6 +123,10 @@ export function Book({
   // Two-page spread when the book itself is wide enough (measured, so a book
   // beside a side panel or on a phone shows one page at a time).
   const [spread, setSpread] = useState(true);
+  // Until then the HTML is a spread; on a narrow screen CSS shows it as one
+  // page ([data-book-frame]:not([data-measured]) in globals.css), so the
+  // switch to one page at a time moves nothing.
+  const [measured, setMeasured] = useState(false);
   // Sheets: cover, items, end page, and a blank endpaper to complete the last spread.
   const content = pages.length + 1 + (end ? 1 : 0);
   const total = spread && content % 2 === 1 ? content + 1 : content;
@@ -369,7 +373,10 @@ export function Book({
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const observer = new ResizeObserver(([entry]) => setSpread(entry.contentRect.width >= SPREAD_MIN_WIDTH));
+    const observer = new ResizeObserver(([entry]) => {
+      setSpread(entry.contentRect.width >= SPREAD_MIN_WIDTH);
+      setMeasured(true);
+    });
     observer.observe(root);
     return () => observer.disconnect();
   }, []);
@@ -556,6 +563,8 @@ export function Book({
 
       <div
         ref={frameRef}
+        data-book-frame
+        data-measured={measured ? "" : undefined}
         data-turning={turn && turn.mode !== "fade" ? "" : undefined}
         className={cn(
           "relative isolate grid rounded-xl",
@@ -599,7 +608,7 @@ export function Book({
                 <div
                   aria-hidden
                   className={cn(
-                    "pointer-events-none absolute inset-y-0 w-12",
+                    "book-spine pointer-events-none absolute inset-y-0 w-12",
                     left ? "right-0 bg-gradient-to-l" : "left-0 bg-gradient-to-r",
                     "from-foreground/12 to-transparent"
                   )}
