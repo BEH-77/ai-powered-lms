@@ -995,6 +995,36 @@ Since Phase 12 this only worked for imported assessments; the to-do is now close
   of them) and a server started as a Git Bash background job (`npx next start`); the clean
   runs started it directly (`node node_modules/next/dist/bin/next start`). Treat a failure
   like that as a machine limit and re-run on a quiet machine before suspecting the code.
+- **Capacity re-check after the 3D pass (2026-11-17), no regression; rare stalls open.**
+  The information-only "capacity" part (100 users, no pause, 600 screens), `LOAD_ROUNDS=1`,
+  each run on a freshly built and started `next start`, other apps closed. Alongside each
+  run a sampler (every 2 s) recorded a timed request for a static file, PostgreSQL
+  `pg_stat_activity` (states, lock waits, idle-in-transaction, oldest query), the server's
+  memory and free memory; the last five runs also logged every request over 2 s on the
+  server (arrival, headers, finish) and on the client (headers over 2 s, failures).
+  | Build | Runs | Within 3 s | p95 · slowest | Screens/s |
+  |---|---|---|---|---|
+  | `215f962` (before the 3D pass) | 3 | 74.8 · 74.8 · 76.7 % | 5.5–5.8 s · 5.9–6.6 s | 47–50 |
+  | `fce1210` (3D Step 3) | 3 | 62.3 · 75.5 · 74.5 % | 5.7–7.6 s · 6.1–9.8 s | 34–47 |
+  | `fce1210`, with request logs | 5 | 69.8 · 74.0 · 75.5 · 74.7 · 72.7 % | 5.5–6.7 s · 6.2–7.3 s | 34–47 |
+  Same range as Phase 21 (54–76 %); the 3D pass did not slow the server. Under the burst
+  every slow request sent its headers within 0.75 s and finished within 7.3 s (one
+  process rendering ~100 pages at once); no event-loop pause over 1 s, no response
+  closed unfinished, at most 5 queries active, no lock waits, server ≤ 790 MB, ≥ 3.1 GB
+  free. The reference load passed in every run (99.8–100 %).
+  **Open item — two stalls not explained, both builds:** (1) earlier the same day, the
+  `fce1210` capacity part took 505 s: 49.5 % within 3 s, the slowest 5 % about 8 minutes
+  (484–487 s), all eventually answered 200, nothing in the server log (no sampler then;
+  it ran right after a smoke run on the same server). (2) In the third `215f962` run one
+  reference request, `/instructor/insights`, took 332.6 s (answered 200; the run still
+  passed at 99.8 %) while the static-file probe stayed ≤ 147 ms and the database was idle:
+  the server kept answering everything else, no query was running, memory was fine. Not
+  reproduced in the five logged runs. Not in our code as far as these checks reach (no
+  external call on that page; the only outside calls, the AI tutor's, have timeouts). Like
+  the 2026-11-16 stalls, treat it as this laptop until shown otherwise. **Re-test on the
+  real server after deployment** (NFR-12 monitoring): run `npm run load` there, and if a
+  stall appears, log request arrival / headers / finish on the server to tell a server-side
+  wait from a stalled connection.
 - **Found when resuming:** the interrupted session had left its server running on port 3300
   (stopped first). Its smoke run had 8 failures: the 7 routes above, and an audit false
   positive — React streams part of a row link (`<template id="P:n">` filled from
@@ -1005,4 +1035,6 @@ Since Phase 12 this only worked for imported assessments; the to-do is now close
   260 / 260 (225 page checks, 43 pages audited) against a freshly started production server,
   no errors in its log; load test as above.
 - **Open questions:** who runs the usability tests (NFR-01, NFR-02) and the browser matrix
-  (NFR-15) before submission; where v1 is deployed (TLS, NFR-09; monitoring, NFR-12).
+  (NFR-15) before submission; where v1 is deployed (TLS, NFR-09; monitoring, NFR-12); the
+  rare multi-minute request stalls seen under load on this laptop (2026-11-17, above):
+  re-test on the deployed server.
