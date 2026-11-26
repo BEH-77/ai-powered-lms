@@ -40,14 +40,14 @@ async function RoleGate({ role, children }: { role: Role; children: ReactNode })
 async function UserBadge({ role }: { role: Role }) {
   const user = await requireRole(role);
   return (
-    <div className="flex items-center gap-2.5 text-sm">
+    <div className="flex min-w-0 items-center gap-2.5 text-sm">
       <span
         aria-hidden
         className="grid size-9 shrink-0 place-items-center rounded-full bg-ornament-soft font-heading text-sm text-ornament-ink ring-1 ring-ornament/40"
       >
         {initials(user.name)}
       </span>
-      <div className="leading-tight">
+      <div className="min-w-0 leading-tight">
         <p className="max-w-40 truncate font-medium sm:max-w-none">{user.name}</p>
         <p className="text-xs text-muted-foreground">{ROLE_LABEL[user.role]}</p>
       </div>

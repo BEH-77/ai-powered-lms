@@ -65,7 +65,8 @@ export default async function StudentCoursePage({
               {course.concepts.map((concept) => (
                 <li
                   key={concept.id}
-                  className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_6.5rem_auto]"
+                  id={`concept-${concept.id}`}
+                  className="grid scroll-mt-24 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_6.5rem_auto]"
                 >
                   <span className="flex items-center gap-1.5 font-semibold">
                     {concept.emphasized && <EmphasisStar />}
@@ -196,7 +197,7 @@ export default async function StudentCoursePage({
           ) : (
             <ul className="space-y-3">
               {comingUp.map((item) => (
-                <li key={item.id} className="text-sm">
+                <li key={item.id} id={`upcoming-${item.id}`} className="scroll-mt-24 text-sm">
                   <p className="flex flex-wrap items-center justify-between gap-2 font-semibold">
                     {item.title}
                     <Pill>{dueLabel(item.at, now)}</Pill>
