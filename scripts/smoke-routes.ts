@@ -83,7 +83,7 @@ export async function buildChecks({ db }: SmokeContext): Promise<Check[]> {
     { label: "instructor blocked from student area", path: "/student", as: LEILA, expect: "redirect", to: "/instructor" },
 
     // ── Phase 2 · Student home (WF-02) ──
-    { label: "student home", path: "/student", as: AMINE, expect: "ok", contains: "Coming up" },
+    { label: "student home", path: "/student", as: AMINE, expect: "ok", contains: "Recent grades" },
     { label: "student home lists own courses only", path: "/student", as: AMINE, expect: "ok", contains: "Principles of Accounting", absent: ["Intro to International Relations"] },
     { label: "my courses", path: "/student/courses", as: AMINE, expect: "ok", contains: "Data Structures" },
     { label: "course overview", path: `/student/courses/${csc2302}`, as: AMINE, expect: "ok", contains: "Where you stand" },

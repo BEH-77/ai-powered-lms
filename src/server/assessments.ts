@@ -329,6 +329,7 @@ export async function releasedAssessmentsFor(studentId: string, courseId?: strin
       id: true,
       title: true,
       courseId: true,
+      releasedAt: true,
       scheduledAt: true,
       questions: {
         select: { id: true, maxPoints: true, scores: { where: { studentId }, select: { points: true } } },
@@ -340,6 +341,7 @@ export async function releasedAssessmentsFor(studentId: string, courseId?: strin
     title: a.title,
     courseId: a.courseId,
     scheduledAt: a.scheduledAt,
+    releasedAt: a.releasedAt!,
     percent: totalPercent(
       a.questions,
       new Map(a.questions.flatMap((q) => q.scores.map((s) => [q.id, s.points] as const)))

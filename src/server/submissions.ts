@@ -101,6 +101,7 @@ export type StudentAssignmentRow = {
   hasDraft: boolean;
   /** The released final score, or null while nothing is released. */
   score: number | null;
+  releasedAt: Date | null;
   points: number;
 };
 
@@ -143,6 +144,7 @@ export async function studentAssignments(
       submittedAt,
       hasDraft: submission !== null && submittedAt === null,
       score: grade?.score ?? null,
+      releasedAt: grade?.releasedAt ?? null,
       points: totalPoints(row.questions),
     };
   });
