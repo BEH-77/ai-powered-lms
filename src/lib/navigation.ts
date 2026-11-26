@@ -21,6 +21,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Dashboard", icon: LayoutDashboard, href: "/student" },
     { label: "My Courses", icon: BookOpen, href: "/student/courses" },
     { label: "Assignments", icon: ClipboardList, href: "/student/assignments" },
+    { label: "Grades", icon: ClipboardCheck, href: "/student/grades" },
     { label: "Practice", icon: Target, href: "/student/practice" },
     { label: "Progress", icon: TrendingUp, href: "/student/progress" },
     { label: "Settings", icon: Settings, href: "/student/settings" },

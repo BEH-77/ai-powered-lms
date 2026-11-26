@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { dateTime, dueLabel, greeting, inDays, shortDate } from "@/lib/dates";
 import { RowText } from "@/components/shared/layout";
-import { STUDENT_STATE_LABEL } from "@/lib/submissions";
+import { releasedGradeRows } from "@/server/student-grades";
 import { studentAssignments } from "@/server/submissions";
 import { releasedAssessmentsFor } from "@/server/assessments";
 import { assignedFor } from "@/server/assigned-practice";
@@ -32,23 +32,8 @@ export default async function StudentHome() {
     releasedAssessmentsFor(user.id),
   ]);
   const fromInstructor = assigned.slice(0, 3);
-  const courseTitles = new Map(courses.map((course) => [course.courseId, course.courseTitle]));
-  const grades = [
-    ...assignments.flatMap((row) => row.releasedAt && row.score !== null ? [{
-      title: row.title,
-      course: row.courseTitle,
-      releasedAt: row.releasedAt,
-      score: `${row.score} / ${row.points}`,
-      href: `/student/assignments?open=${row.id}`,
-    }] : []),
-    ...assessments.map((row) => ({
-      title: row.title,
-      course: courseTitles.get(row.courseId) ?? "",
-      releasedAt: row.releasedAt,
-      score: row.percent === null ? "See result" : `${row.percent}%`,
-      href: `/student/assessments/${row.id}`,
-    })),
-  ].sort((a, b) => b.releasedAt.getTime() - a.releasedAt.getTime() || a.href.localeCompare(b.href));
+  const grades = releasedGradeRows(assignments, assessments);
+  const due = assignments.filter((row) => row.state === "ACTIVE");
   const optedIn = settings?.remindersOptIn ?? false;
   const reminders = await syncReminders(user.id, optedIn, upcoming, now);
   const next = upcoming[0];
@@ -77,7 +62,9 @@ export default async function StudentHome() {
 
       <div className="motion-stagger grid items-start gap-stack lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-stack">
-          <Card title="Recent grades">
+          <Card title="Recent grades" action={
+            <Link href="/student/grades" className="text-sm font-semibold text-primary hover:underline">All grades</Link>
+          }>
             {grades.length ? (
               <ol>
                 {grades.slice(0, 3).map((grade) => (
@@ -97,21 +84,21 @@ export default async function StudentHome() {
           <Card title="Assignment deadlines" action={
             <Link href="/student/assignments" className="text-sm font-semibold text-primary hover:underline">All assignments</Link>
           }>
-            {assignments.length ? (
+            {due.length ? (
               <ul>
-                {assignments.slice(0, 4).map((item) => (
+                {due.slice(0, 4).map((item) => (
                   <li key={item.id}>
                     <RowLink href={`/student/assignments?open=${item.id}`}>
                       <RowText title={item.title} detail={`${item.courseCode} · Due ${dateTime(item.dueAt)}`} />
-                      <Pill tone={item.state === "ACTIVE" ? "amber" : "neutral"}>
-                        {item.state === "ACTIVE" ? dueLabel(item.dueAt, now) : STUDENT_STATE_LABEL[item.state]}
+                      <Pill tone="amber">
+                        {dueLabel(item.dueAt, now)}
                       </Pill>
                     </RowLink>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">Your instructors haven’t published any assignments yet.</p>
+              <p className="text-sm text-muted-foreground">You have no assignments due.</p>
             )}
           </Card>
         </div>

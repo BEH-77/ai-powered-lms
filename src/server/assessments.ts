@@ -329,6 +329,7 @@ export async function releasedAssessmentsFor(studentId: string, courseId?: strin
       id: true,
       title: true,
       courseId: true,
+      course: { select: { title: true } },
       releasedAt: true,
       scheduledAt: true,
       questions: {
@@ -340,6 +341,7 @@ export async function releasedAssessmentsFor(studentId: string, courseId?: strin
     id: a.id,
     title: a.title,
     courseId: a.courseId,
+    courseTitle: a.course.title,
     scheduledAt: a.scheduledAt,
     releasedAt: a.releasedAt!,
     percent: totalPercent(
