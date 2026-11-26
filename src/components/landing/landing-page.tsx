@@ -124,7 +124,7 @@ export function LandingPage() {
           <div className="mx-auto w-full max-w-6xl px-3 pt-[34svh] pb-12 sm:px-4 sm:pt-[min(18rem,26svh)] sm:pb-20">
             <div className="motion-rise max-w-[44rem] rounded-2xl border glass-card px-6 py-8 shadow-raised sm:px-10 sm:py-10">
               <p className="eyebrow">Al Akhawayn University · Ifrane</p>
-              <h1 id="hero-title" className="mt-3 text-display text-primary winter:text-foreground">
+              <h1 id="hero-title" className="mt-3 text-display text-foreground">
                 Practice built from your own courses
               </h1>
               <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">

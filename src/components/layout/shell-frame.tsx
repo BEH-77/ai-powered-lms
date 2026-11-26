@@ -3,51 +3,15 @@
 import { Suspense, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  BarChart3,
-  BookOpen,
-  ClipboardCheck,
-  ClipboardList,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Search,
-  Settings,
-  Target,
-  TrendingUp,
-  Users,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import Form from "next/form";
+import { LogOut, Menu, Search, X } from "lucide-react";
+import { NAV, type NavItem } from "@/lib/navigation";
 import { Crest, Logo } from "@/components/layout/logo";
 import { ThemeMenu } from "@/components/layout/theme-controls";
 import { signOutAction } from "@/lib/auth-actions";
-import type { Role } from "@/lib/roles";
+import { ROLE_HOME, type Role } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
-type NavItem = { label: string; icon: LucideIcon; href?: string };
-
-// Menus from the wireframes (WF-02 student, WF-08 instructor). Items without
-// an href are built in later phases and show as "Soon" until then.
-const NAV: Record<Role, NavItem[]> = {
-  STUDENT: [
-    { label: "Dashboard", icon: LayoutDashboard, href: "/student" },
-    { label: "My Courses", icon: BookOpen, href: "/student/courses" },
-    { label: "Assignments", icon: ClipboardList, href: "/student/assignments" },
-    { label: "Practice", icon: Target, href: "/student/practice" },
-    { label: "Progress", icon: TrendingUp, href: "/student/progress" },
-    { label: "Settings", icon: Settings, href: "/student/settings" },
-  ],
-  INSTRUCTOR: [
-    { label: "Dashboard", icon: LayoutDashboard, href: "/instructor" },
-    { label: "My Courses", icon: BookOpen, href: "/instructor/courses" },
-    { label: "Assignments", icon: ClipboardList, href: "/instructor/assignments" },
-    { label: "Grade review", icon: ClipboardCheck, href: "/instructor/grading" },
-    { label: "Class insights", icon: BarChart3, href: "/instructor/insights" },
-    { label: "Students", icon: Users, href: "/instructor/students" },
-    { label: "Settings", icon: Settings, href: "/instructor/settings" },
-  ],
-};
 
 /**
  * Signed-in page frame: sidebar + top bar + content. On small screens the
@@ -149,20 +113,23 @@ export function ShellFrame({
           >
             <Menu className="size-5" />
           </button>
-          <div className="relative min-w-0 max-sm:size-5 sm:flex-1 md:max-w-md">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
+          <Link href={`${ROLE_HOME[role]}/search`} aria-label="Search Schola" className="rounded-md p-2 hover:bg-muted sm:hidden">
+            <Search className="size-5" aria-hidden />
+          </Link>
+          <Form action={`${ROLE_HOME[role]}/search`} role="search" aria-label="Site search" className="hidden min-w-0 flex-1 items-center rounded-md focus-within:ring-2 focus-within:ring-ring sm:flex md:max-w-md">
+            <button type="submit" aria-label="Search Schola" className="rounded-md p-2 hover:bg-muted">
+              <Search className="size-4" aria-hidden />
+            </button>
             <input
               type="search"
-              disabled
+              name="q"
+              maxLength={120}
               placeholder="Search everything…"
-              aria-label="Search (coming soon)"
-              className="hidden w-full bg-transparent py-2 pl-6 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed sm:block"
+              aria-label="Search everything"
+              className="min-w-0 flex-1 bg-transparent py-2 pr-2 text-sm outline-none placeholder:text-muted-foreground"
             />
-          </div>
-          <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4">
+          </Form>
+          <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
             <ThemeMenu />
             {userSlot}
           </div>

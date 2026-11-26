@@ -77,6 +77,12 @@
    * text-display = landing hero; text-title = the page's <h1>; text-section =
    * a card or section <h2>; text-numeral = a key number set in the serif.
    */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
   --text-display: clamp(2.6rem, 1.7rem + 3.4vw, 4.6rem);
   --text-display--line-height: 1;
   --text-display--letter-spacing: -0.025em;
@@ -89,7 +95,7 @@
   --text-numeral: clamp(2rem, 1.7rem + 0.9vw, 2.6rem);
   --text-numeral--line-height: 1;
   --text-numeral--letter-spacing: -0.02em;
-  --text-eyebrow: 0.75rem;
+  --text-eyebrow: 0.875rem;
   --text-eyebrow--line-height: 1.3;
 
   /*
@@ -130,19 +136,19 @@
 :root {
   color-scheme: light;
   --background: oklch(0.972 0.01 85);
-  --foreground: oklch(0.255 0.03 160);
+  --foreground: oklch(0.255 0.006 85);
   --card: oklch(0.995 0.004 85);
-  --card-foreground: oklch(0.255 0.03 160);
+  --card-foreground: oklch(0.255 0.006 85);
   --popover: oklch(0.995 0.004 85);
-  --popover-foreground: oklch(0.255 0.03 160);
+  --popover-foreground: oklch(0.255 0.006 85);
   --primary: oklch(0.43 0.095 158);
   --primary-foreground: oklch(0.985 0.01 85);
   --secondary: oklch(0.948 0.014 80);
-  --secondary-foreground: oklch(0.255 0.03 160);
+  --secondary-foreground: oklch(0.255 0.006 85);
   --muted: oklch(0.948 0.014 80);
-  --muted-foreground: oklch(0.47 0.03 65);
+  --muted-foreground: oklch(0.42 0.008 75);
   --accent: oklch(0.948 0.014 80);
-  --accent-foreground: oklch(0.255 0.03 160);
+  --accent-foreground: oklch(0.255 0.006 85);
   --destructive: oklch(0.5 0.17 22);
   --border: oklch(0.89 0.018 80);
   --input: oklch(0.63 0.035 70);
@@ -155,9 +161,9 @@
   --ornament: oklch(0.64 0.115 62);
   --ornament-ink: oklch(0.47 0.1 55);
   --ornament-soft: oklch(0.93 0.04 75);
-  --ok-soft: oklch(0.95 0.035 150);
-  --ok-ink: oklch(0.38 0.085 152);
-  --ok-line: oklch(0.86 0.06 150);
+  --ok-soft: oklch(0.948 0.014 80);
+  --ok-ink: oklch(0.43 0.095 158);
+  --ok-line: oklch(0.86 0.012 80);
   --warn-soft: oklch(0.96 0.045 85);
   --warn-ink: oklch(0.43 0.09 60);
   --warn-line: oklch(0.86 0.08 80);
@@ -168,12 +174,12 @@
   --info-ink: oklch(0.42 0.06 245);
   --info-line: oklch(0.86 0.03 240);
   --sidebar: oklch(0.995 0.004 85);
-  --sidebar-foreground: oklch(0.255 0.03 160);
-  --sidebar-muted: oklch(0.47 0.03 65);
+  --sidebar-foreground: oklch(0.255 0.006 85);
+  --sidebar-muted: oklch(0.42 0.008 75);
   --sidebar-primary: oklch(0.43 0.095 158);
   --sidebar-primary-foreground: oklch(0.985 0.01 85);
-  --sidebar-accent: oklch(0.93 0.035 158);
-  --sidebar-accent-foreground: oklch(0.36 0.09 158);
+  --sidebar-accent: oklch(0.93 0.009 85);
+  --sidebar-accent-foreground: oklch(0.255 0.006 85);
   --sidebar-border: oklch(0.89 0.018 80);
   --sidebar-ring: oklch(0.43 0.095 158);
 
@@ -214,24 +220,18 @@
   --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-ease-exit: cubic-bezier(0.55, 0, 0.75, 0.2);
   --motion-ease-move: cubic-bezier(0.65, 0, 0.35, 1);
-  /* Older names, kept so nothing that still uses them breaks. */
+  /* Older name, still used. */
   --motion-ease: var(--motion-ease-enter);
-  --motion-rise: var(--motion-dur-base);
-  --motion-grow: var(--motion-dur-fill);
-  --motion-reveal: var(--motion-dur-fill);
-  --motion-step: var(--motion-stagger);
   /*
    * Page background, both themes: the snowy campus, fixed behind everything
    * (CampusBackdrop, .campus-backdrop below), under an overlay of the page colour. Content sits on frosted glass:
    * cards (forms, rows, tints) and the shell (sidebar, top bar, headers,
-   * banners, plain text only). The strengths are the lowest at which every
-   * text colour keeps 4.5:1 over the darkest and brightest parts of the
-   * photo as seen through the glass (computed from the image, see
-   * DESIGN.md; checked in tests/contrast.test.ts).
+   * banners, plain text only). High opacity keeps photos from competing with text.
+   * Contrast on these surfaces is checked in tests/contrast.test.ts.
    */
   --overlay: 30%;
-  --glass-card: 86%;
-  --glass-shell: 74%;
+  --glass-card: 98%;
+  --glass-shell: 98%;
   --glass-edge: rgb(255 255 255 / 0.55);
   /* The lit rim of a glass panel: a bright top edge and a faint lower shade. */
   --glass-light: rgb(255 255 255 / 0.75);
@@ -239,32 +239,32 @@
   /* Glass while snow falls (all themes): no blur, so a white flake or the
      darkest pine can sit right behind the text; tested against pure black
      and white (tests/contrast.test.ts). */
-  --glass-still-card: 92%;
-  --glass-still-shell: 95%;
+  --glass-still-card: 98%;
+  --glass-still-shell: 98%;
 }
 
 /* Cedar Hall · dark */
 [data-mode="dark"] {
   color-scheme: dark;
-  --background: oklch(0.18 0.02 160);
-  --foreground: oklch(0.94 0.015 85);
-  --card: oklch(0.22 0.025 160);
-  --card-foreground: oklch(0.94 0.015 85);
-  --popover: oklch(0.22 0.025 160);
-  --popover-foreground: oklch(0.94 0.015 85);
-  --primary: oklch(0.77 0.11 158);
-  --primary-foreground: oklch(0.2 0.035 160);
-  --secondary: oklch(0.26 0.025 160);
-  --secondary-foreground: oklch(0.94 0.015 85);
-  --muted: oklch(0.26 0.025 160);
-  --muted-foreground: oklch(0.76 0.025 110);
-  --accent: oklch(0.26 0.025 160);
-  --accent-foreground: oklch(0.94 0.015 85);
+  --background: oklch(0.18 0.004 85);
+  --foreground: oklch(0.97 0.006 85);
+  --card: oklch(0.235 0.004 85);
+  --card-foreground: oklch(0.97 0.006 85);
+  --popover: oklch(0.235 0.004 85);
+  --popover-foreground: oklch(0.97 0.006 85);
+  --primary: oklch(0.81 0.085 158);
+  --primary-foreground: oklch(0.18 0.004 85);
+  --secondary: oklch(0.285 0.004 85);
+  --secondary-foreground: oklch(0.97 0.006 85);
+  --muted: oklch(0.285 0.004 85);
+  --muted-foreground: oklch(0.835 0.006 85);
+  --accent: oklch(0.285 0.004 85);
+  --accent-foreground: oklch(0.97 0.006 85);
   --destructive: oklch(0.74 0.14 22);
-  --border: oklch(0.32 0.03 160);
-  --input: oklch(0.52 0.03 150);
-  --ring: oklch(0.77 0.11 158);
-  --chart-1: oklch(0.77 0.11 158);
+  --border: oklch(0.37 0.006 85);
+  --input: oklch(0.57 0.006 85);
+  --ring: oklch(0.81 0.085 158);
+  --chart-1: oklch(0.81 0.085 158);
   --chart-2: oklch(0.76 0.1 68);
   --chart-3: oklch(0.85 0.1 85);
   --chart-4: oklch(0.74 0.14 22);
@@ -272,9 +272,9 @@
   --ornament: oklch(0.76 0.1 68);
   --ornament-ink: oklch(0.83 0.09 72);
   --ornament-soft: oklch(0.31 0.04 70);
-  --ok-soft: oklch(0.28 0.05 152);
-  --ok-ink: oklch(0.86 0.09 152);
-  --ok-line: oklch(0.42 0.07 152);
+  --ok-soft: oklch(0.285 0.004 85);
+  --ok-ink: oklch(0.81 0.085 158);
+  --ok-line: oklch(0.44 0.008 85);
   --warn-soft: oklch(0.3 0.05 75);
   --warn-ink: oklch(0.87 0.1 82);
   --warn-line: oklch(0.46 0.08 75);
@@ -284,25 +284,31 @@
   --info-soft: oklch(0.28 0.03 240);
   --info-ink: oklch(0.86 0.05 240);
   --info-line: oklch(0.43 0.04 240);
-  --sidebar: oklch(0.22 0.025 160);
-  --sidebar-foreground: oklch(0.94 0.015 85);
-  --sidebar-muted: oklch(0.76 0.025 110);
-  --sidebar-primary: oklch(0.77 0.11 158);
-  --sidebar-primary-foreground: oklch(0.2 0.035 160);
-  --sidebar-accent: oklch(0.3 0.05 158);
-  --sidebar-accent-foreground: oklch(0.9 0.07 158);
-  --sidebar-border: oklch(0.32 0.03 160);
-  --sidebar-ring: oklch(0.77 0.11 158);
+  --sidebar: oklch(0.235 0.004 85);
+  --sidebar-foreground: oklch(0.97 0.006 85);
+  --sidebar-muted: oklch(0.835 0.006 85);
+  --sidebar-primary: oklch(0.81 0.085 158);
+  --sidebar-primary-foreground: oklch(0.18 0.004 85);
+  --sidebar-accent: oklch(0.30 0.004 85);
+  --sidebar-accent-foreground: oklch(0.97 0.006 85);
+  --sidebar-border: oklch(0.37 0.006 85);
+  --sidebar-ring: oklch(0.81 0.085 158);
 
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -16px rgb(0 0 0 / 0.6);
   --raised-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 18px 44px -16px rgb(0 0 0 / 0.7);
   --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23f4eee1' stroke-opacity='.03' stroke-width='1'%3E%3Cpath d='M28 16l12 12-12 12-12-12z'/%3E%3Cpath d='M19.5 19.5h17v17h-17z'/%3E%3Cpath d='M0 28h12M44 28h12M28 0v12M28 44v12'/%3E%3C/g%3E%3C/svg%3E");
-  --overlay: 50%;
-  --glass-card: 81%;
-  --glass-shell: 59%;
+  --overlay: 60%;
+  --glass-card: 100%;
+  --glass-shell: 100%;
   --glass-edge: rgb(255 255 255 / 0.09);
   --glass-light: rgb(255 255 255 / 0.07);
   --glass-shade: rgb(0 0 0 / 0.25);
+}
+
+/* Keep the same reading surface when falling snow switches off the blur. */
+[data-theme="cedar"][data-mode="dark"] {
+  --glass-still-card: 100%;
+  --glass-still-shell: 100%;
 }
 
 /* Winter Quad · light */
@@ -318,7 +324,7 @@
   --secondary: oklch(0.955 0.006 250);
   --secondary-foreground: oklch(0.27 0.03 250);
   --muted: oklch(0.955 0.006 250);
-  --muted-foreground: oklch(0.5 0.025 250);
+  --muted-foreground: oklch(0.44 0.016 250);
   --accent: oklch(0.955 0.006 250);
   --accent-foreground: oklch(0.27 0.03 250);
   --destructive: oklch(0.48 0.17 15);
@@ -347,7 +353,7 @@
   --info-line: oklch(0.86 0.02 245);
   --sidebar: oklch(0.995 0.002 250);
   --sidebar-foreground: oklch(0.27 0.03 250);
-  --sidebar-muted: oklch(0.5 0.025 250);
+  --sidebar-muted: oklch(0.44 0.016 250);
   --sidebar-primary: oklch(0.5 0.12 40);
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.955 0.02 40);
@@ -371,8 +377,8 @@
   --pattern: none;
   --glass-shade: rgb(29 39 51 / 0.06);
   --overlay: 30%;
-  --glass-card: 91%;
-  --glass-shell: 82%;
+  --glass-card: 98%;
+  --glass-shell: 98%;
 }
 
 /* Winter Quad · dark */
@@ -388,7 +394,7 @@
   --secondary: oklch(0.26 0.015 250);
   --secondary-foreground: oklch(0.95 0.005 250);
   --muted: oklch(0.26 0.015 250);
-  --muted-foreground: oklch(0.74 0.02 250);
+  --muted-foreground: oklch(0.82 0.012 250);
   --accent: oklch(0.26 0.015 250);
   --accent-foreground: oklch(0.95 0.005 250);
   --destructive: oklch(0.73 0.14 15);
@@ -417,7 +423,7 @@
   --info-line: oklch(0.43 0.03 245);
   --sidebar: oklch(0.22 0.015 250);
   --sidebar-foreground: oklch(0.95 0.005 250);
-  --sidebar-muted: oklch(0.74 0.02 250);
+  --sidebar-muted: oklch(0.82 0.012 250);
   --sidebar-primary: oklch(0.73 0.12 42);
   --sidebar-primary-foreground: oklch(0.22 0.03 40);
   --sidebar-accent: oklch(0.28 0.04 40);
@@ -428,8 +434,8 @@
   --raised-shadow: 0 18px 44px -20px rgb(0 0 0 / 0.7);
   --glass-shade: rgb(0 0 0 / 0.25);
   --overlay: 50%;
-  --glass-card: 81%;
-  --glass-shell: 69%;
+  --glass-card: 98%;
+  --glass-shell: 98%;
 }
 
 /*
@@ -468,6 +474,18 @@
   inset: 0;
   width: 100%;
   height: 100%;
+}
+/* The 3D campus scene (landing and sign-in): at rest it draws the same photo
+   and overlay as the layers under it, so fading it in changes nothing but
+   the snow. Opacity only. */
+.campus-backdrop__scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--motion-dur-fill) var(--motion-ease-enter);
+}
+.campus-backdrop__scene[data-ready] {
+  opacity: 1;
 }
 
 /*
@@ -552,7 +570,7 @@ html {
     @apply font-sans;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-base text-foreground;
   }
   h2 {
     font-family: var(--app-font-heading);
@@ -662,8 +680,9 @@ html {
 /* ---------- Motion (design v3): one token set, CSS only ---------- */
 /*
  * What moves, and how (tokens in :root):
- *  - Changing page: the old page fades out with a 4 px lift (quick, exit
- *    easing), the new one fades in from 8 px below (base, enter easing).
+ *  - Changing page: the old page fades out falling back a little (quick,
+ *    exit easing), the new one fades in from slightly nearer (base, enter
+ *    easing): a perspective push / pull (3D pass).
  *    React's <ViewTransition> in the student / instructor / root templates
  *    names them page-exit and page-enter. Browsers without View Transitions
  *    simply show the new page.
@@ -674,6 +693,11 @@ html {
  *  - Hover / press: transform and opacity only (a shadow fades in on its own
  *    layer instead of animating box-shadow).
  * Only transform and opacity ever animate (60 fps on scroll).
+ * Entrances fill "backwards", not "both": they have only a `from` frame and
+ * end on the element's own style, so holding the end changes nothing on
+ * screen, but a held animation makes every later style update of that
+ * element dearer (a tilting card's style cost 3.1 → 1.3 ms a frame, Step 3).
+ * Only animations that end somewhere else (the old page fading out) hold it.
  */
 
 @keyframes schola-rise {
@@ -716,17 +740,20 @@ html {
   }
 }
 
+/* Changing page with depth (3D pass): the old page falls back a little, the
+   new one arrives from slightly nearer (about 3 % either way), so moving
+   through the app feels like moving forward. */
 @keyframes schola-page-out {
   to {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: perspective(1200px) translateZ(-40px);
   }
 }
 
 @keyframes schola-page-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: perspective(1200px) translateZ(32px);
   }
 }
 
@@ -769,7 +796,7 @@ html {
   /* Lists and grids: items arrive one after another (at most six steps). */
   .motion-stagger > *,
   .motion-rise {
-    animation: schola-rise var(--motion-dur-base) var(--motion-ease-enter) both;
+    animation: schola-rise var(--motion-dur-base) var(--motion-ease-enter) backwards;
   }
   .motion-stagger > :nth-child(2) {
     animation-delay: calc(var(--motion-stagger) * 1);
@@ -797,7 +824,7 @@ html {
      staggered group, which have their own entry). */
   @supports (animation-timeline: view()) {
     .reveal:not(.motion-stagger > *) {
-      animation: schola-scroll-in linear both;
+      animation: schola-scroll-in linear backwards;
       animation-timeline: view();
       animation-range: entry 0% entry 40%;
     }
@@ -806,17 +833,17 @@ html {
   /* Progress bars fill from the left. */
   .motion-grow {
     transform-origin: left center;
-    animation: schola-grow var(--motion-dur-fill) var(--motion-ease-enter) 120ms both;
+    animation: schola-grow var(--motion-dur-fill) var(--motion-ease-enter) 120ms backwards;
   }
   /* Campus photos come into focus. */
   .motion-reveal {
-    animation: schola-reveal var(--motion-dur-fill) var(--motion-ease-enter) both;
+    animation: schola-reveal var(--motion-dur-fill) var(--motion-ease-enter) backwards;
   }
   .motion-fade {
-    animation: schola-fade var(--motion-dur-slow) var(--motion-ease-enter) both;
+    animation: schola-fade var(--motion-dur-slow) var(--motion-ease-enter) backwards;
   }
   .motion-pop {
-    animation: schola-pop var(--motion-dur-quick) var(--motion-ease-enter) both;
+    animation: schola-pop var(--motion-dur-quick) var(--motion-ease-enter) backwards;
   }
 
   /* Changing page (React <ViewTransition>, see the templates). */
@@ -824,7 +851,7 @@ html {
     animation: schola-page-out var(--motion-dur-quick) var(--motion-ease-exit) both;
   }
   ::view-transition-new(.page-enter) {
-    animation: schola-page-in var(--motion-dur-base) var(--motion-ease-enter) 60ms both;
+    animation: schola-page-in var(--motion-dur-base) var(--motion-ease-enter) 60ms backwards;
   }
   /* Switching theme or mode cross-fades the whole page. */
   ::view-transition-old(root),
@@ -845,7 +872,7 @@ html {
   .motion-pop,
   .motion-reveal,
   .motion-fade {
-    animation: schola-fade var(--motion-dur-quick) ease-out both;
+    animation: schola-fade var(--motion-dur-quick) ease-out backwards;
   }
   .motion-lift,
   .motion-lift::after {
@@ -858,7 +885,7 @@ html {
     animation: schola-fade var(--motion-dur-instant) ease-in both reverse;
   }
   ::view-transition-new(.page-enter) {
-    animation: schola-fade var(--motion-dur-quick) ease-out both;
+    animation: schola-fade var(--motion-dur-quick) ease-out backwards;
   }
   ::view-transition-old(root),
   ::view-transition-new(root) {
@@ -866,18 +893,175 @@ html {
   }
 }
 
+/* ---------- Depth inside the app (3D pass, Step 2) ---------- */
+/*
+ * Transform and opacity only. Nothing here moves with reduced motion; the
+ * script parts (card tilt, parallax, the entry mark) also stop for "Falling
+ * snow" off (campus-backdrop.tsx, src/lib/depth.ts).
+ */
+:root {
+  /* Where the first app page's photo starts settling from: the far campus as
+     the pushed-in camera on "check your email" sees it. enterZoom() in
+     src/lib/depth.ts (tests/depth.test.ts keeps the two equal). */
+  --enter-from: 1.1053;
+  /* The light that follows the cursor on a card's glass, and on its edge
+     (light mode: the theme's brass or gold, since white barely shows on the
+     pale glass). */
+  --glare: rgb(255 255 255 / 0.55);
+  --rim: color-mix(in srgb, var(--ornament) 70%, transparent);
+}
+[data-mode="dark"] {
+  --glare: rgb(255 255 255 / 0.09);
+  --rim: rgb(255 255 255 / 0.45);
+}
+
+@keyframes schola-enter {
+  from {
+    transform: scale(var(--enter-from));
+  }
+  to {
+    transform: scale(1.05);
+  }
+}
+
+/* The light on a card's glass: under the text (the card is isolated, this
+   sits at z-index -1), moved by transform, shown while the card tilts. With
+   reduced motion it never shows (opacity stays 0; card-tilt.ts never starts). */
+.tilt-glare {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+/* The lit edge: the same moving light, seen only through a 1.5 px ring over
+   the card's border (a mask cut out of the middle). */
+.tilt-rim {
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  overflow: hidden;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.tilt-glare > span,
+.tilt-rim > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34rem;
+  height: 34rem;
+  margin: -17rem 0 0 -17rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--glare), transparent);
+  /* Moved to the cursor by card-tilt.ts (transform). */
+}
+.tilt-rim > span {
+  width: 22rem;
+  height: 22rem;
+  margin: -11rem 0 0 -11rem;
+  background: radial-gradient(closest-side, var(--rim), transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The first app page after sign-in: the photo settles from the 3D view. */
+  [data-entering] .campus-backdrop__photo {
+    animation: schola-enter 1100ms var(--motion-ease-enter) both;
+  }
+
+  /* Cards lean towards the cursor and lift 2 px (card-tilt.ts writes the
+     transform and eases it), catch the light, and settle back when it leaves.
+     No transition while tilting: it would restart on every pointer move. */
+  [data-tilt] {
+    transition: transform var(--motion-dur-slow) var(--motion-ease-enter);
+  }
+  [data-tilt][data-tilting] {
+    transition: none;
+  }
+  [data-tilt]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--raised-shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-dur-slow) var(--motion-ease-move);
+  }
+  [data-tilt][data-tilting]::after {
+    opacity: 1;
+  }
+  .tilt-glare,
+  .tilt-rim {
+    transition: opacity var(--motion-dur-slow) var(--motion-ease-move);
+  }
+  [data-tilting] > :is(.tilt-glare, .tilt-rim) {
+    opacity: 1;
+  }
+  [data-tilting] > :is(.tilt-glare, .tilt-rim) > span {
+    will-change: transform;
+  }
+
+  /* The open book lies at a slight angle, as on a desk (two-page spread). */
+  .book-pose {
+    transform: perspective(2400px) rotateX(2deg);
+    transform-origin: 50% 100%;
+  }
+}
+
 /* ---------- The book (src/components/shared/book.tsx) ---------- */
 /*
- * The turning page and the pages under it are shaded from two custom
- * properties the book writes once per frame: --fold (0 → 1 → 0, how far the
- * page is lifted) and --shade (shadow cast by the page above). Gradients are
- * painted once; only their opacity changes.
+ * Before the book has measured itself (the server's HTML, first paint) it is
+ * a two-page spread; under 880 px it is certainly too narrow for one, so it
+ * is shown as the single page the script will switch to: one column, the
+ * first visible page only, flat, no spine shadow or page edges. Without this
+ * the cover jumped from half width to full width on phones (CLS 0.068).
+ * Kept in step with SPREAD_MIN_WIDTH in book.tsx.
+ */
+@media (width < 880px) {
+  [data-book-frame]:not([data-measured]) {
+    grid-template-columns: minmax(0, 1fr);
+    transform: none;
+  }
+  [data-book-frame]:not([data-measured]) > [data-book-page] {
+    grid-column-start: 1;
+  }
+  [data-book-frame]:not([data-measured]) > [data-book-page] > :first-child {
+    border-right-width: 1px;
+    border-radius: var(--radius-xl);
+  }
+  [data-book-frame]:not([data-measured]) > [data-book-page]:not(.invisible) ~ [data-book-page] {
+    visibility: hidden;
+  }
+  [data-book-frame]:not([data-measured]) :is(.book-cast, .book-edge) {
+    display: none;
+  }
+  /* A single page has its spine on the left. */
+  [data-book-frame]:not([data-measured]) .book-spine {
+    right: auto;
+    left: 0;
+    --tw-gradient-position: to right in oklab;
+  }
+}
+/*
+ * The turning page and the pages under it are shaded by layers whose opacity
+ * (and, for the bend, transform) the book writes once per frame, straight onto
+ * each layer: how far the page is lifted (0 → 1 → 0) and the shadow cast by
+ * the page above. Gradients are painted once; at rest every layer is hidden.
+ * (Not through inherited custom properties: those restyle the whole page.)
  */
 .book-shade {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  opacity: var(--shade, 0);
+  opacity: 0;
 }
 .book-shade[data-side="left"] {
   background: linear-gradient(to left, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.08) 45%, transparent 85%);
@@ -886,30 +1070,87 @@ html {
   background: linear-gradient(to right, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.08) 45%, transparent 85%);
 }
 /* The light on a bending page: dark in the fold, a soft highlight across the
-   belly of the curve, then the free edge. */
+   belly of the curve, then the free edge. The layer is a quarter wider than
+   the page and the book slides it by up to 20 % as the page lifts, so the
+   bend travels from the spine across the page and back as it lands (the
+   curl; transform only). Fully lifted, it lies exactly on the page. */
 .book-fold {
   pointer-events: none;
   position: absolute;
-  inset: 0;
-  opacity: var(--fold, 0);
+  top: 0;
+  bottom: 0;
+  width: 125%;
+  opacity: 0;
 }
 .book-fold[data-side="left"] {
+  right: -25%;
   background: linear-gradient(
     to left,
-    rgb(0 0 0 / 0.28),
-    rgb(0 0 0 / 0.06) 18%,
-    rgb(255 255 255 / 0.14) 46%,
-    transparent 70%,
+    rgb(0 0 0 / 0.28) 20%,
+    rgb(0 0 0 / 0.06) 34.4%,
+    rgb(255 255 255 / 0.14) 56.8%,
+    transparent 76%,
     rgb(0 0 0 / 0.06)
   );
 }
 .book-fold[data-side="right"] {
+  left: -25%;
   background: linear-gradient(
     to right,
-    rgb(0 0 0 / 0.28),
-    rgb(0 0 0 / 0.06) 18%,
-    rgb(255 255 255 / 0.14) 46%,
-    transparent 70%,
+    rgb(0 0 0 / 0.28) 20%,
+    rgb(0 0 0 / 0.06) 34.4%,
+    rgb(255 255 255 / 0.14) 56.8%,
+    transparent 76%,
     rgb(0 0 0 / 0.06)
+  );
+}
+/* While a page turns, its light and the cast shadow are layers of their own. */
+[data-turning] .book-fold,
+[data-turning] .book-cast {
+  will-change: transform, opacity;
+}
+
+/* The thickness of a sheet: a thin edge standing at right angles at the
+   page's free edge. Flat to the reader only when the page stands edge-on,
+   which is exactly when the page itself has no width. */
+.book-edge {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  /* Shown only near edge-on (the book writes lift³ × 0.6), in the border's
+     tone: a sheet of paper, not a line of light. */
+  opacity: 0;
+  background: linear-gradient(to right, var(--border), var(--muted) 50%, var(--border));
+}
+.book-edge[data-side="right"] {
+  right: 0;
+  transform-origin: right center;
+  transform: rotateY(-90deg);
+}
+.book-edge[data-side="left"] {
+  left: 0;
+  transform-origin: left center;
+  transform: rotateY(90deg);
+}
+
+/* The shadow the turning page casts across the spine: deepest when the page
+   stands upright, halfway through the turn (the book writes lift × 0.9). */
+.book-cast {
+  pointer-events: none;
+  position: absolute;
+  inset-block: 0;
+  left: 28%;
+  right: 28%;
+  z-index: 2;
+  opacity: 0;
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgb(0 0 0 / 0.08) 30%,
+    rgb(0 0 0 / 0.24) 50%,
+    rgb(0 0 0 / 0.08) 70%,
+    transparent
   );
 }

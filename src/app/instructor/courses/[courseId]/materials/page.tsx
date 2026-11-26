@@ -154,7 +154,7 @@ export default async function CourseMaterialsPage({
           ) : (
             <ul className="divide-y">
               {concepts.map((concept) => (
-                <li key={concept.id} className="py-3">
+                <li key={concept.id} id={`concept-${concept.id}`} className="scroll-mt-24 py-3">
                   <details>
                     <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm">
                       <span className="min-w-0">

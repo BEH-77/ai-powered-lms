@@ -14,12 +14,16 @@ import {
 import { ChevronLeft, ChevronRight, List } from "lucide-react";
 import { Ornament } from "@/components/layout/logo";
 import { BOOK_PAGE_FIELD, type AutosaveResult } from "@/lib/book";
+import { stackEdges } from "@/lib/depth";
 import { motionToken } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 // A set of items read as an open book: a cover, one page per item, an
-// optional end page. Wide screens show a two-page spread and pages turn with
-// a 3D curl; narrow screens show one page and slide; reduced motion fades.
+// optional end page. Wide screens show a two-page spread lying at a slight
+// angle, and pages turn with a 3D curl: the sheet has a visible edge, the
+// light on its bend travels as it lifts, and its shadow across the spine is
+// deepest halfway; the page edges stack up on the side already read (3D pass).
+// Narrow screens show one page and slide; reduced motion fades, flat.
 // Turn by dragging a page edge or corner (the page follows the pointer and
 // snaps back before halfway), swiping from an edge, the wheel, the arrow
 // keys, Previous/Next or the contents. Typing, selecting text and clicking
@@ -45,6 +49,8 @@ export type BookCover = {
 };
 
 type Mode = "curl" | "slide" | "fade";
+/** The light and shadow layers inside one page (globals.css: .book-fold, .book-shade, .book-edge). */
+type PageLayers = { fold: HTMLElement | null; shade: HTMLElement | null; edge: HTMLElement | null };
 type Turn = { from: number; to: number; mode: Mode; grabY: number };
 type SaveState =
   | { state: "idle" }
@@ -59,6 +65,8 @@ const SLIDE_MS = 320;
 const FADE_MS = 200;
 /** The book shows two pages side by side when it is at least this wide (px). */
 const SPREAD_MIN_WIDTH = 880;
+/** How far away the reader's eye is for a turning page (px): about three page widths. */
+const TURN_PERSPECTIVE = 3200;
 
 /** A whole turn: the page lifts slowly, travels, and lands softly. */
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
@@ -76,6 +84,21 @@ function isEditable(target: EventTarget | null): boolean {
 
 function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * The book's shadow and the edges of the pages under the open ones: one
+ * line per few pages on each side (pages read on the left, still to read on
+ * the right), each a sheet's edge in card colour with a border line.
+ */
+function stackShadow(edges: { left: number; right: number }): string {
+  const layers = ["var(--raised-shadow)"];
+  for (const [side, count] of [[1, edges.right], [-1, edges.left]] as const) {
+    for (let i = 1; i <= count; i++) {
+      layers.push(`${side * (4 * i - 1)}px 0 0 -${i}px var(--card)`, `${side * 4 * i}px 0 0 -${i}px var(--border)`);
+    }
+  }
+  return layers.join(", ");
 }
 
 export function Book({
@@ -100,6 +123,10 @@ export function Book({
   // Two-page spread when the book itself is wide enough (measured, so a book
   // beside a side panel or on a phone shows one page at a time).
   const [spread, setSpread] = useState(true);
+  // Until then the HTML is a spread; on a narrow screen CSS shows it as one
+  // page ([data-book-frame]:not([data-measured]) in globals.css), so the
+  // switch to one page at a time moves nothing.
+  const [measured, setMeasured] = useState(false);
   // Sheets: cover, items, end page, and a blank endpaper to complete the last spread.
   const content = pages.length + 1 + (end ? 1 : 0);
   const total = spread && content % 2 === 1 ? content + 1 : content;
@@ -117,6 +144,7 @@ export function Book({
 
   const rootRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const castRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const progress = useRef(0);
   const frame = useRef(0);
@@ -137,7 +165,24 @@ export function Book({
     [content, labelOf, spread]
   );
 
-  // ---- Painting a turn: one style write per page per frame ----
+  // ---- Painting a turn: one style write per moving element per frame ----
+
+  /** A page's light and shadow layers (found once per page element, then remembered). */
+  const layerCache = useRef(new WeakMap<HTMLElement, PageLayers>());
+  const layersOf = useCallback((page: number): PageLayers | null => {
+    const el = pageRefs.current[page];
+    if (!el) return null;
+    let found = layerCache.current.get(el);
+    if (!found) {
+      found = {
+        fold: el.querySelector<HTMLElement>(".book-fold"),
+        shade: el.querySelector<HTMLElement>(".book-shade"),
+        edge: el.querySelector<HTMLElement>(":scope > .book-edge"),
+      };
+      layerCache.current.set(el, found);
+    }
+    return found;
+  }, []);
 
   const paint = useCallback(
     (current: Turn, p: number) => {
@@ -168,33 +213,54 @@ export function Book({
       const covered = forward ? current.from : current.from + 1;
       const sign = forward ? -1 : 1;
       // Lifted towards the reader mid-turn, as a real page bows off the stack.
+      // One perspective, seen from about three book widths away (the frame
+      // used to add a second one, which swung the page far past the book).
       const raise = `translateZ(${(lift * 18).toFixed(1)}px)`;
       if (angle <= 90) {
-        set(leaving, "transform", `perspective(2400px) rotateY(${sign * angle}deg) rotateX(${tilt}deg) ${raise}`);
+        set(leaving, "transform", `perspective(${TURN_PERSPECTIVE}px) rotateY(${sign * angle}deg) rotateX(${tilt}deg) ${raise}`);
         set(leaving, "visibility", "visible");
         set(arriving, "visibility", "hidden");
       } else {
-        set(arriving, "transform", `perspective(2400px) rotateY(${-sign * (180 - angle)}deg) rotateX(${tilt}deg) ${raise}`);
+        set(arriving, "transform", `perspective(${TURN_PERSPECTIVE}px) rotateY(${-sign * (180 - angle)}deg) rotateX(${tilt}deg) ${raise}`);
         set(arriving, "visibility", "visible");
         set(leaving, "visibility", "hidden");
       }
-      set(leaving, "--fold", String(lift));
-      set(arriving, "--fold", String(lift));
+      // Light and shadow, written straight onto their layers (opacity and
+      // transform only; never an inherited custom property, which would make
+      // the browser restyle everything on the page every frame).
+      for (const page of [leaving, arriving]) {
+        const layers = layersOf(page);
+        if (!layers) continue;
+        // The bend travels from the spine across the page as it lifts (globals.css .book-fold).
+        const away = page % 2 === 0 ? -1 : 1;
+        layers.fold?.style.setProperty("opacity", lift.toFixed(3));
+        layers.fold?.style.setProperty("transform", `translateX(${(away * lift * 20).toFixed(2)}%)`);
+        // The sheet's edge, only near edge-on.
+        layers.edge?.style.setProperty("opacity", (lift ** 3 * 0.6).toFixed(3));
+      }
+      // The shadow across the spine, deepest with the page upright.
+      castRef.current?.style.setProperty("opacity", (lift * 0.9).toFixed(3));
       // The shadow the turning page casts: on the page it uncovers, deepest
       // just after it lifts; then on the page it is about to cover, deepest
       // just before it lands.
-      set(under, "--shade", String(angle <= 90 ? Math.sin(((90 - angle) / 90) * Math.PI) * 0.85 : 0));
-      set(covered, "--shade", String(angle > 90 ? Math.sin(((angle - 90) / 90) * (Math.PI / 2)) * 0.75 : 0));
+      layersOf(under)?.shade?.style.setProperty("opacity", String(angle <= 90 ? Math.sin(((90 - angle) / 90) * Math.PI) * 0.85 : 0));
+      layersOf(covered)?.shade?.style.setProperty("opacity", String(angle > 90 ? Math.sin(((angle - 90) / 90) * (Math.PI / 2)) * 0.75 : 0));
     },
-    [step]
+    [layersOf, step]
   );
 
   const resetStyles = useCallback(() => {
-    for (const el of pageRefs.current) {
+    for (const [page, el] of pageRefs.current.entries()) {
       if (!el) continue;
-      for (const prop of ["transform", "opacity", "visibility", "--fold", "--shade"]) el.style.removeProperty(prop);
+      for (const prop of ["transform", "opacity", "visibility"]) el.style.removeProperty(prop);
+      const layers = layersOf(page);
+      for (const layer of [layers?.fold, layers?.shade, layers?.edge]) {
+        layer?.style.removeProperty("opacity");
+        layer?.style.removeProperty("transform");
+      }
     }
-  }, []);
+    castRef.current?.style.removeProperty("opacity");
+  }, [layersOf]);
 
   // ---- Autosave the pages that were edited ----
 
@@ -307,7 +373,10 @@ export function Book({
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const observer = new ResizeObserver(([entry]) => setSpread(entry.contentRect.width >= SPREAD_MIN_WIDTH));
+    const observer = new ResizeObserver(([entry]) => {
+      setSpread(entry.contentRect.width >= SPREAD_MIN_WIDTH);
+      setMeasured(true);
+    });
     observer.observe(root);
     return () => observer.disconnect();
   }, []);
@@ -494,12 +563,18 @@ export function Book({
 
       <div
         ref={frameRef}
+        data-book-frame
+        data-measured={measured ? "" : undefined}
+        data-turning={turn && turn.mode !== "fade" ? "" : undefined}
         className={cn(
-          "relative isolate grid rounded-xl [perspective:2400px]",
-          spread ? "grid-cols-2" : "grid-cols-1",
-          "[box-shadow:var(--raised-shadow),3px_0_0_-1px_var(--card),4px_0_0_-1px_var(--border),7px_0_0_-2px_var(--card),8px_0_0_-2px_var(--border)]"
+          "relative isolate grid rounded-xl",
+          // An open spread lies at a slight angle (globals.css; flat with reduced motion).
+          spread ? "book-pose grid-cols-2" : "grid-cols-1"
         )}
+        style={{ boxShadow: stackShadow(stackEdges(index, lastView, step)) }}
       >
+        {/* The shadow across the spine while a page turns. */}
+        {spread && <div ref={castRef} aria-hidden className="book-cast" />}
         {sheets.map((sheet, page) => {
           const left = spread && page % 2 === 0;
           const visible = shown(page);
@@ -533,7 +608,7 @@ export function Book({
                 <div
                   aria-hidden
                   className={cn(
-                    "pointer-events-none absolute inset-y-0 w-12",
+                    "book-spine pointer-events-none absolute inset-y-0 w-12",
                     left ? "right-0 bg-gradient-to-l" : "left-0 bg-gradient-to-r",
                     "from-foreground/12 to-transparent"
                   )}
@@ -552,6 +627,8 @@ export function Book({
                   </p>
                 )}
               </div>
+              {/* The sheet's thickness at its free edge, seen while it stands up (globals.css). */}
+              {spread && <div aria-hidden className="book-edge" data-side={left ? "left" : "right"} />}
             </div>
           );
         })}

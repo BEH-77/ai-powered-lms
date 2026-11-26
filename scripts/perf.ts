@@ -287,7 +287,8 @@ async function main() {
     return fails;
   };
   console.log(
-    "page".padEnd(34) + "profile  LCP ms  CLS    INP ms  fps  p95  long  heap MB  JS KB  3D   result"
+    // canvas: a background canvas exists (2D snow in the app, the 3D scene on "/" and "/sign-in"); three: three.js is loaded.
+    "page".padEnd(34) + "profile  LCP ms  CLS    INP ms  fps  p95  long  heap MB  JS KB  canvas  three  result"
   );
   for (const r of results) {
     const fails = budget(r);
@@ -302,7 +303,8 @@ async function main() {
         String(r.long).padStart(6) +
         String(r.heapMB).padStart(9) +
         String(r.jsKB).padStart(7) +
-        (r.canvas ? "  yes " : "  no  ") +
+        (r.canvas ? "  yes   " : "  no    ") +
+        (r.three ? "  yes  " : "  no   ") +
         (fails.length ? ` ${r.profile === "slow" ? "STRESS" : "FAIL"} ${fails.join(",")}` : " ok")
     );
     for (const e of r.errors) console.log(`    ! ${e}`);
