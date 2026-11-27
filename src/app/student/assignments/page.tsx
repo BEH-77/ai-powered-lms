@@ -10,7 +10,6 @@ import {
   ExternalLink,
   Inline,
   Panel,
-  RowText,
   Split,
   Stack,
   Subheading,
@@ -24,21 +23,18 @@ import {
   LinkButton,
   PageHeader,
   Pill,
-  RowLink,
   param,
   type PillTone,
 } from "@/components/shared/ui";
 import { QUESTION_TYPE_LABEL } from "@/lib/assignments";
 import { requireRole } from "@/lib/authz";
-import { dateTime, dueLabel, inDays, shortDate } from "@/lib/dates";
+import { dateTime, inDays } from "@/lib/dates";
 import { displayTitle, materialHref } from "@/lib/materials";
 import {
   MAX_ANSWER_WORDS,
   STUDENT_STATE_LABEL,
   type StudentAssignmentState,
 } from "@/lib/submissions";
-import { releasedAssessmentsFor } from "@/server/assessments";
-import { getStudentCourses } from "@/server/student-courses";
 import {
   getStudentAssignment,
   studentAssignments,
@@ -78,11 +74,6 @@ export default async function StudentAssignmentsPage({
   const user = await requireRole("STUDENT");
   const query = await searchParams;
   const now = new Date();
-  const [rows, { courses, upcoming }, released] = await Promise.all([
-    studentAssignments(user.id, now),
-    getStudentCourses(user.id, now),
-    releasedAssessmentsFor(user.id),
-  ]);
   // One assignment is opened from the book (?open=); only the student's own
   // published assignments can be opened (NFR-07).
   const asked = param(query.open);
@@ -93,16 +84,16 @@ export default async function StudentAssignmentsPage({
     selected && (await assignmentTutorOpen(user.id, selected.id, now))
       ? await tutorConversation(user.id, { kind: "assignment", assignmentId: selected.id, questionId: "" })
       : null;
-  const codeOf = new Map(courses.map((course) => [course.courseId, course.courseCode]));
-  const quizzes = upcoming.filter((item) => item.kind === "ASSESSMENT");
 
   if (asked) {
     return (
       <>
         <PageHeader
-          title="Course assignments"
-          subtitle="Prepare and submit original work"
-          back={{ href: "/student/assignments", label: "All assignments" }}
+          title={selected?.submittedAt ? "Submitted assignment" : "Course assignments"}
+          subtitle={selected?.submittedAt ? "Your submission and instructor feedback" : "Prepare and submit original work"}
+          back={selected?.submittedAt
+            ? { href: "/student/grades", label: "Grades" }
+            : { href: "/student/assignments", label: "Assignments due" }}
         />
         <Flash notice={param(query.notice)} error={param(query.error)} />
         {selected ? (
@@ -146,8 +137,7 @@ export default async function StudentAssignmentsPage({
     );
   }
 
-  const openCount = rows.filter((row) => row.dueAt > now).length;
-  const gradedCount = rows.filter((row) => row.score !== null).length;
+  const rows = (await studentAssignments(user.id, now)).filter((row) => row.state === "ACTIVE");
 
   return (
     <>
@@ -155,21 +145,19 @@ export default async function StudentAssignmentsPage({
       <Flash notice={param(query.notice)} error={param(query.error)} />
 
       <Stack>
-        <Card title="Your assignments">
+        <Card title="Assignments due">
           {rows.length === 0 ? (
-            <EmptyState title="No assignments yet">
-              Assignments appear here when your instructors publish them.
+            <EmptyState title="No assignments due">
+              You’re caught up. Find submitted work on your Grades page.
             </EmptyState>
           ) : (
             // One assignment per page; open one to read it and start it.
             <Book
               cover={{
                 eyebrow: [...new Set(rows.map((row) => row.courseCode))].join(" · "),
-                title: "Your assignments",
+                title: "Assignments due",
                 details: [
                   { label: "Assignments", value: String(rows.length) },
-                  { label: "Open", value: String(openCount) },
-                  { label: "Graded", value: String(gradedCount) },
                 ],
                 note: "Turn the page with the arrow keys, the buttons below, or by dragging a page corner.",
               }}
@@ -178,25 +166,20 @@ export default async function StudentAssignmentsPage({
                 id: row.id,
                 label: row.title,
                 meta: <Pill tone={STATE_TONE[row.state]}>{STUDENT_STATE_LABEL[row.state]}</Pill>,
-                unfinished: row.state === "ACTIVE",
+                unfinished: true,
                 content: (
                   <Stack>
                     <DetailList
                       items={[
                         { label: "Course", value: row.courseCode },
-                        row.dueAt > now
-                          ? { label: "Due", value: `${dateTime(row.dueAt)} (${inDays(row.dueAt, now)})` }
-                          : { label: "Closed", value: shortDate(row.dueAt) },
+                        { label: "Due", value: `${dateTime(row.dueAt)} (${inDays(row.dueAt, now)})` },
                         { label: "Status", value: STUDENT_STATE_LABEL[row.state] },
-                        ...(row.score === null
-                          ? []
-                          : [{ label: "Score", value: `${row.score} / ${row.points}` }]),
                         ...(row.hasDraft ? [{ label: "Draft", value: "saved, not submitted" }] : []),
                       ]}
                     />
                     <Inline>
                       <LinkButton href={`/student/assignments?open=${row.id}`}>
-                        {row.dueAt > now ? "Open assignment" : "See your work"}
+                        Open assignment
                       </LinkButton>
                     </Inline>
                   </Stack>
@@ -206,34 +189,6 @@ export default async function StudentAssignmentsPage({
           )}
         </Card>
 
-        {(quizzes.length > 0 || released.length > 0) && (
-          <Card title="Quizzes and exams">
-            <Stack gap="sm" as="ul">
-                  {quizzes.map((quiz) => (
-                    <li key={quiz.id}>
-                      <RowLink href={quiz.href}>
-                        <RowText
-                          title={quiz.title}
-                          detail={`${codeOf.get(quiz.courseId) ?? ""} · ${dueLabel(quiz.at, now)}`}
-                        />
-                        <Pill tone="neutral">Upcoming</Pill>
-                      </RowLink>
-                    </li>
-                  ))}
-                  {released.map((result) => (
-                    <li key={result.id}>
-                      <RowLink href={`/student/assessments/${result.id}`}>
-                        <RowText
-                          title={result.title}
-                          detail={`${codeOf.get(result.courseId) ?? ""} · graded`}
-                        />
-                        <Pill tone="green">Released</Pill>
-                      </RowLink>
-                    </li>
-                  ))}
-            </Stack>
-          </Card>
-        )}
       </Stack>
     </>
   );
