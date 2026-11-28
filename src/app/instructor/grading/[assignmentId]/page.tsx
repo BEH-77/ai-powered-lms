@@ -3,9 +3,8 @@ import { requireRole } from "@/lib/authz";
 import { displayTimestamp, points, validId } from "@/lib/lms";
 import { routeId } from "@/server/actions";
 import { teacherAssignment } from "@/server/repositories/assignments";
-import { attemptsFor, teacherSubmissions } from "@/server/repositories/submissions";
-import { questionForAnswer } from "@/server/repositories/questions";
-import { latestHandInAttempts } from "@/server/submissions";
+import { attemptsFor, handInAttempts, teacherSubmissions } from "@/server/repositories/submissions";
+import { assignmentAnswerKeys } from "@/server/repositories/questions";
 import { AttemptHistory } from "@/components/shared/attempt-history";
 import { Input, type PageQuery } from "@/components/shared/lms";
 import { DetailList, RowText, Split, Stack, Subheading, Text } from "@/components/shared/layout";
@@ -21,9 +20,11 @@ export default async function Review({ params, searchParams }: { params: Promise
   const selected = param(query.submission);
   const row = selected === undefined ? handIns[0] : handIns.find((submission) => submission.submission_id === validId(selected));
   if (selected !== undefined && !row) notFound();
-  const attempts = row ? await attemptsFor(row.submission_id, assignment) : [];
-  const latest = row ? latestHandInAttempts(attempts, row.submitted_at) : [];
-  const questions = row ? await Promise.all(latest.map((attempt) => questionForAnswer(null, assignment, attempt.question_id))) : [];
+  const [attempts, latest] = row
+    ? await Promise.all([attemptsFor(row.submission_id, assignment), handInAttempts(row.submission_id, assignment, row.submitted_at)])
+    : [[], []];
+  const questions = new Map((await assignmentAnswerKeys(assignment, latest.map((attempt) => attempt.question_id)))
+    .map((question) => [question.question_id, question]));
 
   return <>
     <PageHeader title={details.title} subtitle={`${details.code} · Grade review`}
@@ -48,7 +49,7 @@ export default async function Review({ params, searchParams }: { params: Promise
         ]} />
         {latest.length > 0 ? <form action={releaseGradeAction.bind(null, assignment, row.submission_id)}><Stack>
           {latest.map((attempt, index) => {
-            const question = questions[index];
+            const question = questions.get(attempt.question_id);
             if (!question) return null;
             return <Stack gap="sm" key={attempt.attempt_id}>
               <Subheading divider>Question {index + 1} · Handed-in attempt {attempt.attempt_number}</Subheading>
@@ -56,7 +57,7 @@ export default async function Review({ params, searchParams }: { params: Promise
               {question.grading_rubric && <Text preserve>Rubric · {question.grading_rubric}</Text>}
               {question.kind === "MCQ" && <Text>Correct options · {question.options.filter((option) => option.correct).map((option) => `${option.label}. ${option.text}`).join(" · ")}</Text>}
               {question.kind === "Short answer" && <Text>Accepted answers · {[question.model_answer, ...question.accepted].join(" · ")}</Text>}
-              <AttemptHistory attempts={attempts.filter((item) => item.question_id === attempt.question_id)} submittedAt={row.submitted_at} reviewer scoreVisible />
+              <AttemptHistory attempts={attempts.filter((item) => item.question_id === attempt.question_id)} submittedAt={row.submitted_at} showSuggestions scoreVisible />
               <Input name={`score-${attempt.attempt_id}`} label={`Final points for question ${index + 1} (out of ${points(question.points)})`}
                 type="number" min={0} max={Number(question.points)} step="0.01" defaultValue={attempt.final_score ?? attempt.ai_score ?? ""} required />
             </Stack>;

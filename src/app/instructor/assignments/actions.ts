@@ -1,6 +1,7 @@
 "use server";
+import { id } from "@/lib/lms";
 import { requireRole } from "@/lib/authz";
-import { routeId, saveAndRedirect } from "@/server/actions";
+import { saveAndRedirect } from "@/server/actions";
 import { changeComposition, manageAssignment } from "@/server/assignments";
 
 export async function assignmentAction(course: number | null, assignment: number | null, form: FormData) {
@@ -8,7 +9,7 @@ export async function assignmentAction(course: number | null, assignment: number
   const back = assignment !== null ? `/instructor/assignments/${assignment}`
     : course !== null ? `/instructor/courses/${course}/assignments` : "/instructor/assignments";
   await saveAndRedirect(back, "Assignment saved.", async () => {
-    const courseId = course ?? routeId(form.get("course"));
+    const courseId = course ?? id(form.get("course"));
     return `/instructor/assignments/${await manageAssignment(user.id, courseId, assignment, form)}`;
   });
 }

@@ -19,10 +19,10 @@ export default async function AssignmentDetail({ params, searchParams }: { param
   const assignment = await teacherAssignment(id, assignId);
   if (!assignment) notFound();
   const { course_id: course } = assignment;
-  const [modules, questions, bank, { notice, error }] = await Promise.all([
-    listModules(course), assignmentQuestions(assignId), availableQuestions(id), searchParams,
-  ]);
   const editable = assignment.status === "Draft";
+  const [modules, questions, bank, { notice, error }] = await Promise.all([
+    listModules(course), assignmentQuestions(assignId), editable ? availableQuestions(id) : [], searchParams,
+  ]);
   return <>
     <PageHeader title={assignment.title} subtitle={`${assignment.code} · ${assignment.type} · Due ${displayTimestamp(assignment.due_at)}`}
       back={{ href: `/instructor/courses/${course}/assignments`, label: "Course assignments" }}

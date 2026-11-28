@@ -4,7 +4,7 @@ import { LandingPage } from "@/components/landing/landing-page";
 export const metadata: Metadata = {
   title: "Schola · Practice built from your own courses",
   description:
-    "Schola turns professors' own course materials into adaptive practice for students and shows instructors which concepts the class struggles with.",
+    "Schola combines course resources, assignments, progressive hints, and performance snapshots.",
 };
 
 // The public landing page. Signed-in users never see it: the proxy

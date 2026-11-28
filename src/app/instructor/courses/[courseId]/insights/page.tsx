@@ -1,8 +1,9 @@
 import { requireCourseInstructor } from "@/lib/authz";
 import { displayTimestamp, points, validId } from "@/lib/lms";
 import { routeId } from "@/server/actions";
-import { hintUsage, hintUsageDetail, snapshots, type Snapshot } from "@/server/repositories/analytics";
+import { hintUsage, hintUsageDetail, snapshots } from "@/server/repositories/analytics";
 import { CourseTabs } from "@/components/shared/course-tabs";
+import { SnapshotRows } from "@/components/shared/snapshot-rows";
 import { InfoRow, type PageQuery } from "@/components/shared/lms";
 import { Inline, Stack, Text, TextLink } from "@/components/shared/layout";
 import { SubmitButton } from "@/components/shared/submit-button";
@@ -52,17 +53,4 @@ export default async function CourseInsights({ params, searchParams }: { params:
       </Card></div>}
     </Stack>
   </>;
-}
-
-function SnapshotRows({ rows, href }: { rows: Snapshot[]; href?: (key: number) => string }) {
-  if (!rows.length) return <Text tone="muted">No items in this group yet.</Text>;
-  return rows.map((item) => <InfoRow key={item.id}
-    title={href ? <TextLink href={href(item.id)}>{item.label}</TextLink> : item.label}
-    detail={item.generated_at ? `Generated ${displayTimestamp(item.generated_at)}` : "Snapshot pending"}>
-    {item.generated_at !== null && <Inline>
-      <Pill>{item.average_score === null ? "Average pending" : `${points(item.average_score)}% average`}</Pill>
-      <Pill tone={item.success_rate !== null && Number(item.success_rate) < 60 ? "amber" : "neutral"}>{item.success_rate === null ? "Success pending" : `${points(item.success_rate)}% success`}</Pill>
-      <Pill>{item.number_of_attempts} attempts</Pill>
-    </Inline>}
-  </InfoRow>);
 }

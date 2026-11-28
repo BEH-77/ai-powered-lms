@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { Suspense, useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { ENTER_KEY } from "@/lib/depth";
@@ -12,23 +12,31 @@ const URL_ERRORS: Record<string, string> = {
   session: "Your session has ended. Please sign in again.",
 };
 
-/** Reads ?error= from the URL; must sit inside a <Suspense> boundary. */
-export function SignInFormWithUrlError() {
+function Feedback({ message }: { message: string }) {
+  return <p
+    id="sign-in-error"
+    role="alert"
+    className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+  >
+    <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+    {message}
+  </p>;
+}
+
+// Keep the form mounted while the URL-dependent message loads.
+function SessionFeedback() {
   const code = useSearchParams().get("error");
-  const urlError = code
-    ? (URL_ERRORS[code] ?? "Sign-in failed. Please try again.")
-    : undefined;
-  return <SignInForm urlError={urlError} />;
+  return code ? <Feedback message={URL_ERRORS[code] ?? "Sign-in failed. Please try again."} /> : null;
 }
 
 const fieldClass = "h-12 w-full rounded-lg border border-input bg-card px-4 text-base outline-none transition focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 aria-invalid:border-destructive";
 
-export function SignInForm({ urlError }: { urlError?: string }) {
+export function SignInForm() {
   const [state, formAction, pending] = useActionState<SignInState, FormData>(
     signInAction,
     {}
   );
-  const error = state.error ?? urlError;
+  const error = state.error;
 
   return (
     <form action={formAction} className="space-y-5" onSubmit={() => {
@@ -70,16 +78,7 @@ export function SignInForm({ urlError }: { urlError?: string }) {
         />
       </div>
 
-      {error && (
-        <p
-          id="sign-in-error"
-          role="alert"
-          className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
-        >
-          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          {error}
-        </p>
-      )}
+      {error ? <Feedback message={error} /> : <Suspense fallback={null}><SessionFeedback /></Suspense>}
 
       <Button
         type="submit"

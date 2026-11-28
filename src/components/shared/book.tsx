@@ -679,7 +679,7 @@ export function Book({
             <nav
               id={contentsId}
               aria-label="Contents"
-              className="motion-pop absolute bottom-full left-0 z-30 mb-2 w-72 rounded-xl border bg-popover p-2 text-popover-foreground shadow-raised"
+              className="motion-pop absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-4rem)] rounded-xl border bg-popover p-2 text-popover-foreground shadow-raised"
             >
               <ol className="max-h-72 overflow-y-auto">
                 {sheets.map((sheet, page) =>
@@ -718,7 +718,7 @@ export function Book({
             <ChevronLeft className="size-4" aria-hidden />
             Previous
           </button>
-          <span className="min-w-28 text-center text-sm text-sidebar-muted">
+          <span className="min-w-12 text-center text-sm text-sidebar-muted sm:min-w-28">
             {index + 1}
             {spread && index + 1 < content ? `–${index + 2}` : ""} / {content}
           </span>
@@ -733,12 +733,12 @@ export function Book({
           </button>
         </div>
 
-        <p className="min-w-36 pr-2 text-right text-xs text-sidebar-muted">
+        {autosave && <p className="min-w-36 pr-2 text-right text-xs text-sidebar-muted">
           {save.state === "saving" && "Saving…"}
           {save.state === "saved" && `Saved at ${save.at}`}
           {save.state === "error" && <span className="text-destructive">Not saved: {save.error}</span>}
-          {save.state === "idle" && (autosave ? "Saved when you turn the page" : "")}
-        </p>
+          {save.state === "idle" && "Saved when you turn the page"}
+        </p>}
       </div>
 
       <p aria-live="polite" className="sr-only">

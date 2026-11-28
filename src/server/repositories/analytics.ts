@@ -37,16 +37,35 @@ const levels = {
   },
 } as const;
 
-export async function snapshots(teacher: number, course: number, level: SnapshotLevel) {
-  const schema = levels[level];
-  return (await query<Snapshot>(
+function latestSnapshots(level: SnapshotLevel, targets: string, course: number, person: number) {
+  const { table, key } = levels[level];
+  return query<Snapshot>(
     `SELECT item.id,item.label,s.average_score,s.success_rate,s.number_of_attempts,s.generated_at
-     FROM (${schema.targets}) item
+     FROM (${targets}) item
      LEFT JOIN LATERAL (
        SELECT average_score,success_rate,number_of_attempts,generated_at
-       FROM ${schema.table} WHERE ${schema.key}=item.id ORDER BY generated_at DESC LIMIT 1
-     ) s ON true ORDER BY s.success_rate NULLS LAST,item.id`, [course, teacher],
-  )).rows;
+       FROM ${table} WHERE ${key}=item.id ORDER BY generated_at DESC LIMIT 1
+     ) s ON true ORDER BY s.success_rate NULLS LAST,item.id`, [course, person],
+  ).then((result) => result.rows);
+}
+
+export function snapshots(teacher: number, course: number, level: SnapshotLevel) {
+  return latestSnapshots(level, levels[level].targets, course, teacher);
+}
+
+const learnerTargets = {
+  course: `SELECT c.course_id AS id,cc.title AS label FROM course c JOIN course_catalog cc USING(code) WHERE c.course_id=$1`,
+  assignment: `SELECT a.assign_id AS id,a.title AS label FROM assignment a WHERE a.course_id=$1 AND a.status IN ('Published','Closed')`,
+  module: `SELECT m.module_id AS id,m.title AS label FROM module m WHERE m.course_id=$1`,
+  question: `SELECT DISTINCT q.question_id AS id,q.question_text AS label
+    FROM assignment_question aq JOIN assignment a USING(assign_id) JOIN question q USING(question_id)
+    WHERE a.course_id=$1 AND a.status IN ('Published','Closed')`,
+} as const;
+
+export function learnerSnapshots(student: number, course: number, level: SnapshotLevel) {
+  return latestSnapshots(level, `SELECT target.* FROM (${learnerTargets[level]}) target
+    WHERE EXISTS (SELECT 1 FROM enrollment WHERE course_id=$1 AND student_id=$2 AND status='Enrolled')
+    AND (SELECT count(*) FROM enrollment WHERE course_id=$1 AND status='Enrolled') >= 5`, course, student);
 }
 
 export async function snapshotTimestamp(client: PoolClient) {
@@ -61,10 +80,11 @@ export async function saveSnapshots(client: PoolClient, teacher: number, course:
   await client.query(
     `WITH targets AS (${schema.targets}),
       measured AS (
-        SELECT a.course_id,a.assign_id,m.module_id,t.question_id,t.is_correct,
-          CASE WHEN q.points > 0 AND coalesce(t.final_score,t.ai_score) IS NOT NULL
+        SELECT a.course_id,a.assign_id,m.module_id,t.question_id,
+          CASE WHEN s.submitted_at IS NOT NULL AND q.points > 0 AND coalesce(t.final_score,t.ai_score) IS NOT NULL
             THEN least(100,100 * coalesce(t.final_score,t.ai_score) / q.points) END AS pct,
-          coalesce(t.final_score >= q.points * 0.7,t.is_correct=1,t.ai_score >= q.points * 0.7) AS pass
+          CASE WHEN s.submitted_at IS NOT NULL
+            THEN coalesce(t.final_score >= q.points * 0.7,t.is_correct=1,t.ai_score >= q.points * 0.7) END AS pass
         FROM attempt t JOIN submission s USING(submission_id)
         JOIN assignment a USING(assign_id) JOIN course c USING(course_id)
         JOIN enrollment e ON e.enrollment_id=s.enrollment_id AND e.course_id=a.course_id

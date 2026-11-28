@@ -14,7 +14,9 @@ export function id(value: unknown): number {
 }
 
 export function text(form: FormData, name: string, label: string, max: number, required = true) {
-  const value = String(form.get(name) ?? "").trim();
+  const raw = form.get(name);
+  if (raw !== null && typeof raw !== "string") throw new FormError(`Enter ${label.toLowerCase()} as text.`);
+  const value = raw?.trim() ?? "";
   if (value.length > max || (required && !value) || value.includes("\0")) {
     throw new FormError(`Enter ${label.toLowerCase()} (${max} characters maximum).`);
   }

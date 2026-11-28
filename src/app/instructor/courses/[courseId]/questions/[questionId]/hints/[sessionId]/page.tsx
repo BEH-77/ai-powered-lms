@@ -29,7 +29,8 @@ export default async function HintSessionPage({ params, searchParams }: {
     <Flash notice={notice} error={error} />
     <Split>
       <Card title="Conversation" action={<Pill>{row.status}</Pill>}><Stack gap="sm">
-        {history.map((turn) => <ChatMessage key={turn.turn_number} author={turn.speaker === "teacher" ? "Instructor" : "Schola"}
+        {history.map((turn) => <ChatMessage key={turn.turn_number} author={turn.speaker === "teacher" ? "Instructor" : turn.speaker === "AI assistant" ? "Schola · AI"
+            : turn.speaker === "local assistant" ? "Schola · local scaffold" : "Schola"}
           tone={turn.speaker === "teacher" ? "person" : "schola"} meta={displayTimestamp(turn.logged_at)}>{turn.message}</ChatMessage>)}
         {row.status === "In progress" && last && <form action={hintSessionAction.bind(null, course, question, session, "reply")}><Stack gap="sm">
           <input type="hidden" name="last" value={last.turn_number} />
@@ -40,7 +41,7 @@ export default async function HintSessionPage({ params, searchParams }: {
       <Card title={row.status === "Completed" ? "Published hint" : "Review hint"}><Stack>
         {row.status === "Completed" && <Text preserve>{row.content ?? "No linked hint was saved in this session."}</Text>}
         {row.status === "In progress" && <>
-          <Text tone="muted">{liveLearningAi() ? "Schola will generate a draft using your guidance and earlier hint reviews." : "Schola will prepare a local scaffold for you to revise using your teaching guidance."}</Text>
+          <Text tone="muted">{liveLearningAi() ? "Schola will try the configured AI provider using your guidance and earlier hint reviews. A local scaffold is available if the request fails." : "Schola will prepare a local scaffold for you to revise using your teaching guidance."}</Text>
           {last && history.some((turn) => turn.speaker === "teacher") && <form action={hintSessionAction.bind(null, course, question, session, "draft")}>
             <input type="hidden" name="last" value={last.turn_number} />
             <SubmitButton pendingLabel="Drafting…">Generate draft</SubmitButton>

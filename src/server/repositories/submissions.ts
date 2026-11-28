@@ -40,15 +40,33 @@ export async function teacherSubmissions(teacher: number, assignment: number) {
 
 export async function attemptsFor(submission: number, assignment: number, client?: PoolClient) {
   const sql = `
-    SELECT t.*, q.points,
+    SELECT t.attempt_id,t.question_id,t.attempt_number,t.answer_text,t.is_correct,t.ai_score,t.final_score,t.time_spent,t.attempted_at,q.points,
       coalesce((SELECT jsonb_agg(jsonb_build_object('label',o.option_label,'text',o.option_text)
        ORDER BY o.option_label)
        FROM attempt_selected_option so JOIN question_option o USING (option_id)
        WHERE so.attempt_id=t.attempt_id AND o.question_id=t.question_id),'[]') AS selections
-    FROM attempt t JOIN assignment_question aq ON aq.question_id=t.question_id AND aq.assign_id=$2
+    FROM attempt t
+    JOIN submission s ON s.submission_id=t.submission_id AND s.assign_id=$2
+    JOIN assignment a ON a.assign_id=s.assign_id
+    JOIN enrollment e ON e.enrollment_id=s.enrollment_id AND e.course_id=a.course_id
+    JOIN assignment_question aq ON aq.question_id=t.question_id AND aq.assign_id=s.assign_id
     JOIN question q ON q.question_id=t.question_id WHERE t.submission_id=$1
     ORDER BY aq.position,t.attempt_number DESC`;
   return (client ? await client.query<Attempt>(sql, [submission, assignment]) : await query<Attempt>(sql, [submission, assignment])).rows;
+}
+
+export async function handInAttempts(submission: number, assignment: number, submittedAt: string, client?: PoolClient) {
+  const sql = `SELECT DISTINCT ON (aq.position) t.attempt_id,t.question_id,t.attempt_number,t.ai_score,t.final_score,q.points
+    FROM submission s JOIN assignment a USING(assign_id)
+    JOIN enrollment e ON e.enrollment_id=s.enrollment_id AND e.course_id=a.course_id
+    JOIN attempt t USING(submission_id)
+    JOIN assignment_question aq ON aq.assign_id=s.assign_id AND aq.question_id=t.question_id
+    JOIN question q ON q.question_id=t.question_id
+    WHERE s.submission_id=$1 AND s.assign_id=$2 AND t.attempted_at<=$3
+    ORDER BY aq.position,t.attempt_number DESC`;
+  type Scored = Pick<Attempt, "attempt_id" | "question_id" | "attempt_number" | "ai_score" | "final_score" | "points">;
+  return (client ? await client.query<Scored>(sql, [submission, assignment, submittedAt])
+    : await query<Scored>(sql, [submission, assignment, submittedAt])).rows;
 }
 
 export async function pendingReview(teacher: number) {
@@ -72,11 +90,12 @@ export async function ensureSubmission(client: PoolClient, enrollment: number, a
   return id;
 }
 
-export async function lastAttempt(client: PoolClient, submission: number, question: number) {
-  const { rows } = await client.query<{ attempt_id: number; attempt_number: number }>(
-    `SELECT attempt_id, attempt_number FROM attempt WHERE submission_id=$1 AND question_id=$2
-     ORDER BY attempt_number DESC LIMIT 1`, [submission, question],
-  );
+export async function lastAttempt(client: PoolClient | null, submission: number, question: number) {
+  const sql = `SELECT attempt_id,attempt_number,attempted_at FROM attempt WHERE submission_id=$1 AND question_id=$2
+     ORDER BY attempt_number DESC LIMIT 1`;
+  type LastAttempt = { attempt_id: number; attempt_number: number; attempted_at: string };
+  const { rows } = client ? await client.query<LastAttempt>(sql, [submission, question])
+    : await query<LastAttempt>(sql, [submission, question]);
   return rows[0] ?? null;
 }
 
@@ -133,10 +152,11 @@ export async function studentProgress(student: number) {
     attempts: number; correct: number; checked: number; seconds: number; average: string | null; retries: number;
   }>(
     `SELECT a.course_id,c.code,m.module_id,m.title AS module_title,count(*)::int AS attempts,
-       count(*) FILTER (WHERE t.is_correct=1)::int AS correct,
-       count(t.is_correct)::int AS checked,
+       count(*) FILTER (WHERE s.submitted_at IS NOT NULL AND t.is_correct=1)::int AS correct,
+       count(t.is_correct) FILTER (WHERE s.submitted_at IS NOT NULL)::int AS checked,
        coalesce(sum(t.time_spent),0)::float8 AS seconds,
-       round(avg(100 * coalesce(t.final_score,t.ai_score) / nullif(q.points,0)),2) AS average,
+       round(avg(100 * coalesce(t.final_score,t.ai_score) / nullif(q.points,0))
+         FILTER (WHERE s.submitted_at IS NOT NULL),2) AS average,
        count(*) FILTER (WHERE t.attempt_number>1)::int AS retries
      FROM enrollment e JOIN submission s USING (enrollment_id)
      JOIN assignment a ON a.assign_id=s.assign_id AND a.course_id=e.course_id JOIN course c ON c.course_id=a.course_id
@@ -145,7 +165,7 @@ export async function studentProgress(student: number) {
      JOIN question q ON q.question_id=t.question_id
      LEFT JOIN module_assignment ma ON ma.assign_id=a.assign_id
      LEFT JOIN module m ON m.module_id=ma.module_id AND m.course_id=a.course_id
-     WHERE e.student_id=$1 AND e.status='Enrolled'
+     WHERE e.student_id=$1 AND e.status='Enrolled' AND a.status IN ('Published','Closed')
      GROUP BY a.course_id,c.code,m.module_id,m.title ORDER BY c.code,average NULLS LAST,m.title`, [student],
   )).rows;
 }
@@ -153,14 +173,14 @@ export async function studentProgress(student: number) {
 export async function studentAttemptHistory(student: number) {
   return (await query<{
     attempt_id: number; attempted_at: string; attempt_number: number; assign_id: number; question_id: number;
-    title: string; question_text: string; is_correct: number | null;
+    title: string; question_text: string;
   }>(
-    `SELECT t.attempt_id,t.attempted_at,t.attempt_number,a.assign_id,t.question_id,a.title,q.question_text,t.is_correct
+    `SELECT t.attempt_id,t.attempted_at,t.attempt_number,a.assign_id,t.question_id,a.title,q.question_text
      FROM enrollment e JOIN submission s USING (enrollment_id) JOIN attempt t USING (submission_id)
      JOIN assignment a ON a.assign_id=s.assign_id AND a.course_id=e.course_id
      JOIN assignment_question aq ON aq.assign_id=s.assign_id AND aq.question_id=t.question_id
      JOIN question q ON q.question_id=t.question_id
-     WHERE e.student_id=$1 AND e.status='Enrolled'
+     WHERE e.student_id=$1 AND e.status='Enrolled' AND a.status IN ('Published','Closed')
      ORDER BY t.attempted_at DESC,t.attempt_id DESC LIMIT 30`, [student],
   )).rows;
 }

@@ -16,7 +16,7 @@ export async function startAuthoring(teacher: number, question: number) {
     must(await teacherQuestion(teacher, question, client));
     const now = utcTimestamp();
     const session = await repo.createSession(client, teacher, question, now);
-    await repo.appendTurn(client, session, 1, "assistant", opening, now);
+    await repo.appendTurn(client, session, 1, "local assistant", opening, now);
     return session;
   });
 }
@@ -44,7 +44,7 @@ export async function addAuthoringReply(teacher: number, sessionId: number, form
     const now = utcTimestamp();
     await repo.appendTurn(client, sessionId, expected + 1, "teacher", reply, now);
     const localFollowUp = expected === 1 ? followUp : "Add any remaining teaching guidance, or generate a draft for your review.";
-    await repo.appendTurn(client, sessionId, expected + 2, "assistant", replyPrompt ?? localFollowUp, now);
+    await repo.appendTurn(client, sessionId, expected + 2, replyPrompt ? "AI assistant" : "local assistant", replyPrompt ?? localFollowUp, now);
   });
 }
 
@@ -53,7 +53,7 @@ export async function draftHint(teacher: number, sessionId: number, form: FormDa
   const session = must(await repo.sessionFor(teacher, sessionId));
   const history = await repo.conversation(sessionId);
   const guidance = history.filter((turn) => turn.speaker === "teacher").map((turn) => turn.message);
-  if (session.status !== "In progress" || !guidance.length || history.at(-1)?.turn_number !== expected) {
+  if (session.status !== "In progress" || expected === 32767 || !guidance.length || history.at(-1)?.turn_number !== expected) {
     throw new FormError("Add teaching guidance and refresh the conversation before generating a hint.");
   }
   const [question, reviews, references] = await Promise.all([
@@ -79,7 +79,7 @@ export async function draftHint(teacher: number, sessionId: number, form: FormDa
     if (current.status !== "In progress" || turns.at(-1)?.turn_number !== expected) {
       throw new FormError("The session changed. Reload and try again.");
     }
-    await repo.appendTurn(client, sessionId, expected + 1, "assistant", generated ?? local, utcTimestamp());
+    await repo.appendTurn(client, sessionId, expected + 1, generated ? "AI assistant" : "local assistant", generated ?? local, utcTimestamp());
     await repo.setSessionStatus(client, sessionId, "Draft ready");
   });
 }
@@ -90,7 +90,10 @@ export async function publishHint(teacher: number, sessionId: number, form: Form
   await transaction(async (client) => {
     const session = must(await repo.sessionFor(teacher, sessionId, client));
     if (session.status !== "Draft ready") throw new FormError("Generate a draft before approving a hint.");
-    await repo.approveHint(client, sessionId, session.question_id, level, content);
+    const draft = (await repo.conversation(sessionId, client)).at(-1);
+    const source = draft?.speaker === "AI assistant" ? "Instructor with AI draft"
+      : draft?.speaker === "local assistant" ? "Instructor with local scaffold" : "Instructor-reviewed session";
+    await repo.approveHint(client, sessionId, session.question_id, level, content, source);
     await repo.setSessionStatus(client, sessionId, "Completed");
   });
 }
@@ -116,6 +119,8 @@ export async function requestHint(student: number, assignment: number, question:
     if (!next || next.hint_level !== level) throw new FormError("Request the next available hint level.");
     const submission = await ensureSubmission(client, row.enrollment_id, assignment, row.submission_id);
     const attempt = await lastAttempt(client, submission, question);
-    await repo.recordHintRequest(client, submission, next.hint_id, attempt?.attempt_id ?? null, utcTimestamp());
+    const now = utcTimestamp();
+    const requestedAt = attempt && attempt.attempted_at > now ? attempt.attempted_at : now;
+    await repo.recordHintRequest(client, submission, next.hint_id, attempt?.attempt_id ?? null, requestedAt);
   });
 }

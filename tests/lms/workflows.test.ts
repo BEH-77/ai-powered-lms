@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, test } from "node:test";
 import { hash } from "bcryptjs";
-import { pool, query, rollbackFixture } from "@/lib/db";
+import { createServer } from "node:net";
+import { Pool } from "pg";
+import { pool, query, rollbackFixture, transaction } from "@/lib/db";
 import { authenticate } from "@/server/credentials";
 import { generateCourseSnapshots } from "@/server/analytics";
 import { changeComposition, manageAssignment } from "@/server/assignments";
@@ -11,7 +13,7 @@ import { addAuthoringReply, draftHint, publishHint, rateHint, requestHint, start
 import { manageQuestion } from "@/server/questions";
 import { handIn, releaseGrade, saveAttempt } from "@/server/submissions";
 import { findCredential, findProfile } from "@/server/repositories/identity";
-import { hintUsage, hintUsageDetail, snapshots, taughtStudents } from "@/server/repositories/analytics";
+import { hintUsage, hintUsageDetail, learnerSnapshots, snapshots, taughtStudents } from "@/server/repositories/analytics";
 import { studentAssignment, studentAssignments, teacherAssignment, teacherAssignments } from "@/server/repositories/assignments";
 import { courseDetails, findEnrollment, findResource, listAssistants, listCatalog, listCourses, listModules, listResources, listRoster } from "@/server/repositories/courses";
 import { availableHints, conversation, feedback, hintLevelsForAssignment, listHints, sessions } from "@/server/repositories/hints";
@@ -49,6 +51,7 @@ test("lms identity resolves one specialization and bcrypt credentials without ma
     assert.equal(profile?.major, "Testing");
     assert.equal(profile.name, "Test Fixture");
     assert.equal(await findCredential(email), null);
+    assert.equal(await findCredential("' OR '1'='1"), null);
     assert.equal((await authenticate(username, fixturePassword))?.role, "STUDENT");
     assert.equal(await authenticate(username, "incorrect"), null);
     const variables: Record<string, string | undefined> = process.env;
@@ -126,7 +129,27 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     assert.equal(unassigned.module_id, null);
     await manageResource(teacher, course, form({ ...resource, resourceId: unassigned.resource_id, moduleId: module }));
     assert.equal((await findResource(unassigned.resource_id, student))?.module_id, module);
+    await manageResource(teacher, course, form({ ...resource, resourceId: unassigned.resource_id }));
+    assert.equal((await findResource(unassigned.resource_id, student))?.module_id, null);
+    await manageResource(teacher, course, form({ ...resource, resourceId: unassigned.resource_id, moduleId: module }));
     assert.equal(await findResource(unassigned.resource_id, assistant.per_id), null);
+    await assert.rejects(manageResource(teacher, course, form({ ...resource, content: "javascript:alert(1)" })), /https resource URL/);
+    await assert.rejects(manageResource(teacher, course, form({ ...resource, content: "https://user:secret@example.test" })), /https resource URL/);
+    const upload = form({ ...resource, type: "document" });
+    upload.set("content", new File(["sample"], "../fixture.pdf"));
+    await assert.rejects(manageResource(teacher, course, upload), /as text/);
+
+    // Change only the fixture; demonstrate the schema's cascade and rollback.
+    await assert.rejects(transaction(async (client) => {
+      await client.query("DELETE FROM resource WHERE resource_id=$1", [unassigned.resource_id]);
+      const placements = await client.query("SELECT 1 FROM module_resource WHERE resource_id=$1", [unassigned.resource_id]);
+      assert.equal(placements.rowCount, 0);
+      throw new Error("rollback cascade fixture");
+    }), /rollback cascade fixture/);
+    assert.equal((await findResource(unassigned.resource_id, student))?.module_id, module);
+    await assert.rejects(transaction((client) => client.query("UPDATE module SET title=NULL WHERE module_id=$1", [module])), { code: "23502" });
+    await assert.rejects(transaction((client) => client.query("UPDATE course SET capacity=46 WHERE course_id=$1", [course])), { code: "23514" });
+    await assert.rejects(transaction((client) => client.query("UPDATE course SET code=$2 WHERE course_id=$1", [course, "NOQA_CATALOG"])), { code: "23503" });
     assert.ok((await searchSchola(student, "STUDENT", "Professor's")).some((item) => item.item_id === unassigned.resource_id));
 
     const mcq = await manageQuestion(teacher, null, form({
@@ -153,6 +176,9 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     for (const question of [short, mcq, essay]) await changeComposition(teacher, assignment, form({ command: "add", question }));
     await changeComposition(teacher, assignment, form({ command: "up", question: mcq }));
     await assert.rejects(changeComposition(teacher, assignment, form({ command: "add", question: mcq })), /already/);
+    await assert.rejects(transaction((client) => client.query(
+      "INSERT INTO assignment_question (assign_id,question_id,position) VALUES ($1,$2,32767)", [assignment, mcq])),
+    { code: "23505", constraint: "assignment_question_pkey" });
     await assert.rejects(manageAssignment(teacher, course, assignment, form({ ...input, status: "Published", max: 9 })), /add up/);
     await manageAssignment(teacher, course, assignment, form({ ...input, status: "Published" }));
     assert.deepEqual((await assignmentQuestions(assignment)).map((item) => item.question_id), [mcq, short, essay]);
@@ -161,7 +187,9 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     assert.equal((await teacherAssignments(teacher, course)).length, 1);
     assert.equal((await studentAssignments(student, course)).length, 1);
 
-    const second = await manageAssignment(teacher, anotherCourse, null, form({ ...input, module: "" }));
+    const second = await manageAssignment(teacher, anotherCourse, null, form({ ...input, module: foreignModule }));
+    await manageAssignment(teacher, anotherCourse, second, form({ ...input, module: "" }));
+    assert.equal((await teacherAssignment(teacher, second))?.module_id, null);
     await changeComposition(teacher, second, form({ command: "add", question: mcq }));
     assert.equal((await assignmentQuestions(second))[0].question_id, mcq);
 
@@ -175,6 +203,7 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     await makeHint(1);
     await makeHint(2);
     const [firstHint] = await listHints(mcq);
+    assert.equal(firstHint.source, "Instructor with local scaffold");
     await rateHint(teacher, firstHint.hint_id, form({ rating: 2, comment: "Give a clearer first step." }));
     assert.equal((await feedback(teacher, mcq))[0].rating, 2);
     assert.equal((await sessions(teacher, mcq)).length, 2);
@@ -193,10 +222,17 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     await assert.rejects(saveAttempt(student, assignment, mcq, form({ option: 2147483647 })));
     await assert.rejects(handIn(student, assignment), /every question/);
     const wrong = await saveAttempt(student, assignment, mcq, form({ option: options[2].option_id, seconds: 24 }));
+    const draftProgress = (await studentProgress(student)).find((row) => row.module_id === module);
+    assert.equal(draftProgress?.attempts, 1);
+    assert.equal(draftProgress.checked, 0);
+    assert.equal(draftProgress.average, null);
     await requestHint(student, assignment, mcq, 2);
     await requestHint(student, assignment, mcq, 2);
     await assert.rejects(saveAttempt(student, assignment, mcq, form({ option: options[0].option_id })), /already saved/);
     const right = await saveAttempt(student, assignment, mcq, form({ option: options.slice(0, 2).map((item) => item.option_id), previous: 1, seconds: 10 }));
+    await assert.rejects(transaction((client) => client.query(
+      "UPDATE attempt SET attempt_number=1 WHERE attempt_id=$1", [right])),
+    { code: "23505", constraint: "uq_attempt_number" });
     const shortAttempt = await saveAttempt(student, assignment, short, form({ answer: "  BISECTION  " }));
     await assert.rejects(saveAttempt(student, assignment, essay, form({ answer: "Short" })), /word limits/);
     const essayAttempt = await saveAttempt(student, assignment, essay, form({ answer: "Sorting supports comparing each candidate key." }));
@@ -205,6 +241,10 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     assert.equal(await pendingReview(teacher).then((items) => items.find((item) => item.assign_id === assignment)?.pending), 1);
     assert.equal((await attemptsFor(submission, assignment)).find((attempt) => attempt.attempt_id === right)?.selections.length, 2);
     await assert.rejects(releaseGrade(outsider.per_id, submission, assignment, form({})));
+    await assert.rejects(releaseGrade(teacher, submission, assignment, form({ [`score-${right}`]: 2 })), /each handed-in answer/);
+    assert.equal((await attemptsFor(submission, assignment)).find((sample) => sample.attempt_id === right)?.final_score, null);
+    await assert.rejects(transaction((client) => client.query(
+      "UPDATE submission SET status='Graded' WHERE submission_id=$1", [submission])), { code: "23514" });
     await releaseGrade(teacher, submission, assignment, form({
       [`score-${right}`]: 2, [`score-${shortAttempt}`]: 3, [`score-${essayAttempt}`]: 4.5,
     }));
@@ -213,12 +253,25 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     assert.equal((await studentAttemptHistory(student)).find((entry) => entry.attempt_id === right)?.question_id, mcq);
     assert.ok((await studentProgress(student)).some((row) => row.module_id === module && row.attempts === 5 && row.retries === 2));
 
+    assert.equal((await learnerSnapshots(student, course, "course")).length, 0);
+    const { rows: additional } = await query<{ student_number: string }>(
+      `SELECT student_number FROM student JOIN person USING(per_id) JOIN login USING(login_id) WHERE is_active=1 AND per_id NOT IN ($1,$2) ORDER BY per_id LIMIT 4`, [student, assistant.per_id],
+    );
+    for (const [index, candidate] of additional.entries()) {
+      await manageEnrollment(teacher, course, form({ student: candidate.student_number, seat: index + 3 }));
+    }
     const at = await generateCourseSnapshots(teacher, course);
     for (const [level, target] of [["course", course], ["assignment", assignment], ["module", module], ["question", mcq]] as const) {
       const saved = (await snapshots(teacher, course, level)).find((item) => item.id === target);
       assert.equal(saved?.generated_at, at);
       assert.equal(saved.number_of_attempts, level === "question" ? 3 : 5);
       assert.ok(saved.success_rate !== null);
+      const learnerView = (await learnerSnapshots(student, course, level)).find((item) => item.id === target);
+      assert.equal(learnerView?.generated_at, at);
+      assert.equal((await learnerSnapshots(assistant.per_id, course, level)).length, 0);
+      assert.equal((await snapshots(outsider.per_id, course, level)).length, 0);
+      if (level === "question") assert.equal(saved.average_score, "33.33");
+      else assert.equal(saved.average_score, "58.00");
     }
     const totals = (await hintUsage(teacher, course)).find((row) => row.question_id === mcq);
     assert.equal(totals?.requests, 2);
@@ -229,4 +282,21 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     assert.ok(details.some((row) => row.before_id === wrong && row.after_id === right));
     assert.ok(details.some((row) => row.before_id === null));
   });
+});
+
+test("PostgreSQL connection failures return promptly and the configured pool remains usable", async () => {
+  const socket = createServer();
+  await new Promise<void>((resolve) => socket.listen(0, "127.0.0.1", resolve));
+  const address = socket.address();
+  assert.ok(typeof address === "object" && address !== null);
+  const port = address.port;
+  await new Promise<void>((resolve, reject) => socket.close((error) => error ? reject(error) : resolve()));
+  const unreachable = new Pool({ host: "127.0.0.1", port, connectionTimeoutMillis: 1000 });
+  try {
+    await assert.rejects(() => unreachable.query("SELECT 1"), { code: "ECONNREFUSED" });
+  } finally {
+    await unreachable.end();
+  }
+  const { rows: [result] } = await query<{ database: string }>("SELECT current_database() AS database");
+  assert.equal(result.database, "lms");
 });

@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
-import { displayTimestamp, points } from "@/lib/lms";
+import { displayTimestamp, points, utcTimestamp } from "@/lib/lms";
 import { Field, Pill, Row, RowLink } from "./ui";
 import { Select, TextArea, TextInput } from "./form";
 import { Inline, RowText, Text } from "./layout";
@@ -47,10 +47,14 @@ export function OfferingRows({ courses, area }: { courses: Course[]; area: "stud
 
 export function AssignmentRows({ assignments, area }: { assignments: Assignment[]; area: "student" | "instructor" }) {
   if (!assignments.length) return <Text tone="muted">No assignments to display.</Text>;
+  const now = utcTimestamp();
   return <ul>{assignments.map((assignment) => {
     const student = area === "student" ? assignment as StudentAssignment : null;
     const status = student?.submission_status === "Graded" ? "Graded"
-      : student?.submitted_at ? "Submitted" : assignment.status;
+      : student?.submitted_at ? "Submitted"
+      : student && (assignment.is_archived === 1 || (assignment.status === "Published" && assignment.due_at < now))
+        ? "Closed"
+        : assignment.status;
     const href = area === "student" ? `/student/assignments?open=${assignment.assign_id}`
       : `/instructor/assignments/${assignment.assign_id}`;
     return <li key={assignment.assign_id}>

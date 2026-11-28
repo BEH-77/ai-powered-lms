@@ -22,7 +22,7 @@ export async function generateLearningText(instructions: string, input: unknown)
     if (!response.ok) return null;
     const data = await response.json() as { choices?: { message?: { content?: unknown } }[] };
     const result = data.choices?.[0]?.message?.content;
-    return typeof result === "string" ? result.trim().slice(0, 2000) || null : null;
+    return typeof result === "string" ? result.replaceAll("\0", "").trim().slice(0, 2000) || null : null;
   } catch {
     return null;
   }

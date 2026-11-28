@@ -3,8 +3,8 @@ import type { Attempt } from "@/server/repositories/submissions";
 import { Fold } from "./lms";
 import { DetailList, Stack, Text } from "./layout";
 
-export function AttemptHistory({ attempts, submittedAt, reviewer, scoreVisible }: {
-  attempts: Attempt[]; submittedAt: string | null; reviewer?: boolean; scoreVisible: boolean;
+export function AttemptHistory({ attempts, submittedAt, showSuggestions, scoreVisible }: {
+  attempts: Attempt[]; submittedAt: string | null; showSuggestions?: boolean; scoreVisible: boolean;
 }) {
   return <Stack gap="sm">{attempts.map((attempt) => <Fold key={attempt.attempt_id}
     label={`Attempt ${attempt.attempt_number}${submittedAt && attempt.attempted_at > submittedAt ? " · Practice" : ""} · ${displayTimestamp(attempt.attempted_at)}`}>
@@ -14,7 +14,7 @@ export function AttemptHistory({ attempts, submittedAt, reviewer, scoreVisible }
       {attempt.answer_text && <Text preserve>{attempt.answer_text}</Text>}
       <DetailList items={[
         ...(scoreVisible ? [{ label: "Answer check", value: attempt.is_correct === null ? "Instructor review" : attempt.is_correct === 1 ? "Correct" : "Incorrect" }] : []),
-        ...(reviewer && attempt.ai_score !== null ? [{ label: "Suggested points", value: points(attempt.ai_score) }] : []),
+        ...(showSuggestions && attempt.ai_score !== null ? [{ label: "Suggested points", value: points(attempt.ai_score) }] : []),
         ...(attempt.final_score !== null ? [{ label: "Instructor points", value: `${points(attempt.final_score)}/${points(attempt.points)}` }] : []),
         { label: "Time spent", value: attempt.time_spent === null ? "—" : `${attempt.time_spent}s` },
       ]} />

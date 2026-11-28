@@ -49,6 +49,7 @@ export function query<Row extends QueryResultRow>(sql: string, values: readonly 
 export async function transaction<Result>(work: (client: PoolClient) => Promise<Result>) {
   const existing = testClient.getStore()?.client;
   const client = existing ?? await pool.connect();
+  let discardClient = false;
   try {
     await client.query(existing ? "SAVEPOINT schola_work" : "BEGIN");
     // Serialize Schola writers across processes and coordinate ID allocation,
@@ -58,10 +59,15 @@ export async function transaction<Result>(work: (client: PoolClient) => Promise<
     await client.query(existing ? "RELEASE SAVEPOINT schola_work" : "COMMIT");
     return result;
   } catch (error) {
-    await client.query(existing ? "ROLLBACK TO SAVEPOINT schola_work" : "ROLLBACK").catch(() => undefined);
+    try {
+      await client.query(existing ? "ROLLBACK TO SAVEPOINT schola_work" : "ROLLBACK");
+      if (existing) await client.query("RELEASE SAVEPOINT schola_work");
+    } catch {
+      discardClient = true;
+    }
     throw error;
   } finally {
-    if (!existing) client.release();
+    if (!existing) client.release(discardClient);
   }
 }
 

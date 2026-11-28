@@ -36,3 +36,8 @@ export async function findCredential(identifier: string) {
   );
   return rows.length === 1 ? rows[0] : null;
 }
+
+export async function findProfileByUsername(username: string) {
+  const { rows } = await query<Profile>(`${identity} AND l.username = $1`, [username]);
+  return rows[0] ?? null;
+}

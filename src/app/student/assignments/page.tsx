@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/authz";
 import { displayTimestamp, points, validId } from "@/lib/lms";
 import { isAssignmentOpen } from "@/server/assignments";
 import { canPractice } from "@/server/submissions";
+import { liveLearningAi } from "@/server/learning-ai";
 import { studentAssignment, studentAssignments } from "@/server/repositories/assignments";
 import { listResources } from "@/server/repositories/courses";
 import { hintLevelsForAssignment } from "@/server/repositories/hints";
@@ -53,6 +54,7 @@ async function AssignmentDetail({ student, assignment, query }: {
   const working = row.submitted_at === null && isAssignmentOpen(row);
   const practice = canPractice(row);
   const editable = working || (practice && !row.is_archived);
+  const reviewed = row.submission_status === "Graded";
   const completed = new Set(history.map((attempt) => attempt.question_id));
   const ready = questions.length > 0 && questions.length === row.question_count && completed.size === questions.length;
   const found = questions.findIndex((q) => q.question_id === validId(param(query.question)));
@@ -67,6 +69,7 @@ async function AssignmentDetail({ student, assignment, query }: {
           { label: "Module", value: row.module_title ?? "Unassigned" },
           { label: "Maximum score", value: points(row.maximum_score) },
           ...(row.submitted_at ? [{ label: "Handed in", value: displayTimestamp(row.submitted_at) }] : []),
+          ...(row.ai_score === null ? [] : [{ label: "Suggested score", value: `${points(row.ai_score)}/${points(row.maximum_score)}` }]),
           ...(row.final_score === null ? [] : [{ label: "Instructor score", value: `${points(row.final_score)}/${points(row.maximum_score)}` }]),
         ]} />
         {row.description && <Text preserve>{row.description}</Text>}
@@ -90,7 +93,10 @@ async function AssignmentDetail({ student, assignment, query }: {
               unfinished: working && !completed.has(question.question_id),
               content: <Stack gap="sm">
                 <Text strong preserve>{question.question_text}</Text>
-                {question.kind === "Essay" && <Text tone="muted">Minimum words {question.min_words ?? "—"} · Maximum words {question.max_words ?? "—"}</Text>}
+                {question.kind === "Essay" && <>
+                  <Text tone="muted">Minimum words {question.min_words ?? "—"} · Maximum words {question.max_words ?? "—"}</Text>
+                  {editable && liveLearningAi() && <Text tone="muted">The prompt, rubric and your answer may be sent to the configured AI provider for a score suggestion. Keep personal details out of your answer.</Text>}
+                </>}
                 <ul>{levels.filter((hint) => hint.requested_at !== null).map((hint) => <li key={hint.hint_id}><Text preserve>Level {hint.hint_level} hint · {hint.content}</Text></li>)}</ul>
                 {levels.length > 0 && <Text tone="muted">Hint levels available: {levels.map((hint) => hint.hint_level).join(", ")}</Text>}
                 {next && !row.is_archived && (editable || row.submitted_at) && <form action={hintAction.bind(null, assignment, question.question_id, next.hint_level)}>
@@ -110,7 +116,7 @@ async function AssignmentDetail({ student, assignment, query }: {
                   </Stack>
                 </TimedAnswerForm> : question.kind === "MCQ" && <ul>{question.options.map((option) =>
                   <li key={option.option_id}><Text>{option.label}. {option.text}</Text></li>)}</ul>}
-                <AttemptHistory attempts={attempts} submittedAt={row.submitted_at} scoreVisible={row.submitted_at !== null} />
+                <AttemptHistory attempts={attempts} submittedAt={row.submitted_at} scoreVisible={row.submitted_at !== null} showSuggestions={reviewed} />
               </Stack>,
             };
           })} />

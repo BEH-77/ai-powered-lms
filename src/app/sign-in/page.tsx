@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { SignInForm, SignInFormWithUrlError } from "./sign-in-form";
+import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = { title: "Sign in · Schola" };
 
@@ -13,10 +12,7 @@ export default function SignInPage() {
         Enter your username and password to continue.
       </p>
 
-      {/* The form reads ?error= from the URL, which happens per request. */}
-      <Suspense fallback={<SignInForm />}>
-        <SignInFormWithUrlError />
-      </Suspense>
+      <SignInForm />
 
       <hr className="my-6" />
       <p className="text-sm text-muted-foreground">

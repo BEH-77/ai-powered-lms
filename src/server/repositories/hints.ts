@@ -13,13 +13,13 @@ export type HintLevel = { hint_id: number; hint_level: number; content: string |
 
 export async function listHints(question: number) {
   return (await query<Hint>(
-    "SELECT * FROM hint WHERE question_id=$1 ORDER BY hint_level,hint_id DESC", [question],
+    "SELECT hint_id,hint_level,content,source FROM hint WHERE question_id=$1 ORDER BY hint_level,hint_id DESC", [question],
   )).rows;
 }
 
 export async function sessions(teacher: number, question: number) {
   return (await query<HintSession>(
-    `SELECT hs.*,h.hint_id,h.hint_level,h.content FROM hint_authoring_session hs
+    `SELECT hs.session_id,hs.question_id,hs.teacher_id,hs.started_at,hs.status,h.hint_id,h.hint_level,h.content FROM hint_authoring_session hs
      LEFT JOIN hint_session_output ho USING (session_id)
      LEFT JOIN hint h ON h.hint_id=ho.hint_id AND h.question_id=hs.question_id
      WHERE hs.teacher_id=$1 AND hs.question_id=$2 ORDER BY hs.started_at DESC,hs.session_id DESC`, [teacher, question],
@@ -28,7 +28,7 @@ export async function sessions(teacher: number, question: number) {
 
 export async function sessionFor(teacher: number, sessionId: number, client?: PoolClient) {
   const sql = `
-    SELECT hs.*,h.hint_id,h.hint_level,h.content FROM hint_authoring_session hs
+    SELECT hs.session_id,hs.question_id,hs.teacher_id,hs.started_at,hs.status,h.hint_id,h.hint_level,h.content FROM hint_authoring_session hs
     JOIN question q ON q.question_id=hs.question_id AND q.author_teacher_id=hs.teacher_id
     LEFT JOIN hint_session_output ho USING (session_id)
     LEFT JOIN hint h ON h.hint_id=ho.hint_id AND h.question_id=hs.question_id
@@ -85,12 +85,12 @@ export async function setSessionStatus(client: PoolClient, session: number, stat
 }
 
 export async function approveHint(
-  client: PoolClient, session: number, question: number, level: number, content: string,
+  client: PoolClient, session: number, question: number, level: number, content: string, source: string,
 ) {
   const id = await nextId(client, "hint");
   await client.query(
-    "INSERT INTO hint (hint_id,question_id,hint_level,content,source) VALUES ($1,$2,$3,$4,'AI-assisted session')",
-    [id, question, level, content],
+    "INSERT INTO hint (hint_id,question_id,hint_level,content,source) VALUES ($1,$2,$3,$4,$5)",
+    [id, question, level, content, source],
   );
   await client.query("INSERT INTO hint_session_output (hint_id,session_id) VALUES ($1,$2)", [id, session]);
 }

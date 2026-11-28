@@ -59,8 +59,9 @@ function options(includeAnswers: boolean) {
 }
 
 export async function questionBank(teacher: number, search = "", page = 0) {
-  return (await query<Question>(
-    `SELECT ${common}, ${privateFields}, ${options(true)}
+  type BankItem = Pick<Question, "question_id" | "question_text" | "kind" | "difficulty" | "points">;
+  return (await query<BankItem>(
+    `SELECT ${common}
      FROM question q ${subtype} WHERE q.author_teacher_id = $1 AND ${validSubtype}
      AND ($2 = '' OR strpos(lower(q.question_text), lower($2)) > 0)
      ORDER BY q.question_id DESC LIMIT 21 OFFSET $3`, [teacher, search, page * 20],
@@ -90,12 +91,17 @@ export async function assignmentQuestions(assignment: number) {
   )).rows;
 }
 
-export async function questionForAnswer(client: PoolClient | null, assignment: number, question: number) {
+export async function assignmentAnswerKeys(assignment: number, questions: number[], client: PoolClient | null = null) {
+  if (!questions.length) return [];
   const sql = `SELECT ${common}, ${privateFields}, ${options(true)}
     FROM question q ${subtype} JOIN assignment_question aq ON aq.question_id=q.question_id
-    WHERE aq.assign_id=$1 AND aq.question_id=$2 AND ${validSubtype}`;
-  const result = client ? await client.query<Question>(sql, [assignment, question]) : await query<Question>(sql, [assignment, question]);
-  return result.rows[0] ?? null;
+    WHERE aq.assign_id=$1 AND aq.question_id=ANY($2::int[]) AND ${validSubtype}`;
+  const result = client ? await client.query<Question>(sql, [assignment, questions]) : await query<Question>(sql, [assignment, questions]);
+  return result.rows;
+}
+
+export async function questionForAnswer(client: PoolClient | null, assignment: number, question: number) {
+  return (await assignmentAnswerKeys(assignment, [question], client))[0] ?? null;
 }
 
 export async function saveQuestion(client: PoolClient, teacher: number, questionId: number | null, data: QuestionDraft) {

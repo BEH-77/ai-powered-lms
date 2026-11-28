@@ -2,46 +2,46 @@ import type { LucideIcon } from "lucide-react";
 import { ArrowDown, ArrowRight, BookOpenCheck, LockKeyhole, ShieldCheck, Sparkles } from "lucide-react";
 import { Crest, Logo } from "@/components/layout/logo";
 import { ThemeMenu } from "@/components/layout/theme-controls";
-import { LinkButton, Meter, Pill, RatingBadge } from "@/components/shared/ui";
+import { LinkButton, Meter, Pill } from "@/components/shared/ui";
 
 type Feature = { title: string; body: string };
 type Rule = Feature & { icon: LucideIcon };
 
 const STUDENT_FEATURES: Feature[] = [
   {
-    title: "Check what you really understand",
-    body: "Explain a topic in your own words. Schola rates it Strong, Okay or Weak and names the slide to re-read.",
+    title: "Study chapter resources",
+    body: "Find readings, links, videos and documents in the modules your instructor organizes.",
   },
   {
-    title: "Practice that adapts, with hints",
-    body: "Questions come from your professor's own material and get harder or easier with you. Hints guide; they never give the answer.",
+    title: "Try again with a hint",
+    body: "Reveal an approved hint in stages and retry a question from completed work.",
   },
   {
-    title: "A study plan with reasons",
-    body: "What to practise first, and why: your weakest concepts, what your instructor stressed, and what is due soon.",
+    title: "Keep track of assignments",
+    body: "See what is due, save attempts question by question, and hand in the assignment when it is complete.",
   },
   {
     title: "See your progress",
-    body: "Mastery week by week, the concepts that left Weak, and a practice log you can export.",
+    body: "Review your attempts, scores and module averages to decide what to revisit.",
   },
 ];
 
 const INSTRUCTOR_FEATURES: Feature[] = [
   {
-    title: "Your materials become concepts",
-    body: "Upload slides and readings; review the concepts Schola proposes, each linked to its page.",
+    title: "Organize course materials",
+    body: "Share course resources and group them with assignments by module.",
   },
   {
-    title: "Questions you approve",
-    body: "Generated questions, hints and explanations wait in a review queue. Students only see what you approve.",
+    title: "Build reusable questions",
+    body: "Reuse multiple-choice, short-answer and essay questions. Review hints before students can reveal them.",
   },
   {
     title: "Where the class struggles",
-    body: "Concepts most students are weak on, recurring mistakes with anonymous evidence, and what helped afterwards.",
+    body: "Compare dated snapshots across courses, assignments, modules and questions. Review hint use and later retries.",
   },
   {
     title: "Grading drafts you decide on",
-    body: "Agree the criteria in a short conversation; Schola drafts a correction with the evidence; you approve and release.",
+    body: "Review answers and suggested scores, then set the final score for each question.",
   },
 ];
 
@@ -54,17 +54,17 @@ const RULES: Rule[] = [
   {
     icon: ShieldCheck,
     title: "Grades are drafts until released",
-    body: "Nothing an AI drafts reaches a student before an instructor approves and releases it.",
+    body: "The instructor releases final grades. Students can see suggested scores after review.",
   },
   {
     icon: LockKeyhole,
     title: "Small groups stay private",
-    body: "Class statistics are hidden for groups of fewer than five students.",
+    body: "Student access to class snapshots requires at least five enrolled students.",
   },
   {
     icon: Sparkles,
-    title: "Every answer cites its source",
-    body: "Questions and feedback link to the file and the page or slide they come from.",
+    title: "Hints follow your course",
+    body: "Instructors review each published hint and can use course resources when preparing guidance.",
   },
 ];
 
@@ -128,8 +128,8 @@ export function LandingPage() {
                 Practice built from your own courses
               </h1>
               <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">
-                Schola turns your professors&apos; slides and readings into practice that adapts to you, and shows
-                instructors which concepts the class is struggling with, so the next lecture can fix them.
+                Study your instructors&apos; resources, work through assignments and revisit mistakes with hints.
+                Instructors see where the class needs more practice.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <LinkButton href="/sign-in" className="h-11 px-5 text-base">
@@ -155,7 +155,7 @@ export function LandingPage() {
                   Know what to study next, and why
                 </h2>
                 <p className="mt-4 text-muted-foreground">
-                  Everything comes from your own courses, so practice matches what your professor will ask.
+                  Practice with questions from your own course and review the modules where you have struggled.
                 </p>
                 <div className="mt-8">
                   <StudentPreview />
@@ -188,7 +188,7 @@ export function LandingPage() {
                 </h2>
               </div>
               <p className="text-muted-foreground">
-                Schola does the drafting. You stay in charge of every question, insight and grade.
+                Create assignments, review suggested scores, and use the results to plan what to teach next.
               </p>
             </div>
             <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-14">
@@ -253,11 +253,11 @@ export function LandingPage() {
   );
 }
 
-/** A small, static picture of real screen parts: a check result and a mastery bar. */
+/** An example of module progress. */
 function StudentPreview() {
   return (
     <figure className="rounded-xl border bg-card p-5 shadow-card">
-      <figcaption className="eyebrow text-muted-foreground">Example · understanding check</figcaption>
+      <figcaption className="eyebrow text-muted-foreground">Example · module progress</figcaption>
       <div className="mt-4 space-y-3 text-sm">
         {(
           [
@@ -269,14 +269,14 @@ function StudentPreview() {
           <div key={concept}>
             <div className="mb-1.5 flex items-center justify-between gap-3">
               <span className="font-medium">{concept}</span>
-              <RatingBadge value={value} />
+              <Pill tone={value < 70 ? "amber" : "neutral"}>{value}% average</Pill>
             </div>
-            <Meter value={value} label={`Example: ${concept} mastery`} />
+            <Meter value={value} label={`Example: ${concept} average score`} />
           </div>
         ))}
       </div>
       <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
-        Review: <span className="font-medium text-foreground">IR 1301 · Lecture 4, slide 12</span>
+        Review: <span className="font-medium text-foreground">IR 1301 · Collective security resources</span>
       </p>
     </figure>
   );
@@ -288,15 +288,15 @@ function InstructorPreview() {
       <figcaption className="eyebrow text-muted-foreground">Example · class insight</figcaption>
       <p className="mt-3 font-heading text-xl leading-snug">Nested loops: counting steps as O(n)</p>
       <div className="mt-4 flex items-baseline gap-3">
-        <span aria-hidden className="numeral text-primary">6/8</span>
-        <p className="text-sm text-muted-foreground">6 of 8 students affected · CSC 2302 · Section A</p>
+        <span aria-hidden className="numeral text-primary">38%</span>
+        <p className="text-sm text-muted-foreground">Success rate · CSC 2302 · Section A</p>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Pill tone="amber">Proposed</Pill>
-        <Pill tone="neutral">3 anonymous excerpts</Pill>
+        <Pill tone="amber">24 attempts</Pill>
+        <Pill tone="neutral">8 hint requests</Pill>
       </div>
       <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
-        Accept it, add a note, or assign practice to the section.
+        Review the question and see how attempts changed after students used a hint.
       </p>
     </figure>
   );

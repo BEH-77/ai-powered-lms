@@ -9,7 +9,9 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --conditions=react-server --import tsx --test \"tests/*.test.ts\"",
-    "test:db": "node --conditions=react-server --import tsx --test tests/lms/*.test.ts"
+    "test:db": "node --conditions=react-server --import tsx --test tests/lms/*.test.ts",
+    "test:browser": "node --test --test-concurrency=1 tests/browser/*.test.mjs",
+    "test:perf": "node --conditions=react-server --import tsx scripts/lms-performance.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

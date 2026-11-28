@@ -12,6 +12,14 @@ export const authConfig = {
   // Pages re-check the role against the database (src/lib/authz.ts).
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
   providers: [],
+  logger: {
+    // Auth.js errors can contain the decrypted session payload. Log the
+    // category for diagnostics without account claims or credentials.
+    error(error) {
+      const category = "type" in error && typeof error.type === "string" ? error.type : "Error";
+      console.warn("[schola auth]", category);
+    },
+  },
   callbacks: {
     jwt({ token, user }) {
       // `user` is only present right after sign-in; it is the database row.

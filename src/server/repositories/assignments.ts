@@ -18,20 +18,22 @@ export type Assignment = {
   module_title: string | null;
   is_archived: number;
   question_count: number;
-  submission_count: number;
 };
+export type TeacherAssignment = Assignment & { submission_count: number };
 export type StudentAssignment = Assignment & {
   enrollment_id: number;
   submission_id: number | null;
   submitted_at: string | null;
   submission_status: string | null;
   final_score: string | null;
+  ai_score: string | null;
 };
 
 const details = `
-  SELECT a.*, c.code, cc.title AS course_title, c.section, c.is_archived,
+  SELECT a.assign_id,a.course_id,a.title,a.description,a.due_at,a.maximum_score,a.type,a.status,c.code, cc.title AS course_title, c.section, c.is_archived,
     m.module_id, m.title AS module_title,
-    (SELECT count(*)::int FROM assignment_question aq WHERE aq.assign_id=a.assign_id) AS question_count,
+    (SELECT count(*)::int FROM assignment_question aq WHERE aq.assign_id=a.assign_id) AS question_count`;
+const submissionCount = `,
     (SELECT count(*)::int FROM submission s JOIN enrollment e USING (enrollment_id)
      WHERE s.assign_id=a.assign_id AND e.course_id=a.course_id AND s.submitted_at IS NOT NULL) AS submission_count`;
 const joins = `
@@ -39,21 +41,21 @@ const joins = `
   LEFT JOIN module_assignment ma USING (assign_id)
   LEFT JOIN module m ON m.module_id = ma.module_id AND m.course_id = a.course_id`;
 const studentFields = `
-  , e.enrollment_id, s.submission_id, s.submitted_at, s.status AS submission_status, s.final_score`;
+  , e.enrollment_id, s.submission_id, s.submitted_at, s.status AS submission_status, s.final_score, CASE WHEN s.status='Graded' THEN s.ai_score END AS ai_score`;
 const studentJoins = `
   JOIN enrollment e ON e.course_id=a.course_id AND e.student_id=$1
   LEFT JOIN submission s ON s.enrollment_id=e.enrollment_id AND s.assign_id=a.assign_id`;
 
 export async function teacherAssignments(teacher: number, courseId: number | null = null) {
-  return (await query<Assignment>(
-    `${details} ${joins} WHERE c.teacher_id=$1 AND ($2::int IS NULL OR a.course_id=$2)
+  return (await query<TeacherAssignment>(
+    `${details} ${submissionCount} ${joins} WHERE c.teacher_id=$1 AND ($2::int IS NULL OR a.course_id=$2)
      ORDER BY a.due_at DESC, a.assign_id`, [teacher, courseId],
   )).rows;
 }
 
 export async function teacherAssignment(teacher: number, assignment: number, client?: PoolClient) {
-  const sql = `${details} ${joins} WHERE c.teacher_id=$1 AND a.assign_id=$2`;
-  const result = client ? await client.query<Assignment>(sql, [teacher, assignment]) : await query<Assignment>(sql, [teacher, assignment]);
+  const sql = `${details} ${submissionCount} ${joins} WHERE c.teacher_id=$1 AND a.assign_id=$2`;
+  const result = client ? await client.query<TeacherAssignment>(sql, [teacher, assignment]) : await query<TeacherAssignment>(sql, [teacher, assignment]);
   return result.rows[0] ?? null;
 }
 
