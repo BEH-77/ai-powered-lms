@@ -85,9 +85,9 @@ export async function findEnrollment(studentId: number, courseId: number) {
 
 export async function ownedCourse(teacherId: number, courseId: number, client?: PoolClient) {
   const sql = "SELECT course_id, capacity FROM course WHERE teacher_id = $1 AND course_id = $2";
-  const result = client
-    ? await client.query<{ course_id: number; capacity: number }>(sql + " FOR UPDATE", [teacherId, courseId])
-    : await query<{ course_id: number; capacity: number }>(sql, [teacherId, courseId]);
+  const result = await query<{ course_id: number; capacity: number }>(
+    client ? sql + " FOR UPDATE" : sql, [teacherId, courseId], client,
+  );
   return result.rows[0] ?? null;
 }
 

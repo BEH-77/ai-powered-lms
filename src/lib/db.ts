@@ -38,7 +38,12 @@ if (process.env.NODE_ENV !== "production") globalDatabase.scholaPool = pool;
 
 const testClient = new AsyncLocalStorage<{ client: PoolClient; pending: Promise<unknown> }>();
 
-export function query<Row extends QueryResultRow>(sql: string, values: readonly unknown[] = []) {
+export function query<Row extends QueryResultRow>(
+  sql: string,
+  values: readonly unknown[] = [],
+  client?: PoolClient | null,
+) {
+  if (client) return client.query<Row>(sql, [...values]);
   const fixture = testClient.getStore();
   if (!fixture) return pool.query<Row>(sql, [...values]);
   const result = fixture.pending.then(() => fixture.client.query<Row>(sql, [...values]));

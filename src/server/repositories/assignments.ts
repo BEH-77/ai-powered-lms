@@ -55,7 +55,7 @@ export async function teacherAssignments(teacher: number, courseId: number | nul
 
 export async function teacherAssignment(teacher: number, assignment: number, client?: PoolClient) {
   const sql = `${details} ${submissionCount} ${joins} WHERE c.teacher_id=$1 AND a.assign_id=$2`;
-  const result = client ? await client.query<TeacherAssignment>(sql, [teacher, assignment]) : await query<TeacherAssignment>(sql, [teacher, assignment]);
+  const result = await query<TeacherAssignment>(sql, [teacher, assignment], client);
   return result.rows[0] ?? null;
 }
 
@@ -70,7 +70,7 @@ export async function studentAssignments(student: number, courseId: number | nul
 export async function studentAssignment(student: number, assignment: number, client?: PoolClient) {
   const sql = `${details} ${studentFields} ${joins} ${studentJoins}
     WHERE e.status='Enrolled' AND a.status IN ('Published','Closed') AND a.assign_id=$2`;
-  const result = client ? await client.query<StudentAssignment>(sql, [student, assignment]) : await query<StudentAssignment>(sql, [student, assignment]);
+  const result = await query<StudentAssignment>(sql, [student, assignment], client);
   return result.rows[0] ?? null;
 }
 

@@ -33,14 +33,14 @@ export async function sessionFor(teacher: number, sessionId: number, client?: Po
     LEFT JOIN hint_session_output ho USING (session_id)
     LEFT JOIN hint h ON h.hint_id=ho.hint_id AND h.question_id=hs.question_id
     WHERE hs.teacher_id=$1 AND hs.session_id=$2`;
-  const result = client ? await client.query<HintSession>(sql, [teacher, sessionId]) : await query<HintSession>(sql, [teacher, sessionId]);
+  const result = await query<HintSession>(sql, [teacher, sessionId], client);
   return result.rows[0] ?? null;
 }
 
 export async function conversation(session: number, client?: PoolClient) {
   const sql = `SELECT turn_number,speaker,message,logged_at FROM hint_authoring_log
     WHERE session_id=$1 ORDER BY turn_number`;
-  return (client ? await client.query<Turn>(sql, [session]) : await query<Turn>(sql, [session])).rows;
+  return (await query<Turn>(sql, [session], client)).rows;
 }
 
 export async function feedback(teacher: number, question: number, limit = 100) {
@@ -115,19 +115,7 @@ export async function availableHints(question: number, submission: number | null
       FROM hint_request hr WHERE hr.hint_id=h.hint_id AND hr.submission_id=$2) seen ON true
     WHERE h.question_id=$1
     ORDER BY h.hint_level, seen.requested_at ASC NULLS LAST, h.hint_id DESC`;
-  return (client ? await client.query<HintLevel>(sql, [question, submission]) : await query<HintLevel>(sql, [question, submission])).rows;
-}
-
-export async function hintLevelsForAssignment(assignment: number, submission: number | null) {
-  return (await query<HintLevel & { question_id: number }>(
-    `SELECT DISTINCT ON (h.question_id,h.hint_level) h.question_id,h.hint_id,h.hint_level,
-       CASE WHEN seen.requested_at IS NOT NULL THEN h.content END AS content,seen.requested_at
-     FROM assignment_question aq JOIN hint h USING (question_id)
-     LEFT JOIN LATERAL (SELECT min(requested_at) AS requested_at FROM hint_request hr
-       WHERE hr.hint_id=h.hint_id AND hr.submission_id=$2) seen ON true
-     WHERE aq.assign_id=$1
-     ORDER BY h.question_id,h.hint_level,seen.requested_at ASC NULLS LAST,h.hint_id DESC`, [assignment, submission],
-  )).rows;
+  return (await query<HintLevel>(sql, [question, submission], client)).rows;
 }
 
 export async function recordHintRequest(

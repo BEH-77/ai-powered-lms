@@ -16,7 +16,7 @@ import { findCredential, findProfile } from "@/server/repositories/identity";
 import { hintUsage, hintUsageDetail, learnerSnapshots, snapshots, taughtStudents } from "@/server/repositories/analytics";
 import { studentAssignment, studentAssignments, teacherAssignment, teacherAssignments } from "@/server/repositories/assignments";
 import { courseDetails, findEnrollment, findResource, listAssistants, listCatalog, listCourses, listModules, listResources, listRoster } from "@/server/repositories/courses";
-import { availableHints, conversation, feedback, hintLevelsForAssignment, listHints, sessions } from "@/server/repositories/hints";
+import { availableHints, conversation, feedback, listHints, sessions } from "@/server/repositories/hints";
 import { assignmentOutline, assignmentQuestions, questionBank, teacherQuestion } from "@/server/repositories/questions";
 import { searchSchola } from "@/server/repositories/search";
 import { attemptPageSize, attemptsFor, completedQuestions, pendingReview, questionAttemptPage, studentAttemptHistory, studentProgress, teacherSubmissions } from "@/server/repositories/submissions";
@@ -221,7 +221,7 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     const studentView = (await assignmentQuestions(assignment))[0];
     assert.equal("correct" in studentView.options[0], false);
     assert.equal("accepted" in studentView, false);
-    assert.equal((await hintLevelsForAssignment(assignment, null))[0].content, null);
+    assert.deepEqual((await availableHints(mcq, null)).map((hint) => hint.content), [null, null]);
     await assert.rejects(requestHint(student, assignment, mcq, 2), /next available/);
     await requestHint(student, assignment, mcq, 1);
     const submission = (await studentAssignment(student, assignment))!.submission_id!;

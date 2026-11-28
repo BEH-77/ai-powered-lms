@@ -79,7 +79,7 @@ export async function teacherQuestion(teacher: number, question: number, client?
   const sql = `SELECT ${common}, ${privateFields}, ${options(true)}
     FROM question q ${subtype}
     WHERE q.author_teacher_id=$1 AND q.question_id=$2 AND ${validSubtype}`;
-  return (client ? await client.query<Question>(sql, [teacher, question]) : await query<Question>(sql, [teacher, question]))
+  return (await query<Question>(sql, [teacher, question], client))
     .rows[0] ?? null;
 }
 
@@ -104,7 +104,7 @@ export async function assignmentAnswerKeys(assignment: number, questions: number
   const sql = `SELECT ${common}, ${privateFields}, ${options(true)}
     FROM question q ${subtype} JOIN assignment_question aq ON aq.question_id=q.question_id
     WHERE aq.assign_id=$1 AND aq.question_id=ANY($2::int[]) AND ${validSubtype}`;
-  const result = client ? await client.query<Question>(sql, [assignment, questions]) : await query<Question>(sql, [assignment, questions]);
+  const result = await query<Question>(sql, [assignment, questions], client);
   return result.rows;
 }
 

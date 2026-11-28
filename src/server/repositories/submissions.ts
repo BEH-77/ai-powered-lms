@@ -53,7 +53,7 @@ const attemptRows = `
 
 export async function attemptsFor(submission: number, assignment: number, client?: PoolClient) {
   const sql = `${attemptRows} ORDER BY aq.position,t.attempt_number DESC`;
-  return (client ? await client.query<Attempt>(sql, [submission, assignment]) : await query<Attempt>(sql, [submission, assignment])).rows;
+  return (await query<Attempt>(sql, [submission, assignment], client)).rows;
 }
 
 export const attemptPageSize = 8;
@@ -84,8 +84,7 @@ export async function handInAttempts(submission: number, assignment: number, sub
     WHERE s.submission_id=$1 AND s.assign_id=$2 AND t.attempted_at<=$3
     ORDER BY aq.position,t.attempt_number DESC`;
   type Scored = Pick<Attempt, "attempt_id" | "question_id" | "attempt_number" | "ai_score" | "final_score" | "points">;
-  return (client ? await client.query<Scored>(sql, [submission, assignment, submittedAt])
-    : await query<Scored>(sql, [submission, assignment, submittedAt])).rows;
+  return (await query<Scored>(sql, [submission, assignment, submittedAt], client)).rows;
 }
 
 export async function pendingReview(teacher: number) {
@@ -113,8 +112,7 @@ export async function lastAttempt(client: PoolClient | null, submission: number,
   const sql = `SELECT attempt_id,attempt_number,attempted_at FROM attempt WHERE submission_id=$1 AND question_id=$2
      ORDER BY attempt_number DESC LIMIT 1`;
   type LastAttempt = { attempt_id: number; attempt_number: number; attempted_at: string };
-  const { rows } = client ? await client.query<LastAttempt>(sql, [submission, question])
-    : await query<LastAttempt>(sql, [submission, question]);
+  const { rows } = await query<LastAttempt>(sql, [submission, question], client);
   return rows[0] ?? null;
 }
 
