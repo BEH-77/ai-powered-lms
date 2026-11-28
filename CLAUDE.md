@@ -1,5 +1,7 @@
 # CLAUDE.md — Schola
 
+See [README.md](README.md) for current setup. The wireframes and requirements below describe the original prototype.
+
 ## Project
 Schola is an AI-powered learning management system (LMS). It turns professors'
 own course materials into adaptive practice for students and shows professors
@@ -59,11 +61,11 @@ in the matching GitHub issue.
 | Language | TypeScript |
 | Framework | Next.js (App Router) — front-end and back-end in one app |
 | Styling | Tailwind CSS + shadcn/ui |
-| Database | PostgreSQL (local, database `schola`) |
-| Database access | Prisma — schema in `prisma/schema.prisma` |
+| Database | Existing PostgreSQL database `lms` |
+| Database access | Server-side `pg` repositories and transaction services |
 | Sign-in and roles | Auth.js — roles: student, instructor |
-| AI | Anthropic API, called only from server code; key in `.env` (simulated in v1) |
-| File uploads | Local storage in v1 |
+| AI | Local hint scaffolds and optional server-side Groq drafting or scoring |
+| Course resources | URLs or document text in the existing resource table |
 
 ## Workflow
 - Repository: https://github.com/Harpouun/schola (private)
