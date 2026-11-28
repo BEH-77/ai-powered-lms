@@ -1,5 +1,7 @@
 # PROGRESS — Schola v1 build
 
+This is the historical record of the original prototype. See [README.md](README.md) for current setup and [LMS-TRACEABILITY.md](LMS-TRACEABILITY.md) for the finalized database integration.
+
 Source of truth for the one-run build of issues #3–#22 on `feature/v1-prototype`.
 If a session is interrupted: re-read this file and continue from the first
 phase that is not marked **done**.
