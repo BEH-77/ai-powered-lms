@@ -1,9 +1,6 @@
-import type { Role } from "@/generated/prisma/enums";
+export type Role = "STUDENT" | "INSTRUCTOR";
 
-export type { Role };
-
-/** Where each role lands after sign-in, and the only area it may open. */
-export const ROLE_HOME: Record<Role, "/student" | "/instructor"> = {
+export const ROLE_HOME: Record<Role, string> = {
   STUDENT: "/student",
   INSTRUCTOR: "/instructor",
 };

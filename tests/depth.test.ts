@@ -40,28 +40,27 @@ describe("depth: the way into the app (3D pass)", () => {
   it("moves the camera further in at each step of signing in", () => {
     assert.equal(cameraPushFor("/"), CAMERA_PUSH.landing);
     assert.equal(cameraPushFor("/sign-in"), CAMERA_PUSH.signIn);
-    assert.equal(cameraPushFor("/sign-in/check-email"), CAMERA_PUSH.checkEmail);
-    assert.ok(CAMERA_PUSH.landing < CAMERA_PUSH.signIn && CAMERA_PUSH.signIn < CAMERA_PUSH.checkEmail);
+    assert.ok(CAMERA_PUSH.landing < CAMERA_PUSH.signIn);
     // Kept short: the lawn at the bottom edge (2 units away) is enlarged at most 1.5×.
-    assert.ok(2 / (2 - CAMERA_PUSH.checkEmail) <= 1.5);
+    assert.ok(2 / (2 - CAMERA_PUSH.signIn) <= 1.5);
   });
 
   it("starts the first app page from the zoom the pushed-in camera shows, as CSS has it", () => {
     const zoom = enterZoom();
     assert.ok(zoom > PHOTO_ZOOM && zoom < PHOTO_ZOOM * 1.1);
-    assert.equal(Math.abs(zoom - (PHOTO_ZOOM * SCENE_FAR) / (SCENE_FAR - CAMERA_PUSH.checkEmail)) < 1e-9, true);
+    assert.equal(Math.abs(zoom - (PHOTO_ZOOM * SCENE_FAR) / (SCENE_FAR - CAMERA_PUSH.signIn)) < 1e-9, true);
     const css = readFileSync("src/app/globals.css", "utf8");
     const declared = Number(/--enter-from:\s*([\d.]+)/.exec(css)?.[1]);
     assert.ok(Math.abs(declared - zoom) < 0.0005, `--enter-from is ${declared}, enterZoom() is ${zoom.toFixed(4)}`);
     assert.match(css, /\.campus-backdrop__photo\s*\{[^}]*transform:\s*scale\(1\.05\)/);
   });
 
-  it("marks only the first app page after a recent 'check your email'", () => {
+  it("marks only the first app page after a recent sign-in attempt", () => {
     const recent = { [ENTER_KEY]: String(Date.now() - 60_000) };
     assert.deepEqual(runEnterScript({ path: "/student", storage: recent }), { entering: true, kept: false });
     assert.deepEqual(runEnterScript({ path: "/instructor/insights", storage: recent }), { entering: true, kept: false });
     // Still on the public pages: not used up yet.
-    assert.deepEqual(runEnterScript({ path: "/sign-in/check-email", storage: recent }), { entering: false, kept: true });
+    assert.deepEqual(runEnterScript({ path: "/sign-in", storage: recent }), { entering: false, kept: true });
     assert.deepEqual(runEnterScript({ path: "/", storage: recent }), { entering: false, kept: true });
     // Nothing recent: nothing happens.
     assert.deepEqual(runEnterScript({ path: "/student", storage: {} }), { entering: false, kept: false });

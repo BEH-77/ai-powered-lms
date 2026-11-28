@@ -5,10 +5,11 @@ import { cn } from "@/lib/utils";
 // the tab for the screen it builds.
 const TABS = [
   { key: "setup", label: "Setup and roster", path: "" },
-  { key: "materials", label: "Materials and concepts", path: "/materials" },
-  { key: "questions", label: "Question review", path: "/questions" },
-  { key: "assessments", label: "Assessments", path: "/assessments" },
-  { key: "assistant", label: "Teaching assistant", path: "/assistant" },
+  { key: "materials", label: "Modules and resources", path: "/materials" },
+  { key: "questions", label: "Question bank", path: "/questions" },
+  { key: "assignments", label: "Assignments", path: "/assignments" },
+  { key: "insights", label: "Insights", path: "/insights" },
+  { key: "assistant", label: "Teaching assistants", path: "/assistant" },
 ] as const;
 
 export type CourseTab = (typeof TABS)[number]["key"];

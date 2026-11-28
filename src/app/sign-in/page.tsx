@@ -10,7 +10,7 @@ export default function SignInPage() {
     <>
       <h1 className="text-title">Welcome back</h1>
       <p className="mt-2 mb-8 text-muted-foreground">
-        Sign in with your university account to continue.
+        Enter your username and password to continue.
       </p>
 
       {/* The form reads ?error= from the URL, which happens per request. */}

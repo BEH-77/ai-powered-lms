@@ -2,11 +2,10 @@ import type { NextAuthConfig } from "next-auth";
 
 // Session settings shared by the proxy (src/proxy.ts) and the full Auth.js
 // setup (src/auth.ts). Kept free of database imports so the proxy can read
-// the session cookie without loading Prisma.
+// the session cookie without loading PostgreSQL.
 export const authConfig = {
   pages: {
     signIn: "/sign-in",
-    verifyRequest: "/sign-in/check-email",
     error: "/sign-in",
   },
   // The session is a signed, encrypted cookie holding the user's id and role.

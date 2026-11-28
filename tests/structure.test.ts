@@ -42,7 +42,6 @@ const STYLED_BEFORE_PHASE_14 = new Set([
   "src/app/instructor/settings/page.tsx",
   "src/app/instructor/students/page.tsx",
   "src/app/layout.tsx",
-  "src/app/sign-in/check-email/page.tsx",
   "src/app/sign-in/layout.tsx",
   "src/app/sign-in/page.tsx",
   "src/app/sign-in/sign-in-form.tsx",
@@ -82,21 +81,15 @@ describe("project structure", () => {
     );
   });
 
-  // Performance budget: the background is mounted once, in the root layout;
-  // three.js stays out of the app (see the three.js test below).
-  // The Groq key is read in src/lib/ai/groq.ts: only server code may reach it,
-  // and no client component imports the AI service at all.
-  it("keeps the Groq client and the AI service out of client code", () => {
+  it("keeps the AI key and PostgreSQL access out of client code", () => {
     const sources = sourceFiles("src");
     const read = (file: string) => readFileSync(file, "utf8");
-    const importers = sources.filter((file) => /from\s+["']@\/lib\/ai\/groq["']/.test(read(file))).sort();
-    assert.deepEqual(importers, ["src/lib/ai/index.ts", "src/server/ai-tutor.ts"]);
     const clientFiles = sources.filter((file) => /^\s*["']use client["']/.test(read(file)));
     const leaking = clientFiles.filter((file) =>
-      /from\s+["'](@\/lib\/ai(\/groq|\/index)?|@\/server\/[^"']+|@\/lib\/db)["']/.test(read(file))
+      /from\s+["'](@\/server\/[^"']+|@\/lib\/db|pg)["']/.test(read(file))
     );
     assert.deepEqual(leaking, []);
-    assert.equal(sources.filter((file) => read(file).includes("GROQ_API_KEY")).sort().join(), "src/lib/ai/groq.ts,src/lib/ai/index.ts");
+    assert.deepEqual(sources.filter((file) => read(file).includes("GROQ_API_KEY")), ["src/server/learning-ai.ts"]);
   });
 
   // 3D pass (user's decision, 2026-11-16): three.js is back for the landing

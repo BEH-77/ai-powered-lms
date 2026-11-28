@@ -1,29 +1,19 @@
-import type { Metadata } from "next";
-import { CourseLedger } from "@/components/shared/course-card";
-import { Card, EmptyState, PageHeader } from "@/components/shared/ui";
 import { requireRole } from "@/lib/authz";
-import { getStudentCourses } from "@/server/student-courses";
+import { listCatalog, listCourses } from "@/server/repositories/courses";
+import { Fold, InfoRow, OfferingRows } from "@/components/shared/lms";
+import { Stack } from "@/components/shared/layout";
+import { Card, PageHeader, Pill } from "@/components/shared/ui";
 
-export const metadata: Metadata = { title: "My courses · Schola" };
-
-// List of the student's enrolled courses (FR-003).
-export default async function StudentCoursesPage() {
-  const user = await requireRole("STUDENT");
-  const { courses } = await getStudentCourses(user.id, new Date());
-
-  return (
-    <>
-      <PageHeader title="My courses" subtitle="Your enrolled courses this term" />
-      {courses.length === 0 ? (
-        <EmptyState title="You are not enrolled in a course yet">
-          Your instructor adds you to a course section.
-        </EmptyState>
-      ) : (
-        // Design v3: one ledger, as on the student home.
-        <Card>
-          <CourseLedger courses={courses} />
-        </Card>
-      )}
-    </>
-  );
+export default async function Courses() {
+  const { id } = await requireRole("STUDENT");
+  const [courses, catalog] = await Promise.all([listCourses(id, "student"), listCatalog()]);
+  return <>
+    <PageHeader title="My courses" subtitle="Open an enrolled course or browse the academic catalog" />
+    <Stack>
+      <Card title="Enrolled offerings"><OfferingRows courses={courses.filter((course) => course.enrollment_status === "Enrolled")} area="student" /></Card>
+      <Card title="Course catalog"><Fold label={`Browse ${catalog.length} courses`}>
+        {catalog.map((item) => <InfoRow key={item.code} title={`${item.code} · ${item.title}`} detail={item.description}><Pill>{item.credits} credits</Pill></InfoRow>)}
+      </Fold></Card>
+    </Stack>
+  </>;
 }

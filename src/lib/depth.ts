@@ -2,7 +2,7 @@
 // page, the card tilt and the book. Pure, so they can be tested; the code that
 // applies them lives in the components.
 
-// ---- The way in: landing → sign-in → "check your email" → the app ----
+// ---- The way in: landing → sign-in → the app ----
 
 /** Buildings and sky in the 3D scene stand this far from the resting camera (scene units). */
 export const SCENE_FAR = 10;
@@ -12,10 +12,9 @@ export const SCENE_FAR = 10;
  * small: the lawn at the bottom edge is nearest (2 units) and the photo is
  * only 1280 px wide, so a deeper move would show it enlarged and soft.
  */
-export const CAMERA_PUSH = { landing: 0, signIn: 0.2, checkEmail: 0.5 } as const;
+export const CAMERA_PUSH = { landing: 0, signIn: 0.2 } as const;
 
 export function cameraPushFor(pathname: string): number {
-  if (pathname.startsWith("/sign-in/check-email")) return CAMERA_PUSH.checkEmail;
   if (pathname.startsWith("/sign-in")) return CAMERA_PUSH.signIn;
   return CAMERA_PUSH.landing;
 }
@@ -25,17 +24,17 @@ export const PHOTO_ZOOM = 1.05;
 
 /**
  * Where the first app page's photo starts settling from: the zoom at which the
- * pushed-in camera on "check your email" sees the far campus. CSS keeps the
+ * pushed-in camera on the sign-in page sees the far campus. CSS keeps the
  * same number (--enter-from in globals.css; tests/depth.test.ts compares).
  */
-export function enterZoom(push: number = CAMERA_PUSH.checkEmail): number {
+export function enterZoom(push: number = CAMERA_PUSH.signIn): number {
   return (PHOTO_ZOOM * SCENE_FAR) / (SCENE_FAR - push);
 }
 
-/** Set when "check your email" shows; the first app page loaded within ENTER_FRESH_MS settles in. */
+/** Set when the sign-in form is submitted; the first app page loaded within ENTER_FRESH_MS settles in. */
 export const ENTER_KEY = "schola-enter-at";
-/** The sign-in link lasts 15 minutes; a little longer for opening the email. */
-export const ENTER_FRESH_MS = 20 * 60 * 1000;
+/** How long a sign-in attempt can trigger the app entry animation. */
+export const ENTER_FRESH_MS = 2 * 60 * 1000;
 const SNOW_OFF_KEY = "schola-snow-off";
 
 /**

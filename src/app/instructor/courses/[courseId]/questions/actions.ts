@@ -1,72 +1,42 @@
 "use server";
-
-import { redirect } from "next/navigation";
 import { requireCourseInstructor } from "@/lib/authz";
-import { field, withFlash } from "@/lib/flash";
-import {
-  generateForConcept,
-  reviewQuestion,
-  updateQuestion,
-  type Result,
-} from "@/server/questions";
+import { saveAndRedirect } from "@/server/actions";
+import { manageQuestion } from "@/server/questions";
+import { addAuthoringReply, draftHint, publishHint, rateHint, startAuthoring } from "@/server/hints";
+import { must } from "@/lib/lms";
+import { teacherQuestion } from "@/server/repositories/questions";
+import { sessionFor } from "@/server/repositories/hints";
 
-function pageOf(courseId: string, query = "") {
-  return `/instructor/courses/${courseId}/questions${query}`;
+export async function questionAction(course: number, question: number | null, form: FormData) {
+  const user = await requireCourseInstructor(course);
+  const bank = `/instructor/courses/${course}/questions`;
+  const back = question === null ? bank : `${bank}/${question}`;
+  await saveAndRedirect(back, "Question saved.", async () => `${bank}/${await manageQuestion(user.id, question, form)}`);
 }
 
-function flash(result: Result) {
-  return result.ok ? { notice: result.message } : { error: result.error };
+export async function startHintAction(course: number, question: number) {
+  const user = await requireCourseInstructor(course);
+  const questionPath = `/instructor/courses/${course}/questions/${question}`;
+  await saveAndRedirect(questionPath, "Authoring session started.", async () =>
+    `${questionPath}/hints/${await startAuthoring(user.id, question)}`);
 }
 
-/** FR-013: generate proposed questions for a concept. */
-export async function generateQuestionsAction(formData: FormData) {
-  const courseId = field(formData, "courseId");
-  await requireCourseInstructor(courseId);
-  const result = await generateForConcept(courseId, field(formData, "conceptId"));
-  redirect(withFlash(pageOf(courseId, "?filter=PROPOSED"), flash(result)));
-}
-
-/** FR-015: approve or reject the selected question. */
-export async function reviewQuestionAction(formData: FormData) {
-  const courseId = field(formData, "courseId");
-  const user = await requireCourseInstructor(courseId);
-  const questionId = field(formData, "questionId");
-  const filter = field(formData, "filter") || "PROPOSED";
-  const decision = field(formData, "decision") === "APPROVED" ? "APPROVED" : "REJECTED";
-  const result = await reviewQuestion(courseId, questionId, user.id, decision);
-  // After a decision the queue moves on to its next question.
-  const query = result.ok ? `?filter=${filter}` : `?filter=${filter}&q=${questionId}`;
-  redirect(withFlash(pageOf(courseId, query), flash(result)));
-}
-
-/** FR-015: save an edited question, optionally approving it in the same step. */
-export async function saveQuestionAction(formData: FormData) {
-  const courseId = field(formData, "courseId");
-  const user = await requireCourseInstructor(courseId);
-  const questionId = field(formData, "questionId");
-  const filter = field(formData, "filter") || "PROPOSED";
-  const correct = field(formData, "correct");
-  const options = formData
-    .getAll("option")
-    .map((value, index) => ({ text: String(value), isCorrect: String(index) === correct }))
-    .filter((option) => option.text.trim() !== "" || option.isCorrect);
-
-  const saved = await updateQuestion(courseId, questionId, {
-    prompt: field(formData, "prompt"),
-    difficulty: Number(field(formData, "difficulty")),
-    modelAnswer: field(formData, "modelAnswer"),
-    explanation: field(formData, "explanation"),
-    options,
-    hints: field(formData, "hints").split("\n"),
+export async function hintSessionAction(
+  course: number, question: number, session: number, operation: "reply" | "draft" | "approve", form: FormData,
+) {
+  const user = await requireCourseInstructor(course);
+  const work = { reply: addAuthoringReply, draft: draftHint, approve: publishHint }[operation];
+  const notice = { reply: "Guidance saved.", draft: "Draft ready for review.", approve: "Hint approved." }[operation];
+  await saveAndRedirect(`/instructor/courses/${course}/questions/${question}/hints/${session}`, notice, async () => {
+    must((await sessionFor(user.id, session))?.question_id === question);
+    await work(user.id, session, form);
   });
-  if (!saved.ok) {
-    redirect(
-      withFlash(pageOf(courseId, `?filter=${filter}&q=${questionId}&edit=1`), flash(saved))
-    );
-  }
-  if (field(formData, "intent") === "approve") {
-    const approved = await reviewQuestion(courseId, questionId, user.id, "APPROVED");
-    redirect(withFlash(pageOf(courseId, `?filter=${filter}`), flash(approved)));
-  }
-  redirect(withFlash(pageOf(courseId, `?filter=${filter}&q=${questionId}`), flash(saved)));
+}
+
+export async function rateHintAction(course: number, question: number, hint: number, form: FormData) {
+  const user = await requireCourseInstructor(course);
+  await saveAndRedirect(`/instructor/courses/${course}/questions/${question}`, "Hint feedback saved.", async () => {
+    must(await teacherQuestion(user.id, question));
+    await rateHint(user.id, hint, form);
+  });
 }

@@ -35,7 +35,7 @@ import { usePathname } from "next/navigation";
 import { Component, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { startCardTilt } from "@/components/layout/card-tilt";
 import { backdropStarted, useMotionOff } from "@/lib/backdrop-motion";
-import { ENTER_KEY, cameraPushFor } from "@/lib/depth";
+import { cameraPushFor } from "@/lib/depth";
 import { canRun3D, whenIdle } from "./scene-support";
 import { createSnow2D } from "./snow-2d";
 
@@ -141,16 +141,6 @@ function RouteBackdrop({ photo }: { photo: React.RefObject<HTMLImageElement | nu
   const variant: Variant = pathname === "/" ? "landing" : pathname.startsWith("/sign-in") ? "signin" : "app";
   // One canvas for the app and one for the public pages: moving between pages
   // of the same kind keeps the snow falling where it is.
-  // "Check your email": the next app page loaded settles in from this view.
-  const checkEmail = pathname.startsWith("/sign-in/check-email");
-  useEffect(() => {
-    if (!checkEmail) return;
-    try {
-      localStorage.setItem(ENTER_KEY, String(Date.now()));
-    } catch {
-      // Private mode: the app simply opens without the settle.
-    }
-  }, [checkEmail]);
   return (
     <LiveBackdrop
       key={variant === "app" ? "app" : "public"}

@@ -1,55 +1,33 @@
-import Form from "next/form";
-import { RowText, Stack } from "@/components/shared/layout";
-import { Card, EmptyState, PageHeader, RowLink, inputClass, param } from "@/components/shared/ui";
-import { buttonVariants } from "@/components/ui/button";
 import { requireRole } from "@/lib/authz";
 import { ROLE_HOME, type Role } from "@/lib/roles";
-import { searchSchola, SEARCH_LIMIT } from "@/server/search";
+import { searchSchola } from "@/server/repositories/search";
+import { Button } from "@/components/ui/button";
+import { Input, type PageQuery } from "./lms";
+import { Inline, RowText, Stack, Text } from "./layout";
+import { Card, PageHeader, Pill, RowLink, param } from "./ui";
 
-export type SearchParams = Promise<{ q?: string | string[] }>;
-
-export async function SearchPage({ role, searchParams }: { role: Role; searchParams: SearchParams }) {
+export async function SearchPage({ role, searchParams }: { role: Role; searchParams: PageQuery }) {
   const user = await requireRole(role);
-  const term = (param((await searchParams).q) ?? "").trim().slice(0, 120);
-  const groups = await searchSchola(user, term);
-
-  return (
-    <>
-      <PageHeader title="Search Schola" subtitle="Find pages, courses, assignments, assessments, concepts, and materials." />
-      <Stack>
-        <Card>
-          <Form action={`${ROLE_HOME[role]}/search`} role="search" aria-label="Search content" className="flex items-center gap-2">
-            <input key={term} name="q" type="search" aria-label="Search term" defaultValue={term}
-              maxLength={120} placeholder="Title, course code, or keyword" className={`${inputClass} min-w-0 flex-1`} />
-            <button type="submit" className={buttonVariants({ size: "lg" })}>Search</button>
-          </Form>
-        </Card>
-        {term && groups.length === 0 && (
-          <Card className="wrap-anywhere">
-            <EmptyState title={`No results for “${term}”`}>Try a different title, course code, or keyword.</EmptyState>
-          </Card>
-        )}
-        {groups.map(group => (
-          <Card key={group.label} title={group.label}>
-            <ul>
-              {group.matches.map(item => (
-                <li key={item.href}>
-                  {group.label === "Materials" ? (
-                    <a href={item.href} className="block rounded-md border-b px-3 py-3 hover:bg-muted">
-                      <RowText title={item.title} detail={item.detail} />
-                    </a>
-                  ) : (
-                    <RowLink href={item.href}><RowText title={item.title} detail={item.detail} /></RowLink>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {group.matches.length === SEARCH_LIMIT && (
-              <p className="mt-3 text-sm text-muted-foreground">Showing the first {SEARCH_LIMIT} matches. Refine your search to narrow the list.</p>
-            )}
-          </Card>
-        ))}
-      </Stack>
-    </>
-  );
+  const term = (param((await searchParams).q) ?? "").trim().slice(0, 100);
+  const rows = await searchSchola(user.id, role, term);
+  const base = ROLE_HOME[role];
+  return <>
+    <PageHeader title="Search" subtitle="Find courses, modules, assignments, and resources" />
+    <Stack>
+      <Card title="Search Schola"><form action={`${base}/search`}><Inline>
+        <Input label="Search terms" name="q" defaultValue={term} maxLength={100} required />
+        <Button type="submit">Search</Button>
+      </Inline></form></Card>
+      {term && <Card title="Results">
+        {!rows.length && <Text tone="muted">No matching items.</Text>}
+        <ul>{rows.map((row) => {
+          const course = `${base}/courses/${row.course_id}`;
+          const path = row.kind === "Assignment" ? role === "STUDENT" ? `${base}/assignments?open=${row.item_id}` : `${base}/assignments/${row.item_id}`
+            : row.kind === "Resource" ? `${course}/materials/${row.item_id}`
+            : row.kind === "Module" && role === "INSTRUCTOR" ? `${course}/materials` : course;
+          return <li key={`${row.kind}-${row.item_id}`}><RowLink href={path}><RowText title={row.title} detail={`${row.code}${row.detail ? ` · ${row.detail}` : ""}`} /><Pill>{row.kind}</Pill></RowLink></li>;
+        })}</ul>
+      </Card>}
+    </Stack>
+  </>;
 }

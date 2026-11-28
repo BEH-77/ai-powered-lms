@@ -901,9 +901,9 @@ html {
  */
 :root {
   /* Where the first app page's photo starts settling from: the far campus as
-     the pushed-in camera on "check your email" sees it. enterZoom() in
+     the pushed-in camera on the sign-in page sees it. enterZoom() in
      src/lib/depth.ts (tests/depth.test.ts keeps the two equal). */
-  --enter-from: 1.1053;
+  --enter-from: 1.0714;
   /* The light that follows the cursor on a card's glass, and on its edge
      (light mode: the theme's brass or gold, since white barely shows on the
      pale glass). */

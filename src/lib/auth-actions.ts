@@ -1,35 +1,23 @@
 "use server";
 
-import { isKnownEmail, signIn, signOut } from "@/auth";
+import { AuthError } from "next-auth";
+import { signIn, signOut } from "@/auth";
 
-export type SignInState = { error?: string; email?: string };
+export type SignInState = { error?: string; identifier?: string };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/** WF-01 form: ask Auth.js for a sign-in link for a known university email. */
-export async function requestSignInLink(
-  _prev: SignInState,
-  formData: FormData
-): Promise<SignInState> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-
-  if (!EMAIL_PATTERN.test(email)) {
-    return { email, error: "Enter your university email address." };
-  }
-
-  // Quick check so the form can answer right away. Auth.js checks again in
-  // its signIn callback (src/auth.ts), which is the real gate.
-  if (!(await isKnownEmail(email))) {
+export async function signInAction(_prev: SignInState, formData: FormData): Promise<SignInState> {
+  const identifier = String(formData.get("identifier") ?? "").trim().slice(0, 150);
+  try {
+    await signIn("credentials", { identifier, password: formData.get("password"), redirectTo: "/" });
+  } catch (error) {
+    if (!(error instanceof AuthError)) throw error;
     return {
-      email,
-      error:
-        "No Schola account uses this email. Check the spelling or contact your course administrator.",
+      identifier,
+      error: error.type === "CredentialsSignin"
+        ? "Sign-in failed. Check your username and password, or try again shortly."
+        : "Sign-in is temporarily unavailable. Try again shortly.",
     };
   }
-
-  // Creates the link, prints it to the server console, then redirects to
-  // /sign-in/check-email. (signIn throws a redirect, so nothing runs after it.)
-  await signIn("email", { email, redirectTo: "/" });
   return {};
 }
 

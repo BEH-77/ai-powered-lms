@@ -210,12 +210,3 @@ describe("theme colour contrast (NFR-14, WCAG 1.4.3 / 1.4.11)", () => {
     });
   }
 });
-
-describe("authentication storage (NFR-10)", () => {
-  it("stores no password: sign-in is by one-time email link only", () => {
-    const schema = readFileSync("prisma/schema.prisma", "utf8");
-    assert.equal(/password|passwd|pwd/i.test(schema), false);
-    const auth = readFileSync("src/auth.ts", "utf8") + readFileSync("src/auth.config.ts", "utf8");
-    assert.equal(/Credentials/.test(auth), false, "no password (credentials) provider");
-  });
-});
