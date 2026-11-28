@@ -6,14 +6,15 @@ import { canPractice } from "@/server/submissions";
 import { liveLearningAi } from "@/server/learning-ai";
 import { studentAssignment, studentAssignments } from "@/server/repositories/assignments";
 import { listResources } from "@/server/repositories/courses";
-import { hintLevelsForAssignment } from "@/server/repositories/hints";
-import { assignmentQuestions } from "@/server/repositories/questions";
-import { attemptsFor } from "@/server/repositories/submissions";
+import { availableHints } from "@/server/repositories/hints";
+import { assignmentOutline, assignmentQuestions } from "@/server/repositories/questions";
+import { attemptPageSize, completedQuestions, questionAttemptPage } from "@/server/repositories/submissions";
 import { AttemptHistory } from "@/components/shared/attempt-history";
-import { Book } from "@/components/shared/book";
 import { Area, AssignmentRows, type PageQuery } from "@/components/shared/lms";
 import { CheckItem } from "@/components/shared/form";
-import { DetailList, Inline, Stack, Text, TextLink } from "@/components/shared/layout";
+import { DetailList, Inline, Stack, Subheading, Text, TextLink } from "@/components/shared/layout";
+import { QuestionNavigation, questionHref } from "@/components/shared/question-navigation";
+import { QuestionPanel } from "@/components/shared/question-panel";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { TimedAnswerForm } from "@/components/shared/timed-answer-form";
 import { Card, Flash, PageHeader, Pill, param } from "@/components/shared/ui";
@@ -45,20 +46,31 @@ async function AssignmentDetail({ student, assignment, query }: {
 }) {
   const row = await studentAssignment(student, assignment);
   if (!row) notFound();
-  const [questions, resources, hints, history] = await Promise.all([
-    assignmentQuestions(assignment),
-    listResources(row.course_id),
-    hintLevelsForAssignment(assignment, row.submission_id),
-    row.submission_id === null ? [] : attemptsFor(row.submission_id, assignment),
+  const [questions, resources, answered] = await Promise.all([
+    assignmentOutline(assignment),
+    row.module_id === null ? [] : listResources(row.course_id, row.module_id),
+    row.submission_id === null ? [] : completedQuestions(row.submission_id, assignment),
   ]);
+  const completed = new Set(answered.map(({ question_id }) => question_id));
   const working = row.submitted_at === null && isAssignmentOpen(row);
-  const practice = canPractice(row);
-  const editable = working || (practice && !row.is_archived);
+  const practice = canPractice(row) && !row.is_archived;
   const reviewed = row.submission_status === "Graded";
-  const completed = new Set(history.map((attempt) => attempt.question_id));
   const ready = questions.length > 0 && questions.length === row.question_count && completed.size === questions.length;
-  const found = questions.findIndex((q) => q.question_id === validId(param(query.question)));
-  const related = row.module_id === null ? [] : resources.filter((resource) => resource.module_id === row.module_id);
+  const selected = questions.find((question) => question.question_id === validId(param(query.question))) ?? questions[0];
+  const page = Math.max(0, Math.min(validId(param(query.history)) ?? 0, 4096));
+  const [active, levels, history] = selected ? await Promise.all([
+    assignmentQuestions(assignment, selected.question_id),
+    availableHints(selected.question_id, row.submission_id),
+    row.submission_id === null ? [] : questionAttemptPage(row.submission_id, assignment, selected.question_id, page),
+  ]) : [[], [], []];
+  const question = active[0];
+  const nextHint = levels.find((hint) => hint.requested_at === null);
+  const previous = answered.find((item) => item.question_id === question?.question_id)?.attempt_number ?? 0;
+  const historyHref = (index: number) => {
+    const [path, anchor] = questionHref(assignment, selected.question_id).split("#");
+    return `${path}&history=${index}#${anchor}`;
+  };
+
   return <>
     <PageHeader title={row.title} subtitle={`${row.code} · ${row.type} · Due ${displayTimestamp(row.due_at)}`} back={{ href: "/student/assignments", label: "Assignments" }} />
     <Flash notice={query.notice} error={query.error} />
@@ -73,53 +85,49 @@ async function AssignmentDetail({ student, assignment, query }: {
           ...(row.final_score === null ? [] : [{ label: "Instructor score", value: `${points(row.final_score)}/${points(row.maximum_score)}` }]),
         ]} />
         {row.description && <Text preserve>{row.description}</Text>}
-        {related.length > 0 && <Inline as="ul">{related.map((resource) => <li key={resource.resource_id}>
+        {resources.length > 0 && <Inline as="ul">{resources.map((resource) => <li key={resource.resource_id}>
           <TextLink href={`/student/courses/${row.course_id}/materials/${resource.resource_id}`}>{resource.title}</TextLink>
         </li>)}</Inline>}
-        {practice && <Text tone="muted">New practice attempts leave your handed-in answers and grade intact.</Text>}
+        {practice && <Text tone="muted">Practice attempts are kept separately from the answers you handed in.</Text>}
       </Stack></Card>
-      {questions.length > 0 && <Card title="Questions">
-        <Book key={`${assignment}-${found}-${history.length}-${hints.filter((hint) => hint.requested_at).length}`}
-          initialPage={found + 1}
-          cover={{ eyebrow: row.code, title: row.title, details: [{ label: "Questions", value: String(questions.length) }] }}
-          pages={questions.map((question) => {
-            const attempts = history.filter((item) => item.question_id === question.question_id);
-            const levels = hints.filter((hint) => hint.question_id === question.question_id);
-            const next = levels.find((hint) => hint.requested_at === null);
-            return {
-              id: String(question.question_id),
-              label: `Question ${question.position}`,
-              meta: <Pill>{question.kind} · {points(question.points)} points</Pill>,
-              unfinished: working && !completed.has(question.question_id),
-              content: <Stack gap="sm">
-                <Text strong preserve>{question.question_text}</Text>
-                {question.kind === "Essay" && <>
-                  <Text tone="muted">Minimum words {question.min_words ?? "—"} · Maximum words {question.max_words ?? "—"}</Text>
-                  {editable && liveLearningAi() && <Text tone="muted">The prompt, rubric and your answer may be sent to the configured AI provider for a score suggestion. Keep personal details out of your answer.</Text>}
-                </>}
-                <ul>{levels.filter((hint) => hint.requested_at !== null).map((hint) => <li key={hint.hint_id}><Text preserve>Level {hint.hint_level} hint · {hint.content}</Text></li>)}</ul>
-                {levels.length > 0 && <Text tone="muted">Hint levels available: {levels.map((hint) => hint.hint_level).join(", ")}</Text>}
-                {next && !row.is_archived && (editable || row.submitted_at) && <form action={hintAction.bind(null, assignment, question.question_id, next.hint_level)}>
-                  <SubmitButton variant="outline" pendingLabel="Opening…">Reveal level {next.hint_level} hint</SubmitButton>
-                </form>}
-                {editable ? <TimedAnswerForm action={attemptAction.bind(null, assignment, question.question_id)}>
-                  <Stack gap="sm">
-                    <input type="hidden" name="previous" value={attempts[0]?.attempt_number ?? 0} />
-                    {question.kind === "MCQ"
-                      ? <fieldset><legend>{question.multiple ? "Select all that apply" : "Choose one answer"}</legend>
-                        <Stack gap="sm">{question.options.map((option) => question.multiple
-                          ? <CheckItem key={option.option_id} id={`option-${option.option_id}`} name="option" value={String(option.option_id)} label={`${option.label}. ${option.text}`} />
-                          : <label key={option.option_id}><input type="radio" name="option" value={option.option_id} required /> {option.label}. {option.text}</label>)}</Stack>
-                      </fieldset>
-                      : <Area label={`Your answer to question ${question.position}`} name="answer" maxLength={2000} rows={question.kind === "Essay" ? 7 : 3} required />}
-                    <SubmitButton pendingLabel="Saving…">{attempts.length ? "Save retry" : "Save answer"}</SubmitButton>
-                  </Stack>
-                </TimedAnswerForm> : question.kind === "MCQ" && <ul>{question.options.map((option) =>
-                  <li key={option.option_id}><Text>{option.label}. {option.text}</Text></li>)}</ul>}
-                <AttemptHistory attempts={attempts} submittedAt={row.submitted_at} scoreVisible={row.submitted_at !== null} showSuggestions={reviewed} />
-              </Stack>,
-            };
-          })} />
+      {question && <Card title="Questions" action={<Pill>{completed.size}/{questions.length} answered</Pill>}>
+        <QuestionNavigation assignment={assignment} questions={questions} current={question.question_id} completed={completed} />
+        <QuestionPanel title={`Question ${question.position}`}>
+          <Inline><Subheading>Question {question.position}</Subheading><Pill>{question.kind} · {points(question.points)} points</Pill></Inline>
+          <Text strong preserve>{question.question_text}</Text>
+          {question.kind === "Essay" && <>
+            <Text tone="muted">Minimum words {question.min_words ?? "—"} · Maximum words {question.max_words ?? "—"}</Text>
+            {(working || practice) && liveLearningAi() && <Text tone="muted">The prompt, rubric and your answer may be sent to the configured AI provider for a score suggestion. Keep personal details out of your answer.</Text>}
+          </>}
+          {levels.filter((hint) => hint.requested_at !== null).map((hint) =>
+            <Text preserve key={hint.hint_id}>Level {hint.hint_level} hint · {hint.content}</Text>)}
+          {levels.length > 0 && <Text tone="muted">Hint levels available: {levels.map((hint) => hint.hint_level).join(", ")}</Text>}
+          {nextHint && !row.is_archived && (working || row.submitted_at) && <form action={hintAction.bind(null, assignment, question.question_id, nextHint.hint_level)}>
+            <SubmitButton variant="outline" pendingLabel="Opening…">Reveal level {nextHint.hint_level} hint</SubmitButton>
+          </form>}
+          {working || practice ? <TimedAnswerForm key={`${question.question_id}-${previous}`} action={attemptAction.bind(null, assignment, question.question_id)}>
+            <Stack gap="sm">
+              <input type="hidden" name="previous" value={previous} />
+              {question.kind === "MCQ"
+                ? <fieldset><legend>{question.multiple ? "Select all that apply" : "Choose one answer"}</legend>
+                  <Stack gap="sm">{question.options.map((option) =>
+                    <CheckItem key={option.option_id} id={`option-${option.option_id}`} type={question.multiple ? "checkbox" : "radio"}
+                      name="option" value={String(option.option_id)} required={!question.multiple} label={`${option.label}. ${option.text}`} />)}</Stack>
+                </fieldset>
+                : <Area label={`Your answer to question ${question.position}`} name="answer" maxLength={2000} rows={question.kind === "Essay" ? 7 : 3} required />}
+              <SubmitButton pendingLabel="Saving…">{previous ? "Save retry" : "Save answer"}</SubmitButton>
+            </Stack>
+          </TimedAnswerForm> : question.kind === "MCQ" && <ul>{question.options.map((option) =>
+            <li key={option.option_id}><Text>{option.label}. {option.text}</Text></li>)}</ul>}
+          {previous > 0 && <Stack gap="sm">
+            <Subheading>Attempt history</Subheading>
+            <AttemptHistory attempts={history.slice(0, attemptPageSize)} submittedAt={row.submitted_at} scoreVisible={row.submitted_at !== null} showSuggestions={reviewed} />
+            <Inline>
+              {page > 0 && <TextLink href={historyHref(page - 1)}>Newer attempts</TextLink>}
+              {history.length > attemptPageSize && <TextLink href={historyHref(page + 1)}>Older attempts</TextLink>}
+            </Inline>
+          </Stack>}
+        </QuestionPanel>
       </Card>}
       {working && <Card title="Hand in assignment">
         <form action={handInAction.bind(null, assignment)}><Stack gap="sm">

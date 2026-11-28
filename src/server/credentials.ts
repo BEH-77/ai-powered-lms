@@ -1,5 +1,6 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { compare } from "bcryptjs";
+import { institutionalUsername } from "@/lib/institutional-id";
+import { matchesDemoPassword } from "./demo-auth";
 import { findCredential } from "./repositories/identity";
 
 // Bound CPU work and password attempts within this server process.
@@ -11,8 +12,8 @@ const bcryptFormat = /^\$2[aby]\$(?:0[4-9]|1[0-4])\$[./A-Za-z0-9]{53}$/;
 const dummyHash = "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
 export async function authenticate(identifier: string, password: string) {
-  if (!identifier || identifier.length > 150 || !password || password.length > 254) return null;
-  const key = identifier.toLowerCase();
+  const key = institutionalUsername(identifier);
+  if (!key || !password || password.length > 254) return null;
   const now = Date.now();
   if (globalLimit.expires <= now) {
     globalLimit = { count: 0, expires: now + windowMs };
@@ -26,25 +27,22 @@ export async function authenticate(identifier: string, password: string) {
   attempts.set(key, entry);
   checking++;
   try {
-    const account = await findCredential(identifier);
-    const usable = Boolean(account && bcryptFormat.test(account.password_hash) && Buffer.byteLength(password) <= 72);
-    const matches = await compare(password, usable && account ? account.password_hash : dummyHash);
-    const developmentLogin = account && matchesDemoPassword(
-      account.email, password, process.env.NODE_ENV, process.env.SCHOLA_DEMO_LOGIN,
-    );
-    if (!account?.active || !((usable && matches) || developmentLogin)) return null;
+    const account = await findCredential(key);
+    const developmentLogin = account?.active && account.email.toLowerCase() !== password.toLowerCase()
+      && matchesDemoPassword(account.username, password, {
+        environment: process.env.NODE_ENV,
+        enabled: process.env.SCHOLA_DEMO_LOGIN,
+        secret: process.env.SCHOLA_DEMO_PASSWORD,
+        accounts: process.env.SCHOLA_DEMO_ACCOUNTS,
+      });
+    if (!developmentLogin) {
+      const usable = Boolean(account && bcryptFormat.test(account.password_hash) && Buffer.byteLength(password) <= 72);
+      const matches = await compare(password, usable && account ? account.password_hash : dummyHash);
+      if (!account?.active || !usable || !matches) return null;
+    }
+    if (!account?.active) return null;
     return { id: String(account.id), role: account.role, name: account.name, email: account.email };
   } finally {
     checking--;
   }
-}
-
-function digest(value: string) {
-  return createHash("sha256").update(value).digest();
-}
-
-export function matchesDemoPassword(email: string, password: string, environment: string | undefined, enabled: string | undefined) {
-  const at = email.indexOf("@");
-  return environment === "development" && enabled === "1" && at > 0
-    && timingSafeEqual(digest(password), digest(email.slice(0, at)));
 }

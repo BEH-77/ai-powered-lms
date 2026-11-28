@@ -48,7 +48,7 @@ async function UserBadge({ role }: { role: Role }) {
         {initials(user.name)}
       </span>
       <div className="min-w-0 leading-tight">
-        <p className="max-w-40 truncate font-medium sm:max-w-none">{user.name}</p>
+        <p className="max-w-[7rem] truncate font-semibold sm:max-w-40">{user.name}</p>
         <p className="text-xs text-muted-foreground">{ROLE_LABEL[user.role]}</p>
       </div>
     </div>

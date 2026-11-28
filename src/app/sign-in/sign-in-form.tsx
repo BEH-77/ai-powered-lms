@@ -3,7 +3,6 @@
 import { Suspense, useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CircleAlert } from "lucide-react";
-import { ENTER_KEY } from "@/lib/depth";
 import { Button } from "@/components/ui/button";
 import { signInAction, type SignInState } from "@/lib/auth-actions";
 
@@ -39,22 +38,21 @@ export function SignInForm() {
   const error = state.error;
 
   return (
-    <form action={formAction} className="space-y-5" onSubmit={() => {
-      try { localStorage.setItem(ENTER_KEY, String(Date.now())); } catch { /* Storage is optional. */ }
-    }}>
+    <form action={formAction} className="space-y-5">
       <div className="space-y-2">
         <label htmlFor="identifier" className="block text-sm font-semibold">
-          Username
+          AUI Email
         </label>
         <input
           id="identifier"
           name="identifier"
-          type="text"
+          type="email"
+          placeholder="firstname.lastname@aui.ma"
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
           required
-          maxLength={150}
+          maxLength={157}
           defaultValue={state.identifier}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "sign-in-error" : undefined}

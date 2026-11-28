@@ -1154,3 +1154,39 @@ html {
     transparent
   );
 }
+
+
+/* Opaque workspace surfaces keep scrolling independent of background effects. */
+.workspace {
+  background: color-mix(in srgb, var(--background) 93%, var(--primary));
+}
+[data-mode="dark"] .workspace {
+  background: var(--background);
+}
+.workspace-panel {
+  overflow-wrap: anywhere;
+}
+.workspace-sidebar {
+  --sidebar-foreground: #f4f5ee;
+  --sidebar-muted: #c1d1c8;
+  --sidebar-primary: #d4ead8;
+  --sidebar-accent: #2e5144;
+  --sidebar-accent-foreground: #fff;
+  --sidebar-border: #406054;
+  --sidebar-ring: #d6eadb;
+  background-color: #18382f;
+}
+.workspace-banner {
+  background-color: #184435;
+}
+[data-theme="winter"] .workspace-sidebar {
+  --sidebar-muted: #c4d0df;
+  --sidebar-primary: #f3d7c9;
+  --sidebar-accent: #364c64;
+  --sidebar-border: #42566d;
+  --sidebar-ring: #f0d9cc;
+  background-color: #24364b;
+}
+[data-theme="winter"] .workspace-banner {
+  background-color: #304963;
+}

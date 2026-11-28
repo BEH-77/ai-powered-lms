@@ -92,29 +92,12 @@ describe("project structure", () => {
     assert.deepEqual(sources.filter((file) => read(file).includes("GROQ_API_KEY")), ["src/server/learning-ai.ts"]);
   });
 
-  // 3D pass (user's decision, 2026-11-16): three.js is back for the landing
-  // page and sign-in only. It may be imported by the scene's own file and by
-  // nothing else; the scene is reached through one dynamic import in the
-  // background component (a chunk of its own, fetched when the scene is first
-  // shown), never through a static import, and never from a page or layout.
-  // npm run perf checks live that no in-app page loads it.
-  it("keeps three.js inside the 3D scene of the public pages, out of the app", () => {
+  it("keeps the interactive workspace free of continuous canvas effects and route view-transition wrappers", () => {
     const sources = sourceFiles("src");
-    const importing = (module: string) => {
-      const pattern = new RegExp(String.raw`(from\s+|import\s*\(?\s*)["'](` + module + String.raw`)["']`);
-      return sources.filter((file) => pattern.test(readFileSync(file, "utf8"))).sort();
-    };
-    const scene = "src/components/backdrop/scene3d/campus-scene.tsx";
-    const backdrop = "src/components/backdrop/campus-backdrop.tsx";
-    assert.deepEqual(importing("three(/[^\"']*)?|@react-three/[^\"']+"), [scene]);
-    assert.deepEqual(importing("[^\"']*scene3d/[^\"']*"), [backdrop]);
-    const backdropSource = readFileSync(backdrop, "utf8");
-    assert.match(backdropSource, /dynamic\(\(\) => import\("\.\/scene3d\/campus-scene"\), \{ ssr: false \}\)/);
-    assert.doesNotMatch(backdropSource, /from\s+["'][^"']*scene3d/);
-    // The scene may only be shown on the landing page and sign-in.
-    assert.match(backdropSource, /if \(scene && variant !== "app"\)/);
-    assert.match(backdropSource, /useState<"wait" \| "3d" \| "2d">\(isPublic \? "wait" : "2d"\)/);
-    assert.deepEqual(importing("[^\"']*/snow-scene"), []);
-    assert.deepEqual(importing("[^\"']*/campus-backdrop"), ["src/app/layout.tsx"]);
+    const expensiveImports = sources.filter((file) => /from\s+["'](?:three|@react-three|[^"']*campus-backdrop)/.test(readFileSync(file, "utf8")));
+    assert.deepEqual(expensiveImports, []);
+    for (const file of ["src/app/template.tsx", "src/app/student/template.tsx", "src/app/instructor/template.tsx"]) {
+      assert.equal(existsSync(file), false, file);
+    }
   });
 });

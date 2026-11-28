@@ -10,8 +10,8 @@ export async function ProfilePage({ role }: { role: Role }) {
     <Card title="Profile" action={<Pill tone="green">Active</Pill>}>
       <DetailList items={[
         { label: "Name", value: profile.name },
-        { label: "Username", value: profile.username },
-        { label: "Email", value: profile.email },
+        { label: "AUI sign-in", value: `${profile.username}@aui.ma` },
+        { label: "Contact email", value: profile.email },
         ...(role === "STUDENT" ? [
           { label: "Student number", value: profile.student_number },
           { label: "Major", value: profile.major ?? "—" },

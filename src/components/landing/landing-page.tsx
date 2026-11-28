@@ -1,303 +1,78 @@
-import type { LucideIcon } from "lucide-react";
-import { ArrowDown, ArrowRight, BookOpenCheck, LockKeyhole, ShieldCheck, Sparkles } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowDown, ArrowRight, BarChart3, BookOpen, ClipboardCheck, FileText, Lightbulb, ListChecks } from "lucide-react";
 import { Crest, Logo } from "@/components/layout/logo";
 import { ThemeMenu } from "@/components/layout/theme-controls";
-import { LinkButton, Meter, Pill } from "@/components/shared/ui";
+import { LinkButton } from "@/components/shared/ui";
 
-type Feature = { title: string; body: string };
-type Rule = Feature & { icon: LucideIcon };
-
-const STUDENT_FEATURES: Feature[] = [
-  {
-    title: "Study chapter resources",
-    body: "Find readings, links, videos and documents in the modules your instructor organizes.",
-  },
-  {
-    title: "Try again with a hint",
-    body: "Reveal an approved hint in stages and retry a question from completed work.",
-  },
-  {
-    title: "Keep track of assignments",
-    body: "See what is due, save attempts question by question, and hand in the assignment when it is complete.",
-  },
-  {
-    title: "See your progress",
-    body: "Review your attempts, scores and module averages to decide what to revisit.",
-  },
+const studentFeatures = [
+  { icon: BookOpen, title: "Find your course materials", detail: "Open readings, videos and links in the modules your instructor organizes." },
+  { icon: ListChecks, title: "Work through assignments", detail: "Save each answer as you go and see which questions are ready to hand in." },
+  { icon: Lightbulb, title: "Learn from your attempts", detail: "Reveal instructor-approved hints, retry questions and check your progress." },
 ];
 
-const INSTRUCTOR_FEATURES: Feature[] = [
-  {
-    title: "Organize course materials",
-    body: "Share course resources and group them with assignments by module.",
-  },
-  {
-    title: "Build reusable questions",
-    body: "Reuse multiple-choice, short-answer and essay questions. Review hints before students can reveal them.",
-  },
-  {
-    title: "Where the class struggles",
-    body: "Compare dated snapshots across courses, assignments, modules and questions. Review hint use and later retries.",
-  },
-  {
-    title: "Grading drafts you decide on",
-    body: "Review answers and suggested scores, then set the final score for each question.",
-  },
+const instructorFeatures = [
+  { icon: FileText, title: "Build reusable assignments", detail: "Organize modules and create multiple-choice, short-answer and essay questions." },
+  { icon: ClipboardCheck, title: "Review and release grades", detail: "Review submitted work and suggested scores, then set the final grade." },
+  { icon: BarChart3, title: "See where to focus", detail: "Compare dated performance snapshots and see which questions prompt the most hints." },
 ];
 
-const RULES: Rule[] = [
-  {
-    icon: BookOpenCheck,
-    title: "It never writes graded work",
-    body: "On assignments, students get hints their instructor approved, and guidance only.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Grades are drafts until released",
-    body: "The instructor releases final grades. Students can see suggested scores after review.",
-  },
-  {
-    icon: LockKeyhole,
-    title: "Small groups stay private",
-    body: "Student access to class snapshots requires at least five enrolled students.",
-  },
-  {
-    icon: Sparkles,
-    title: "Hints follow your course",
-    body: "Instructors review each published hint and can use course resources when preparing guidance.",
-  },
-];
-
-const SHEET = "scroll-mt-24 reveal rounded-2xl border glass-card px-5 py-8 shadow-card sm:px-10 sm:py-12";
-
-/**
- * The public landing page ("/" for visitors who are not signed in).
- * Design v3: the snowy campus is the one standout moment; each section has
- * its own layout (a numbered list, a ruled grid beside a large example, a
- * strip of rules), in the theme's serif, with no icon tiles.
- */
 export function LandingPage() {
-  return (
-    <div className="flex flex-1 flex-col overflow-x-clip">
-      <a
-        href="#content"
-        className="sr-only z-50 rounded-lg bg-card px-4 py-2 font-semibold text-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-      >
-        Skip to content
-      </a>
-
-      <header className="sticky top-0 z-30 bg-linear-to-b from-background from-40% to-transparent p-3 sm:p-4">
-        <nav
-          aria-label="Main"
-          className="mx-auto flex max-w-6xl items-center gap-2 rounded-xl border glass-shell py-2 pr-2 pl-4 shadow-card sm:gap-4"
-        >
-          <a href="#top" aria-label="Schola, back to top" className="rounded-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-            <Logo on="sidebar" />
-          </a>
-          <ul className="ml-auto hidden items-center gap-1 text-sm font-semibold text-sidebar-foreground md:flex">
-            {[
-              ["#students", "For students"],
-              ["#instructors", "For instructors"],
-              ["#rules", "Rules it keeps"],
-            ].map(([href, label]) => (
-              <li key={href}>
-                <a
-                  href={href}
-                  className="rounded-lg px-3 py-2 transition-colors hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                >
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
-          <div className="ml-auto flex items-center gap-2 md:ml-0">
-            <ThemeMenu />
-            <LinkButton href="/sign-in">Sign in</LinkButton>
-          </div>
-        </nav>
-      </header>
-
-      <main id="content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
-        {/* The hero panel sits low on the fixed campus background, leaving the
-            first screen to the campus itself. */}
-        <section id="top" aria-labelledby="hero-title" className="scroll-mt-24">
-          <div className="mx-auto w-full max-w-6xl px-3 pt-[34svh] pb-12 sm:px-4 sm:pt-[min(18rem,26svh)] sm:pb-20">
-            <div className="motion-rise max-w-[44rem] rounded-2xl border glass-card px-6 py-8 shadow-raised sm:px-10 sm:py-10">
-              <p className="eyebrow">Al Akhawayn University · Ifrane</p>
-              <h1 id="hero-title" className="mt-3 text-display text-foreground">
-                Practice built from your own courses
-              </h1>
-              <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">
-                Study your instructors&apos; resources, work through assignments and revisit mistakes with hints.
-                Instructors see where the class needs more practice.
-              </p>
-              <div className="mt-7 flex flex-wrap gap-3">
-                <LinkButton href="/sign-in" className="h-11 px-5 text-base">
-                  Sign in<span className="hidden sm:inline"> with your university account</span>
-                  <ArrowRight aria-hidden />
-                </LinkButton>
-                <LinkButton href="#students" variant="outline" className="h-11 px-5 text-base">
-                  See how it works
-                  <ArrowDown aria-hidden />
-                </LinkButton>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-page px-3 pb-12 sm:gap-section sm:px-4 sm:pb-20">
-          {/* For students: heading and example on the left, a numbered list on the right. */}
-          <section id="students" aria-labelledby="students-title" className={SHEET}>
-            <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14">
-              <div>
-                <p className="eyebrow">For students</p>
-                <h2 id="students-title" className="mt-2 text-[clamp(1.9rem,1.5rem+1.4vw,2.6rem)] leading-[1.08]">
-                  Know what to study next, and why
-                </h2>
-                <p className="mt-4 text-muted-foreground">
-                  Practice with questions from your own course and review the modules where you have struggled.
-                </p>
-                <div className="mt-8">
-                  <StudentPreview />
-                </div>
-              </div>
-              <ol className="motion-stagger self-center">
-                {STUDENT_FEATURES.map(({ title, body }, index) => (
-                  <li key={title} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4 border-t py-5 first:border-t-0 first:pt-0 last:pb-0">
-                    <span aria-hidden className="numeral text-[1.75rem] text-ornament-ink">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <div>
-                      <h3 className="font-heading text-xl leading-snug">{title}</h3>
-                      <p className="mt-1.5 text-sm text-muted-foreground">{body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </section>
-
-          {/* For instructors: a wide heading with its intro beside it, then a
-              ruled grid and a large example. */}
-          <section id="instructors" aria-labelledby="instructors-title" className={SHEET}>
-            <div className="grid gap-4 border-b pb-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-14">
-              <div>
-                <p className="eyebrow">For instructors</p>
-                <h2 id="instructors-title" className="mt-2 text-[clamp(1.9rem,1.5rem+1.4vw,2.6rem)] leading-[1.08]">
-                  See the gaps before the exam does
-                </h2>
-              </div>
-              <p className="text-muted-foreground">
-                Create assignments, review suggested scores, and use the results to plan what to teach next.
-              </p>
-            </div>
-            <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-14">
-              <ul className="motion-stagger grid gap-x-8 gap-y-7 sm:grid-cols-2">
-                {INSTRUCTOR_FEATURES.map(({ title, body }) => (
-                  <li key={title} className="border-t-2 border-primary/70 pt-4">
-                    <h3 className="font-heading text-lg leading-snug">{title}</h3>
-                    <p className="mt-1.5 text-sm text-muted-foreground">{body}</p>
-                  </li>
-                ))}
-              </ul>
-              <InstructorPreview />
-            </div>
-          </section>
-
-          {/* Rules it keeps: one strip, four columns divided by hairlines. */}
-          <section id="rules" aria-labelledby="rules-title" className={SHEET}>
-            <div className="max-w-2xl">
-              <p className="eyebrow">Rules it keeps</p>
-              <h2 id="rules-title" className="mt-2 text-[clamp(1.9rem,1.5rem+1.4vw,2.6rem)] leading-[1.08]">
-                Help with learning, never shortcuts
-              </h2>
-              <p className="mt-4 text-muted-foreground">The same rules apply in every course, for every student.</p>
-            </div>
-            <ul className="motion-stagger mt-10 grid gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-              {RULES.map(({ icon: Icon, title, body }) => (
-                <li key={title} className="border-t pt-5 sm:px-5 lg:border-t-0 lg:border-l lg:pt-0 lg:first:border-l-0 lg:first:pl-0">
-                  <Icon aria-hidden className="size-5 text-ornament-ink" strokeWidth={1.6} />
-                  <h3 className="mt-3 font-heading text-lg leading-snug">{title}</h3>
-                  <p className="mt-1.5 text-sm text-muted-foreground">{body}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section
-            aria-labelledby="start-title"
-            className="reveal grid items-center gap-6 rounded-2xl border glass-card px-6 py-9 shadow-card sm:px-10 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-10"
-          >
-            <Crest className="w-28 text-primary winter:text-foreground" />
-            <div>
-              <h2 id="start-title" className="text-[clamp(1.6rem,1.35rem+0.9vw,2.1rem)] leading-tight">
-                Ready for this week&apos;s material?
-              </h2>
-              <p className="mt-2 max-w-xl text-muted-foreground">
-                One sign-in for students and instructors. Your access follows your university role.
-              </p>
-            </div>
-            <LinkButton href="/sign-in" className="h-11 justify-self-start px-5 text-base">
-              Sign in
-              <ArrowRight aria-hidden />
-            </LinkButton>
-          </section>
+  return <div className="flex min-h-dvh flex-1 flex-col bg-background">
+    <a href="#content" className="sr-only z-50 rounded-lg bg-card px-4 py-2 font-semibold text-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
+    <header className="border-b bg-card">
+      <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-4 sm:px-8">
+        <Link href="/" aria-label="Schola home" className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"><Logo /></Link>
+        <div className="hidden items-center gap-6 px-2 text-sm font-semibold text-muted-foreground md:flex">
+          <a href="#students" className="hover:text-primary">For students</a>
+          <a href="#instructors" className="hover:text-primary">For instructors</a>
         </div>
-      </main>
-
-      <footer className="mx-auto mb-6 flex w-[calc(100%-1.5rem)] max-w-6xl flex-wrap items-center justify-between gap-3 rounded-xl border glass-shell px-5 py-4 text-sm text-sidebar-muted sm:w-[calc(100%-2rem)]">
-        <Logo on="sidebar" />
-        <p>CSC 3324 Software Engineering · Al Akhawayn University</p>
-      </footer>
-    </div>
-  );
-}
-
-/** An example of module progress. */
-function StudentPreview() {
-  return (
-    <figure className="rounded-xl border bg-card p-5 shadow-card">
-      <figcaption className="eyebrow text-muted-foreground">Example · module progress</figcaption>
-      <div className="mt-4 space-y-3 text-sm">
-        {(
-          [
-            ["Security dilemma", 84],
-            ["Balance of power", 66],
-            ["Collective security", 41],
-          ] as const
-        ).map(([concept, value]) => (
-          <div key={concept}>
-            <div className="mb-1.5 flex items-center justify-between gap-3">
-              <span className="font-medium">{concept}</span>
-              <Pill tone={value < 70 ? "amber" : "neutral"}>{value}% average</Pill>
-            </div>
-            <Meter value={value} label={`Example: ${concept} average score`} />
+        <div className="flex items-center gap-2 sm:gap-3"><ThemeMenu /><LinkButton href="/sign-in">Sign in</LinkButton></div>
+      </nav>
+    </header>
+    <main id="content" className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8">
+      <section className="grid items-center gap-8 py-10 sm:gap-10 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div>
+          <p className="mb-3 text-sm font-semibold text-primary">Al Akhawayn University</p>
+          <h1 className="text-display text-foreground">Make progress in your courses</h1>
+          <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground sm:mt-5 sm:text-lg">
+            Study with your instructor’s resources, hand in assignments and use progressive hints to understand where you got stuck.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <LinkButton href="/sign-in">Sign in with AUI <ArrowRight size={16} aria-hidden /></LinkButton>
+            <LinkButton href="#students" variant="outline">Explore Schola <ArrowDown size={16} aria-hidden /></LinkButton>
           </div>
-        ))}
+        </div>
+        <figure className="overflow-hidden rounded-2xl border bg-card shadow-raised">
+          <div className="relative aspect-[16/10]">
+            <Image src="/images/campus/campus-snow.webp" alt="Snowy Al Akhawayn University campus in Ifrane" fill loading="eager" unoptimized className="object-cover" />
+          </div>
+          <figcaption className="flex items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-muted-foreground">
+            <span>Al Akhawayn University campus</span><span>Ifrane</span>
+          </figcaption>
+        </figure>
+      </section>
+      <FeatureSection id="students" title="For students" features={studentFeatures} />
+      <FeatureSection id="instructors" title="For instructors" features={instructorFeatures} />
+    </main>
+    <footer className="mt-5 border-t bg-card px-4 py-6 sm:px-8">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+        <Crest className="w-16 text-primary" />
+        <span>Schola · Al Akhawayn University</span>
       </div>
-      <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
-        Review: <span className="font-medium text-foreground">IR 1301 · Collective security resources</span>
-      </p>
-    </figure>
-  );
+    </footer>
+  </div>;
 }
 
-function InstructorPreview() {
-  return (
-    <figure className="self-start rounded-xl border bg-card p-6 shadow-card">
-      <figcaption className="eyebrow text-muted-foreground">Example · class insight</figcaption>
-      <p className="mt-3 font-heading text-xl leading-snug">Nested loops: counting steps as O(n)</p>
-      <div className="mt-4 flex items-baseline gap-3">
-        <span aria-hidden className="numeral text-primary">38%</span>
-        <p className="text-sm text-muted-foreground">Success rate · CSC 2302 · Section A</p>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Pill tone="amber">24 attempts</Pill>
-        <Pill tone="neutral">8 hint requests</Pill>
-      </div>
-      <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
-        Review the question and see how attempts changed after students used a hint.
-      </p>
-    </figure>
-  );
+function FeatureSection({ id, title, features }: { id: string; title: string; features: typeof studentFeatures }) {
+  return <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-6 border-t py-8 sm:py-10">
+    <h2 id={`${id}-title`} className="text-title mb-4">{title}</h2>
+    <ul className="grid gap-3 sm:grid-cols-3">
+      {features.map(({ icon: Icon, title, detail }) => <li key={title} className="min-w-0 rounded-xl border bg-card p-4 sm:p-5">
+        <span className="mb-3 inline-grid size-9 place-items-center rounded-lg bg-primary/10 text-primary"><Icon size={18} aria-hidden /></span>
+        <h3 className="text-section mb-1">{title}</h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">{detail}</p>
+      </li>)}
+    </ul>
+  </section>;
 }

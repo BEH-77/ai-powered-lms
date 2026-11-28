@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Form from "next/form";
@@ -30,13 +30,54 @@ export function ShellFrame({
 }) {
   // The mobile menu closes when one of its links is chosen.
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const closeTrigger = useRef<HTMLButtonElement>(null);
+  const logoutTrigger = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   const closeMenu = () => setMenuOpen(false);
+  const dismiss = () => {
+    restoreFocus.current = true;
+    setMenuOpen(false);
+  };
+  useEffect(() => {
+    if (!menuOpen) {
+      if (restoreFocus.current) menuTrigger.current?.focus();
+      restoreFocus.current = false;
+      return;
+    }
+    closeTrigger.current?.focus();
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        dismiss();
+      }
+      if (event.key === "Tab") {
+        const start = event.shiftKey ? closeTrigger.current : logoutTrigger.current;
+        const next = event.shiftKey ? logoutTrigger.current : closeTrigger.current;
+        if (document.activeElement === start) {
+          event.preventDefault();
+          next?.focus();
+        }
+      }
+    }
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    function closeOnDesktop(event: MediaQueryListEvent) {
+      if (event.matches) setMenuOpen(false);
+    }
+    window.addEventListener("keydown", handleKey);
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+      desktop.removeEventListener("change", closeOnDesktop);
+    };
+  }, [menuOpen]);
 
   return (
-    <div className="flex min-h-dvh flex-1">
+    <div className="workspace flex min-h-dvh flex-1">
       {/* WCAG 2.4.1: keyboard users can jump past the menu to the page. */}
       <a
         href="#main"
+        inert={menuOpen}
         className="sr-only z-50 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content
@@ -45,36 +86,34 @@ export function ShellFrame({
         <div
           aria-hidden
           className="fixed inset-0 z-30 bg-foreground/30 md:hidden"
-          onClick={() => setMenuOpen(false)}
+          onClick={dismiss}
         />
       )}
 
       <aside
         id="app-sidebar"
+        role={menuOpen ? "dialog" : undefined}
+        aria-modal={menuOpen || undefined}
+        aria-label={menuOpen ? "Workspace menu" : undefined}
         className={cn(
-          // Frosted glass over the campus; opaque when it slides over the page on a phone.
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-x-hidden overflow-y-auto border-r glass-shell px-3 py-7 text-sidebar-foreground transition-transform duration-300 ease-(--ease-soft) max-md:bg-sidebar md:sticky md:top-0 md:h-dvh md:w-60 md:translate-x-0",
+          "workspace-sidebar fixed inset-y-0 left-0 z-40 flex w-[15rem] flex-col overflow-x-hidden overflow-y-auto border-r border-sidebar-border px-3 py-5 text-sidebar-foreground transition-transform duration-150 motion-reduce:transition-none md:sticky md:top-0 md:h-dvh md:w-56 md:translate-x-0",
           // Closed on a small screen, the menu is also hidden from the keyboard
           // and screen readers, not only moved off-screen (WCAG 2.4.3).
           menuOpen ? "translate-x-0" : "-translate-x-full max-md:invisible"
         )}
       >
-        {/* The theme's pattern (Cedar Hall: the carved-ceiling star lattice), fading in towards the bottom. */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-72 pattern mask-t-from-0% mask-t-to-100%"
-        />
-        <div className="relative mb-10 flex items-start justify-between px-3">
+        <div className="mb-7 flex items-start justify-between gap-2 border-b border-sidebar-border px-3 pb-5">
           <div>
             <Logo on="sidebar" />
             <p className="mt-1 text-xs font-semibold text-sidebar-primary">
-              University LMS
+              {role === "STUDENT" ? "Student workspace" : "Instructor workspace"}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => setMenuOpen(false)}
-            className="rounded-md p-1 text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground md:hidden"
+            ref={closeTrigger}
+            onClick={dismiss}
+            className="grid size-10 shrink-0 place-items-center rounded-md text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground md:hidden"
             aria-label="Close menu"
           >
             <X className="size-5" />
@@ -89,10 +128,11 @@ export function ShellFrame({
           </Suspense>
         </nav>
 
-        <Crest className="relative mx-3 mb-4 w-28 shrink-0 text-sidebar-muted opacity-80 [@media(max-height:680px)]:hidden" />
+        <Crest className="mx-3 mb-5 w-20 shrink-0 text-sidebar-muted [@media(max-height:740px)]:hidden" />
         <form action={signOutAction} className="relative border-t border-sidebar-border px-1 pt-3">
           <button
             type="submit"
+            ref={logoutTrigger}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-muted transition-colors outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
             <LogOut className="size-4" aria-hidden />
@@ -101,22 +141,23 @@ export function ShellFrame({
         </form>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-[72px] items-center gap-3 border-b glass-shell px-4 text-sidebar-foreground md:px-9">
+      <div inert={menuOpen} className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-card px-3 text-foreground sm:gap-3 sm:px-5 md:px-7">
           <button
             type="button"
+            ref={menuTrigger}
             onClick={() => setMenuOpen(true)}
-            className="rounded-md p-2 text-foreground hover:bg-muted md:hidden"
+            className="grid size-10 shrink-0 place-items-center rounded-md text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:hidden"
             aria-label="Open menu"
             aria-controls="app-sidebar"
             aria-expanded={menuOpen}
           >
             <Menu className="size-5" />
           </button>
-          <Link href={`${ROLE_HOME[role]}/search`} aria-label="Search Schola" className="rounded-md p-2 hover:bg-muted sm:hidden">
+          <Link href={`${ROLE_HOME[role]}/search`} aria-label="Search Schola" className="grid size-10 shrink-0 place-items-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:hidden">
             <Search className="size-5" aria-hidden />
           </Link>
-          <Form action={`${ROLE_HOME[role]}/search`} role="search" aria-label="Site search" className="hidden min-w-0 flex-1 items-center rounded-md focus-within:ring-2 focus-within:ring-ring sm:flex md:max-w-md">
+          <Form action={`${ROLE_HOME[role]}/search`} role="search" aria-label="Site search" className="hidden min-w-0 flex-1 items-center rounded-lg border bg-background px-1 focus-within:ring-2 focus-within:ring-ring sm:flex md:max-w-sm">
             <button type="submit" aria-label="Search Schola" className="rounded-md p-2 hover:bg-muted">
               <Search className="size-4" aria-hidden />
             </button>
@@ -124,7 +165,7 @@ export function ShellFrame({
               type="search"
               name="q"
               maxLength={120}
-              placeholder="Search everything…"
+              placeholder="Search Schola…"
               aria-label="Search everything"
               className="min-w-0 flex-1 bg-transparent py-2 pr-2 text-sm outline-none placeholder:text-muted-foreground"
             />
@@ -138,7 +179,7 @@ export function ShellFrame({
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-8 outline-none md:px-9 md:py-10"
+          className="mx-auto w-full max-w-[1280px] flex-1 px-3 py-5 outline-none sm:px-5 sm:py-6 lg:px-8 lg:py-8"
         >
           {notice}
           {children}
@@ -165,15 +206,6 @@ function NavList({
   const current = pathname === null ? -1 : items.findIndex((item) => isActive(item, pathname));
   return (
     <ul className="relative space-y-1">
-      {/* The highlight glides to the selected item: every item is 2.75rem
-          tall with 0.25rem between, so item n sits n × 3rem down. */}
-      {current >= 0 && (
-        <li
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-11 rounded-lg bg-sidebar-accent transition-transform duration-250 ease-(--ease-soft) before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-sidebar-primary motion-reduce:transition-none"
-          style={{ transform: `translateY(${current * 3}rem)` }}
-        />
-      )}
       {items.map((item, index) => (
         <li key={item.label} className="relative">
           <NavLink item={item} active={index === current} onNavigate={onNavigate} />
@@ -185,7 +217,6 @@ function NavList({
 
 /** Dashboard matches only its own page; other items also match their sub-pages. */
 function isActive(item: NavItem, pathname: string): boolean {
-  if (!item.href) return false;
   if (item.href === pathname) return true;
   const isHome = item.href === "/student" || item.href === "/instructor";
   return !isHome && pathname.startsWith(`${item.href}/`);
@@ -201,23 +232,7 @@ function NavLink({
   onNavigate: () => void;
 }) {
   const Icon = item.icon;
-  const base =
-    "relative flex h-11 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors duration-200";
-
-  if (!item.href) {
-    return (
-      <span
-        aria-disabled="true"
-        className={cn(base, "cursor-not-allowed text-sidebar-muted/70")}
-      >
-        <Icon className="size-4" aria-hidden />
-        {item.label}
-        <span className="ml-auto rounded bg-sidebar-accent px-1.5 py-0.5 text-[11px] font-medium">
-          Soon
-        </span>
-      </span>
-    );
-  }
+  const base = "flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150";
 
   return (
     <Link
@@ -227,9 +242,8 @@ function NavLink({
       className={cn(
         base,
         "outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-        // Active: on the gliding highlight (see NavList).
         active
-          ? "font-semibold text-sidebar-accent-foreground"
+          ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
           : "text-sidebar-muted hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
       )}
     >

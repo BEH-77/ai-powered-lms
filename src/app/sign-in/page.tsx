@@ -9,7 +9,7 @@ export default function SignInPage() {
     <>
       <h1 className="text-title">Welcome back</h1>
       <p className="mt-2 mb-8 text-muted-foreground">
-        Enter your username and password to continue.
+        Use your AUI email and password to access your courses.
       </p>
 
       <SignInForm />

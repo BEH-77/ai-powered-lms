@@ -7,7 +7,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [
     Credentials({
-      credentials: { identifier: {}, password: { type: "password" } },
+      credentials: { identifier: { label: "AUI Email", type: "email" }, password: { type: "password" } },
       async authorize({ identifier, password }) {
         if (typeof identifier !== "string" || typeof password !== "string") return null;
         return authenticate(identifier.trim(), password);

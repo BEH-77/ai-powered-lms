@@ -115,18 +115,20 @@ export async function listModules(courseId: number) {
   )).rows;
 }
 
-export async function listResources(courseId: number) {
+export async function listResources(courseId: number, moduleId?: number) {
   return (await query<Resource>(
-    `SELECT r.*, r.upload_date::text, m.module_id FROM resource r
+    `SELECT r.resource_id, r.course_id, r.title, r.description, r.type, r.content, r.upload_date::text, m.module_id FROM resource r
      LEFT JOIN module_resource mr USING (resource_id)
      LEFT JOIN module m ON m.module_id = mr.module_id AND m.course_id = r.course_id
-     WHERE r.course_id = $1 ORDER BY m.module_id NULLS LAST, r.title, r.resource_id`, [courseId],
+     WHERE r.course_id = $1 AND ($2::int IS NULL OR m.module_id = $2)
+     ORDER BY m.module_id NULLS LAST, r.title, r.resource_id`, [courseId, moduleId ?? null],
   )).rows;
 }
 
 export async function findResource(resourceId: number, personId: number) {
   return (await query<Resource>(
-    `SELECT r.*, r.upload_date::text, m.module_id FROM resource r JOIN course c ON c.course_id = r.course_id
+    `SELECT r.resource_id, r.course_id, r.title, r.description, r.type, r.content, r.upload_date::text, m.module_id
+     FROM resource r JOIN course c ON c.course_id = r.course_id
      LEFT JOIN module_resource mr USING (resource_id)
      LEFT JOIN module m ON m.module_id = mr.module_id AND m.course_id = r.course_id
      WHERE r.resource_id = $1 AND (c.teacher_id = $2 OR EXISTS (

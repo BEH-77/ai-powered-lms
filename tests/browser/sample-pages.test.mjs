@@ -71,6 +71,16 @@ test("rendered routes and resource types on the existing populated dataset", { t
       [`${base}/questions/${session.question_id}/hints/${session.session_id}`, "Hint authoring"],
     ];
     const timings = [];
+    const errors = [];
+    let visitingMissingRecord = false;
+    for (const page of [publicPage, student, teacher]) {
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        if (message.type() !== "error") return;
+        if (visitingMissingRecord && page === student && /Failed to load resource.*404/.test(message.text())) return;
+        errors.push(message.text());
+      });
+    }
     for (const [path, heading] of studentRoutes) timings.push(await visit(student, site.origin, path, heading));
     for (const [path, heading] of teacherRoutes) timings.push(await visit(teacher, site.origin, path, heading));
     for (const resource of resources) {
@@ -91,7 +101,7 @@ test("rendered routes and resource types on the existing populated dataset", { t
     await student.setViewportSize({ width: 375, height: 900 });
     for (const question of questions) {
       await visit(student, site.origin, `/student/assignments?open=${example.assign_id}&question=${question.question_id}`, example.assignment_title);
-      const card = student.locator(`[data-book-page="${question.position}"]`);
+      const card = student.getByRole("region", { name: `Question ${question.position}`, exact: true });
       if (question.allows_multiple_answers !== null) {
         await card.getByRole(question.allows_multiple_answers === 1 ? "checkbox" : "radio").first().waitFor();
       } else {
@@ -99,12 +109,14 @@ test("rendered routes and resource types on the existing populated dataset", { t
       }
       if (question.essay) await card.getByText(/Minimum words/).waitFor();
     }
-    await student.getByRole("button", { name: "Previous", exact: true }).click();
+    await student.getByRole("link", { name: "Previous", exact: true }).click();
     await student.getByRole("heading", { name: `Question ${questions.length - 1}`, exact: true }).waitFor();
+    visitingMissingRecord = true;
     for (const route of [`${sampleStudent}/materials/-2147483648`, "/student/assignments?open=-2147483648"]) {
       await student.goto(site.origin + route);
       await student.getByText(/This page could not be found|404/).first().waitFor();
     }
+    visitingMissingRecord = false;
     for (const [page, path] of [
       [student, sampleStudent], [student, `/student/assignments?open=${example.assign_id}`],
       [student, `/student/progress?course=${example.course_id}`],
@@ -113,7 +125,7 @@ test("rendered routes and resource types on the existing populated dataset", { t
     ]) {
       await page.goto(site.origin + path, { waitUntil: "domcontentloaded" });
       await page.getByRole("heading", { level: 1 }).first().waitFor();
-      if (path.includes("/student/assignments?open=")) await page.locator("[data-book-frame][data-measured]").waitFor();
+      if (path.includes("/student/assignments?open=")) await page.getByRole("region", { name: /^Question [0-9]+$/ }).waitFor();
       for (const width of [320, 375, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         const overflow = await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() =>
@@ -130,9 +142,11 @@ test("rendered routes and resource types on the existing populated dataset", { t
     }
     await student.setViewportSize({ width: 320, height: 900 });
     await student.goto(site.origin + `/student/assignments?open=${example.assign_id}`);
-    await student.getByRole("button", { name: "Contents", exact: true }).click();
-    await student.getByRole("navigation", { name: "Contents" }).waitFor();
-    assert.ok(await student.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Book contents must fit at 320px");
+    await student.locator("summary").filter({ hasText: "Contents" }).press("Enter");
+    await student.getByRole("navigation", { name: "Assignment questions" }).getByRole("link", { name: /Question 1/ }).waitFor();
+    assert.ok(await student.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Question contents must fit at 320px");
+    assert.deepEqual(errors, [], "App pages should not throw in Chromium");
+    for (const page of [publicPage, student, teacher]) assert.equal(await page.locator("canvas").count(), 0);
     timings.sort((a, b) => a - b);
     console.log(`Sample browser navigations: ${timings.length} measured, p95 ${Math.round(timings[Math.ceil(timings.length * 0.95) - 1])} ms to heading`);
   } finally {

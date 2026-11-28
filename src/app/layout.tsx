@@ -6,8 +6,6 @@ import {
   Instrument_Serif,
   Manrope,
 } from "next/font/google";
-import { CampusBackdrop } from "@/components/backdrop/campus-backdrop";
-import { ENTER_SCRIPT } from "@/lib/depth";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -49,12 +47,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${fonts} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        {/* The first app page after sign-in settles in from the 3D view (src/lib/depth.ts). */}
-        <script dangerouslySetInnerHTML={{ __html: ENTER_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
-        {/* The page background: one fixed layer for every page (the panels scroll over it). */}
-        <CampusBackdrop />
         {children}
       </body>
     </html>

@@ -17,9 +17,9 @@ import { hintUsage, hintUsageDetail, learnerSnapshots, snapshots, taughtStudents
 import { studentAssignment, studentAssignments, teacherAssignment, teacherAssignments } from "@/server/repositories/assignments";
 import { courseDetails, findEnrollment, findResource, listAssistants, listCatalog, listCourses, listModules, listResources, listRoster } from "@/server/repositories/courses";
 import { availableHints, conversation, feedback, hintLevelsForAssignment, listHints, sessions } from "@/server/repositories/hints";
-import { assignmentQuestions, questionBank, teacherQuestion } from "@/server/repositories/questions";
+import { assignmentOutline, assignmentQuestions, questionBank, teacherQuestion } from "@/server/repositories/questions";
 import { searchSchola } from "@/server/repositories/search";
-import { attemptsFor, pendingReview, studentAttemptHistory, studentProgress, teacherSubmissions } from "@/server/repositories/submissions";
+import { attemptPageSize, attemptsFor, completedQuestions, pendingReview, questionAttemptPage, studentAttemptHistory, studentProgress, teacherSubmissions } from "@/server/repositories/submissions";
 
 after(() => pool.end());
 
@@ -52,25 +52,31 @@ test("lms identity resolves one specialization and bcrypt credentials without ma
     assert.equal(profile.name, "Test Fixture");
     assert.equal(await findCredential(email), null);
     assert.equal(await findCredential("' OR '1'='1"), null);
-    assert.equal((await authenticate(username, fixturePassword))?.role, "STUDENT");
-    assert.equal(await authenticate(username, "incorrect"), null);
+    assert.equal((await authenticate(`${username}@aui.ma`, fixturePassword))?.role, "STUDENT");
+    assert.equal(await authenticate(`${username}@aui.ma`, "incorrect"), null);
     const variables: Record<string, string | undefined> = process.env;
     const environment = variables.NODE_ENV;
-    const demo = process.env.SCHOLA_DEMO_LOGIN;
+    const demoSettings = Object.fromEntries(["SCHOLA_DEMO_LOGIN", "SCHOLA_DEMO_ACCOUNTS", "SCHOLA_DEMO_PASSWORD"]
+      .map((key) => [key, process.env[key]]));
+    const demoPassword = randomBytes(24).toString("base64url");
     try {
-      process.env.SCHOLA_DEMO_LOGIN = "1";
+      Object.assign(process.env, { SCHOLA_DEMO_LOGIN: "1", SCHOLA_DEMO_ACCOUNTS: username, SCHOLA_DEMO_PASSWORD: demoPassword });
       variables.NODE_ENV = "development";
-      assert.equal((await authenticate(username, email.split("@")[0]))?.id, String(profileId));
+      assert.equal((await authenticate(`${username.toUpperCase()}@AUI.MA`, demoPassword))?.id, String(profileId));
+      assert.equal(await authenticate(`${username}@aui.ma`, username), null);
+      assert.equal(await authenticate(username, demoPassword), null);
       variables.NODE_ENV = "production";
-      assert.equal(await authenticate(username, email.split("@")[0]), null);
+      assert.equal(await authenticate(`${username}@aui.ma`, demoPassword), null);
     } finally {
       if (environment === undefined) delete variables.NODE_ENV;
       else variables.NODE_ENV = environment;
-      if (demo === undefined) delete process.env.SCHOLA_DEMO_LOGIN;
-      else process.env.SCHOLA_DEMO_LOGIN = demo;
+      for (const [key, value] of Object.entries(demoSettings)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
     await query("UPDATE login SET is_active=0 WHERE login_id=$1", [profileId]);
-    assert.equal(await authenticate(username, fixturePassword), null);
+    assert.equal(await authenticate(`${username}@aui.ma`, fixturePassword), null);
     await query("INSERT INTO teacher (per_id,department,hire_date) VALUES ($1,'Testing','2020-01-01')", [profileId]);
     assert.equal(await findProfile(profileId), null);
   });
@@ -182,6 +188,8 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     await assert.rejects(manageAssignment(teacher, course, assignment, form({ ...input, status: "Published", max: 9 })), /add up/);
     await manageAssignment(teacher, course, assignment, form({ ...input, status: "Published" }));
     assert.deepEqual((await assignmentQuestions(assignment)).map((item) => item.question_id), [mcq, short, essay]);
+    assert.deepEqual((await assignmentOutline(assignment)).map((item) => item.question_id), [mcq, short, essay]);
+    assert.deepEqual((await assignmentQuestions(assignment, essay)).map((item) => item.question_id), [essay]);
     assert.equal((await teacherAssignment(teacher, assignment))?.module_id, module);
     assert.equal(await teacherAssignment(outsider.per_id, assignment), null);
     assert.equal((await teacherAssignments(teacher, course)).length, 1);
@@ -281,6 +289,21 @@ test("lms teaching, learning, hinting and four-level snapshots work in a rolled-
     const details = await hintUsageDetail(teacher, course, mcq);
     assert.ok(details.some((row) => row.before_id === wrong && row.after_id === right));
     assert.ok(details.some((row) => row.before_id === null));
+
+    const totalAttempts = attemptPageSize + 2;
+    for (let previous = 3; previous < totalAttempts; previous++) {
+      await saveAttempt(student, assignment, mcq, form({ option: options[2].option_id, previous }));
+    }
+    const firstPage = await questionAttemptPage(submission, assignment, mcq, 0);
+    assert.equal(firstPage.length, attemptPageSize + 1);
+    assert.deepEqual(firstPage.slice(0, attemptPageSize).map((attempt) => attempt.attempt_number),
+      Array.from({ length: attemptPageSize }, (_, offset) => totalAttempts - offset));
+    const secondPage = await questionAttemptPage(submission, assignment, mcq, 1);
+    assert.deepEqual(secondPage.map((attempt) => attempt.attempt_number), [2, 1]);
+    assert.equal(secondPage[0].selections.length, 2);
+    assert.equal((await questionAttemptPage(submission, second, mcq, 0)).length, 0);
+    assert.deepEqual((await completedQuestions(submission, assignment)).find((item) => item.question_id === mcq),
+      { question_id: mcq, attempt_number: totalAttempts });
   });
 });
 

@@ -41,9 +41,9 @@ const subtype = `
 
 const validSubtype = "num_nonnulls(mc.question_id, sa.question_id, es.question_id) = 1";
 
+const kind = `CASE WHEN mc.question_id IS NOT NULL THEN 'MCQ' WHEN sa.question_id IS NOT NULL THEN 'Short answer' ELSE 'Essay' END AS kind`;
 const common = `q.question_id, q.question_text, q.points, q.difficulty, mc.allows_multiple_answers = 1 AS multiple,
-  es.min_words, es.max_words,
-  CASE WHEN mc.question_id IS NOT NULL THEN 'MCQ' WHEN sa.question_id IS NOT NULL THEN 'Short answer' ELSE 'Essay' END AS kind`;
+  es.min_words, es.max_words, ${kind}`;
 
 const privateFields = `q.author_teacher_id, q.grading_rubric, sa.model_answer,
   (EXISTS (SELECT 1 FROM attempt t WHERE t.question_id = q.question_id) OR EXISTS (
@@ -61,7 +61,7 @@ function options(includeAnswers: boolean) {
 export async function questionBank(teacher: number, search = "", page = 0) {
   type BankItem = Pick<Question, "question_id" | "question_text" | "kind" | "difficulty" | "points">;
   return (await query<BankItem>(
-    `SELECT ${common}
+    `SELECT q.question_id,q.question_text,q.points,q.difficulty,${kind}
      FROM question q ${subtype} WHERE q.author_teacher_id = $1 AND ${validSubtype}
      AND ($2 = '' OR strpos(lower(q.question_text), lower($2)) > 0)
      ORDER BY q.question_id DESC LIMIT 21 OFFSET $3`, [teacher, search, page * 20],
@@ -83,11 +83,19 @@ export async function teacherQuestion(teacher: number, question: number, client?
     .rows[0] ?? null;
 }
 
-export async function assignmentQuestions(assignment: number) {
+export async function assignmentOutline(assignment: number) {
+  return (await query<Pick<PublicQuestion, "question_id" | "question_text" | "points" | "kind"> & { position: number }>(
+    `SELECT q.question_id,q.question_text,q.points,${kind},aq.position
+     FROM question q ${subtype} JOIN assignment_question aq ON aq.question_id=q.question_id
+     WHERE aq.assign_id=$1 AND ${validSubtype} ORDER BY aq.position`, [assignment],
+  )).rows;
+}
+
+export async function assignmentQuestions(assignment: number, question: number | null = null) {
   return (await query<PublicQuestion & { position: number }>(
     `SELECT ${common}, aq.position, ${options(false)}
      FROM question q ${subtype} JOIN assignment_question aq ON aq.question_id = q.question_id
-     WHERE aq.assign_id=$1 AND ${validSubtype} ORDER BY aq.position`, [assignment],
+     WHERE aq.assign_id=$1 AND ($2::int IS NULL OR aq.question_id=$2) AND ${validSubtype} ORDER BY aq.position`, [assignment, question],
   )).rows;
 }
 

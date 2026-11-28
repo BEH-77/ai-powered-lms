@@ -16,7 +16,6 @@ import {
   type Mode,
   type Theme,
 } from "@/lib/theme";
-import { setMotionOff, useMotionOff } from "@/lib/backdrop-motion";
 import { cn } from "@/lib/utils";
 
 /** The stored theme and mode; the defaults while the page hydrates. */
@@ -129,39 +128,7 @@ export function AppearanceOptions({ compact }: { compact?: boolean }) {
         )}
       </fieldset>
 
-      <MotionOption />
     </div>
-  );
-}
-
-/** Falling snow and parallax on the page background, on or off (WCAG 2.2.2). */
-function MotionOption() {
-  const off = useMotionOff();
-  const hint = useId();
-  return (
-    <fieldset>
-      <legend className="mb-2 text-sm font-semibold">Motion</legend>
-      <label className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background px-3 py-2.5 text-sm transition duration-200 hover:border-primary/40 has-focus-visible:ring-3 has-focus-visible:ring-primary/30">
-        <input
-          type="checkbox"
-          role="switch"
-          aria-describedby={hint}
-          checked={!off}
-          onChange={(event) => setMotionOff(!event.target.checked)}
-          className="peer sr-only"
-        />
-        <span
-          aria-hidden
-          className="relative h-5 w-9 shrink-0 rounded-full bg-muted-foreground/40 transition-colors peer-checked:bg-primary after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-card after:shadow-card after:transition-transform peer-checked:after:translate-x-4"
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">Falling snow</span>
-          <span id={hint} aria-hidden className="block text-xs text-muted-foreground">
-            Snow and gentle movement on the background
-          </span>
-        </span>
-      </label>
-    </fieldset>
   );
 }
 
@@ -215,7 +182,7 @@ export function ThemeMenu() {
           id={panelId}
           role="group"
           aria-label="Appearance"
-          className="motion-pop absolute top-full right-0 z-50 mt-2 w-72 rounded-xl border bg-popover p-4 text-popover-foreground shadow-raised"
+          className="motion-pop fixed top-[4.5rem] right-3 z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border bg-popover p-4 text-popover-foreground shadow-raised sm:absolute sm:top-full sm:right-0 sm:mt-2"
         >
           <AppearanceOptions compact />
         </div>

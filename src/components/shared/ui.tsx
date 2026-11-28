@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { CircleAlert, CircleCheck, Star } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { ThemedPhoto, type CampusPhotoName } from "@/components/layout/campus-photo";
+import Image from "next/image";
 import { RATING_LABEL, ratingFor, type Rating } from "@/lib/rating";
 import { cn } from "@/lib/utils";
 
@@ -27,10 +27,9 @@ export function PageHeader({
   /** A short line of facts under the subtitle, e.g. "3 courses · next assessment in 3 days". */
   meta?: ReactNode;
 }) {
-  if (photo) return <WelcomeBanner title={title} subtitle={subtitle} place={photo} meta={meta} />;
+  if (photo) return <WelcomeBanner title={title} subtitle={subtitle} place={photo} meta={meta} actions={actions} />;
   return (
-    // On the shell glass, so the title reads over the campus background.
-    <header className="mb-page flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-xl border glass-shell px-6 py-6 shadow-card sm:px-8 sm:py-7">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border pb-5 sm:mb-8 sm:pb-6">
       <div className="min-w-0">
         {back && (
           <Link
@@ -52,53 +51,22 @@ export function PageHeader({
   );
 }
 
-/** Widest a photo is shown in a banner (about 220 px tall), so it is never enlarged. */
-const BANNER_MAX_WIDTH: Record<CampusPhotoName, string> = {
-  "campus-snow": "lg:max-w-[600px]",
-  "lobby-ceiling": "lg:max-w-[370px]",
-  "lobby-chairs": "lg:max-w-[370px]",
-  "campus-tower": "lg:max-w-[370px]",
-  lobby: "lg:max-w-[300px]",
-};
-
-/** Home page greeting on the brand surface, with the theme's campus photo on the right. */
-function WelcomeBanner({
-  title,
-  subtitle,
-  place,
-  meta,
-}: {
-  title: string;
-  subtitle?: string;
-  place: "studentHome" | "instructorHome";
-  meta?: ReactNode;
+/** The workspace welcome panel keeps the campus photo within the banner. */
+function WelcomeBanner({ title, subtitle, place, meta, actions }: {
+  title: string; subtitle?: string; place: "studentHome" | "instructorHome"; meta?: ReactNode; actions?: ReactNode;
 }) {
   return (
-    <header className="relative isolate mb-page overflow-hidden rounded-xl border glass-shell text-sidebar-foreground shadow-card">
-      <div aria-hidden className="absolute inset-0 -z-10 pattern" />
-      {/* Wide screens only (the campus background already shows on phones): the
-          photo fills the right side, never wider than the file itself, and
-          fades out before the text column, which keeps the text at 4.5:1. */}
-      <ThemedPhoto
-        place={place}
-        sizes="(min-width: 1024px) 600px, 0px"
-        className="size-full"
-        frame={(name, image) => (
-          <span
-            className={cn(
-              "absolute inset-y-0 right-0 -z-20 hidden w-[56%] mask-l-from-50% mask-l-to-100% lg:block",
-              BANNER_MAX_WIDTH[name]
-            )}
-          >
-            {image}
-            <span className="absolute inset-0 hidden bg-gradient-to-r from-sidebar/80 via-sidebar/20 via-45% to-transparent lg:block" />
-          </span>
-        )}
-      />
-      <div className="px-6 py-7 sm:px-8 sm:py-9 lg:max-w-[min(36rem,48%)]">
-        <h1 className="text-title">{title}</h1>
-        {subtitle && <p className="mt-2 text-sidebar-muted">{subtitle}</p>}
-        {meta && <div className="num mt-6 border-t border-sidebar-border pt-4 text-sm text-sidebar-muted">{meta}</div>}
+    <header className="workspace-banner relative isolate mb-5 overflow-hidden rounded-2xl sm:mb-6">
+      <div className="relative z-10 max-w-3xl px-5 py-7 sm:px-8 sm:py-8 lg:max-w-[70%]">
+        <p className="mb-2 text-xs font-semibold tracking-wide text-white/75">{place === "studentHome" ? "Student dashboard" : "Instructor dashboard"}</p>
+        <h1 className="text-title text-white">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-lg text-sm text-white/85 sm:text-base">{subtitle}</p>}
+        {meta && <div className="num mt-4 text-sm font-medium text-white/85">{meta}</div>}
+        {actions && <div className="mt-5 flex flex-wrap gap-2">{actions}</div>}
+      </div>
+      <div aria-hidden className="absolute inset-y-0 right-0 hidden w-[35%] overflow-hidden lg:block">
+        <Image src={place === "studentHome" ? "/images/campus/lobby-ceiling.webp" : "/images/campus/campus-snow.webp"}
+          fill unoptimized alt="" className="object-cover opacity-75" />
       </div>
     </header>
   );
@@ -116,19 +84,7 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    // data-tilt: leans towards a mouse inside the app (card-tilt.ts). The
-    // glare is the light on the glass, under the text (isolate + z-index -1);
-    // the rim is the edge nearest the cursor catching it (globals.css).
-    <section
-      data-tilt
-      className={cn("reveal relative isolate rounded-xl border glass-card p-5 shadow-card sm:p-sheet", className)}
-    >
-      <span aria-hidden className="tilt-glare">
-        <span />
-      </span>
-      <span aria-hidden className="tilt-rim">
-        <span />
-      </span>
+    <section className={cn("workspace-panel min-w-0 rounded-xl border bg-card p-4 shadow-card sm:p-5", className)}>
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {title && <h2 className="text-section">{title}</h2>}
@@ -265,6 +221,7 @@ export function RowLink({
   return (
     <Link
       href={href}
+      prefetch={false}
       aria-current={active ? "true" : undefined}
       className={cn(
         // A ruled ledger line; hover tints it, the current one carries a bar.
@@ -342,8 +299,7 @@ export function LinkButton({
       className={cn(
         buttonVariants({ variant }),
         BUTTON_SIZE,
-        "motion-lift",
-        variant === "outline" && "bg-card text-primary hover:border-primary/40 hover:bg-primary/5 hover:text-primary",
+          variant === "outline" && "bg-card text-primary hover:border-primary/40 hover:bg-primary/5 hover:text-primary",
         className
       )}
     />
@@ -351,7 +307,7 @@ export function LinkButton({
 }
 
 export const inputClass =
-  "w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 disabled:opacity-60";
+  "min-h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 disabled:opacity-60";
 
 export function Field({
   label,

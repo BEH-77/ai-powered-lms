@@ -38,8 +38,7 @@ export async function teacherSubmissions(teacher: number, assignment: number) {
   )).rows;
 }
 
-export async function attemptsFor(submission: number, assignment: number, client?: PoolClient) {
-  const sql = `
+const attemptRows = `
     SELECT t.attempt_id,t.question_id,t.attempt_number,t.answer_text,t.is_correct,t.ai_score,t.final_score,t.time_spent,t.attempted_at,q.points,
       coalesce((SELECT jsonb_agg(jsonb_build_object('label',o.option_label,'text',o.option_text)
        ORDER BY o.option_label)
@@ -50,9 +49,29 @@ export async function attemptsFor(submission: number, assignment: number, client
     JOIN assignment a ON a.assign_id=s.assign_id
     JOIN enrollment e ON e.enrollment_id=s.enrollment_id AND e.course_id=a.course_id
     JOIN assignment_question aq ON aq.question_id=t.question_id AND aq.assign_id=s.assign_id
-    JOIN question q ON q.question_id=t.question_id WHERE t.submission_id=$1
-    ORDER BY aq.position,t.attempt_number DESC`;
+    JOIN question q ON q.question_id=t.question_id WHERE t.submission_id=$1`;
+
+export async function attemptsFor(submission: number, assignment: number, client?: PoolClient) {
+  const sql = `${attemptRows} ORDER BY aq.position,t.attempt_number DESC`;
   return (client ? await client.query<Attempt>(sql, [submission, assignment]) : await query<Attempt>(sql, [submission, assignment])).rows;
+}
+
+export const attemptPageSize = 8;
+
+export async function questionAttemptPage(submission: number, assignment: number, question: number, page: number) {
+  return (await query<Attempt>(
+    `${attemptRows} AND t.question_id=$3 ORDER BY t.attempt_number DESC LIMIT $4 OFFSET $5`,
+    [submission, assignment, question, attemptPageSize + 1, page * attemptPageSize],
+  )).rows;
+}
+
+export async function completedQuestions(submission: number, assignment: number) {
+  return (await query<{ question_id: number; attempt_number: number }>(
+    `SELECT t.question_id,max(t.attempt_number)::int AS attempt_number FROM submission s
+     JOIN attempt t USING(submission_id)
+     JOIN assignment_question aq ON aq.assign_id=s.assign_id AND aq.question_id=t.question_id
+     WHERE s.submission_id=$1 AND s.assign_id=$2 GROUP BY t.question_id`, [submission, assignment],
+  )).rows;
 }
 
 export async function handInAttempts(submission: number, assignment: number, submittedAt: string, client?: PoolClient) {

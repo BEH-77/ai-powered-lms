@@ -19,9 +19,8 @@ export function Stack({
   as?: "div" | "ul" | "ol";
   children: ReactNode;
 }) {
-  // Lists reveal their items one after another.
   return (
-    <Tag className={cn(STACK_GAP[gap], Tag !== "div" && "motion-stagger")}>{children}</Tag>
+    <Tag className={STACK_GAP[gap]}>{children}</Tag>
   );
 }
 
@@ -40,7 +39,7 @@ export function Split({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("motion-stagger grid items-start gap-4", SPLIT_RATIO[ratio])}>{children}</div>
+    <div className={cn("grid min-w-0 items-start gap-4", SPLIT_RATIO[ratio])}>{children}</div>
   );
 }
 
@@ -200,7 +199,7 @@ export function Callout({
 /** Label and value pairs, e.g. the details of a published assignment. */
 export function DetailList({ items }: { items: { label: string; value: ReactNode }[] }) {
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+    <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm sm:gap-x-6">
       {items.map((item) => (
         <Fragment key={item.label}>
           <dt className="font-semibold text-muted-foreground">{item.label}</dt>

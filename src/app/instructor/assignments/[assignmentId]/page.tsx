@@ -4,7 +4,7 @@ import { displayTimestamp } from "@/lib/lms";
 import { routeId } from "@/server/actions";
 import { teacherAssignment } from "@/server/repositories/assignments";
 import { listModules } from "@/server/repositories/courses";
-import { assignmentQuestions, availableQuestions } from "@/server/repositories/questions";
+import { assignmentOutline, availableQuestions } from "@/server/repositories/questions";
 import { AssignmentEditor } from "@/components/shared/assignment-editor";
 import { InfoRow, Picker, type PageQuery } from "@/components/shared/lms";
 import { Inline, Split, Stack, Text, TextLink } from "@/components/shared/layout";
@@ -21,7 +21,7 @@ export default async function AssignmentDetail({ params, searchParams }: { param
   const { course_id: course } = assignment;
   const editable = assignment.status === "Draft";
   const [modules, questions, bank, { notice, error }] = await Promise.all([
-    listModules(course), assignmentQuestions(assignId), editable ? availableQuestions(id) : [], searchParams,
+    listModules(course), assignmentOutline(assignId), editable ? availableQuestions(id) : [], searchParams,
   ]);
   return <>
     <PageHeader title={assignment.title} subtitle={`${assignment.code} · ${assignment.type} · Due ${displayTimestamp(assignment.due_at)}`}

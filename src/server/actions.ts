@@ -23,8 +23,7 @@ export async function saveAndRedirect(path: string, notice: string, work: () => 
     else console.error("Schola action failed", { code });
     redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(message)}`);
   }
-  revalidatePath("/student", "layout");
-  revalidatePath("/instructor", "layout");
   const target = destination ?? path;
+  revalidatePath(target.split("?")[0]);
   redirect(`${target}${target.includes("?") ? "&" : "?"}notice=${encodeURIComponent(notice)}`);
 }

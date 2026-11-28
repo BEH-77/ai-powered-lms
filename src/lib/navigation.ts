@@ -12,10 +12,9 @@ import {
 } from "lucide-react";
 import type { Role } from "@/lib/roles";
 
-export type NavItem = { label: string; icon: LucideIcon; href?: string };
+export type NavItem = { label: string; icon: LucideIcon; href: string };
 
-// Menus from the wireframes (WF-02 student, WF-08 instructor). Items without
-// an href are built in later phases and show as "Soon" until then.
+// Workspace navigation by role.
 export const NAV: Record<Role, NavItem[]> = {
   STUDENT: [
     { label: "Dashboard", icon: LayoutDashboard, href: "/student" },
