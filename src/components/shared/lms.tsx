@@ -6,7 +6,7 @@ import { Field, Pill, Row, RowLink } from "./ui";
 import { Select, TextArea, TextInput } from "./form";
 import { Inline, RowText, Text } from "./layout";
 import type { Course } from "@/server/repositories/courses";
-import type { Assignment, StudentAssignment } from "@/server/repositories/assignments";
+import type { TeacherAssignment, StudentAssignment } from "@/server/repositories/assignments";
 
 export function Input({ label, hint, ...props }: ComponentProps<typeof TextInput> & { label: string; hint?: string }) {
   const key = useId();
@@ -53,11 +53,15 @@ export function OfferingRows({ courses, area }: { courses: Course[]; area: "stud
   </ul>;
 }
 
-export function AssignmentRows({ assignments, area }: { assignments: Assignment[]; area: "student" | "instructor" }) {
+type AssignmentRowsProps =
+  | { area: "student"; assignments: StudentAssignment[] }
+  | { area: "instructor"; assignments: TeacherAssignment[] };
+
+export function AssignmentRows({ assignments, area }: AssignmentRowsProps) {
   if (!assignments.length) return <Text tone="muted">No assignments to display.</Text>;
   const now = utcTimestamp();
   return <ul>{assignments.map((assignment) => {
-    const student = area === "student" ? assignment as StudentAssignment : null;
+    const student = "submission_status" in assignment ? assignment : null;
     const status = student?.submission_status === "Graded" ? "Graded"
       : student?.submitted_at ? "Submitted"
       : student && (assignment.is_archived === 1 || (assignment.status === "Published" && assignment.due_at < now))

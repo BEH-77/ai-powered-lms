@@ -1,8 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/authz";
-import { displayTimestamp, points, validId } from "@/lib/lms";
-import { isAssignmentOpen } from "@/server/assignments";
-import { canPractice } from "@/server/submissions";
+import { displayTimestamp, points, utcTimestamp, validId } from "@/lib/lms";
+import { assignmentAvailability } from "@/lib/assignment-availability";
 import { liveLearningAi } from "@/server/learning-ai";
 import { studentAssignment, studentAssignments } from "@/server/repositories/assignments";
 import { listResources } from "@/server/repositories/courses";
@@ -30,8 +29,9 @@ export default async function StudentAssignments({ searchParams }: { searchParam
     return <AssignmentDetail student={user.id} assignment={selected} query={query} />;
   }
   const rows = await studentAssignments(user.id);
-  const due = rows.filter((row) => !row.submitted_at && isAssignmentOpen(row)).reverse();
-  const past = rows.filter((row) => row.submitted_at || !isAssignmentOpen(row));
+  const now = utcTimestamp();
+  const due = rows.filter((row) => assignmentAvailability(row, now) === "working").reverse();
+  const past = rows.filter((row) => assignmentAvailability(row, now) !== "working");
   return <>
     <PageHeader title="Course assignments" subtitle="Answer questions, hand in work and review your attempts" />
     <Stack>
@@ -52,11 +52,13 @@ async function AssignmentDetail({ student, assignment, query }: {
     row.submission_id === null ? [] : completedQuestions(row.submission_id, assignment),
   ]);
   const completed = new Set(answered.map(({ question_id }) => question_id));
-  const working = row.submitted_at === null && isAssignmentOpen(row);
-  const practice = canPractice(row) && !row.is_archived;
+  const availability = assignmentAvailability(row);
+  const working = availability === "working";
+  const practice = availability === "practice";
   const reviewed = row.submission_status === "Graded";
   const ready = questions.length > 0 && questions.length === row.question_count && completed.size === questions.length;
-  const selected = questions.find((question) => question.question_id === validId(param(query.question))) ?? questions[0];
+  const requestedQuestion = validId(param(query.question));
+  const selected = questions.find((question) => question.question_id === requestedQuestion) ?? questions[0];
   const page = Math.max(0, Math.min(validId(param(query.history)) ?? 0, 4096));
   const [active, levels, history] = selected ? await Promise.all([
     assignmentQuestions(assignment, selected.question_id),
@@ -102,7 +104,7 @@ async function AssignmentDetail({ student, assignment, query }: {
           {levels.filter((hint) => hint.requested_at !== null).map((hint) =>
             <Text preserve key={hint.hint_id}>Level {hint.hint_level} hint · {hint.content}</Text>)}
           {levels.length > 0 && <Text tone="muted">Hint levels available: {levels.map((hint) => hint.hint_level).join(", ")}</Text>}
-          {nextHint && !row.is_archived && (working || row.submitted_at) && <form action={hintAction.bind(null, assignment, question.question_id, nextHint.hint_level)}>
+          {nextHint && availability !== "unavailable" && <form action={hintAction.bind(null, assignment, question.question_id, nextHint.hint_level)}>
             <SubmitButton variant="outline" pendingLabel="Opening…">Reveal level {nextHint.hint_level} hint</SubmitButton>
           </form>}
           {working || practice ? <TimedAnswerForm key={`${question.question_id}-${previous}`} action={attemptAction.bind(null, assignment, question.question_id)}>

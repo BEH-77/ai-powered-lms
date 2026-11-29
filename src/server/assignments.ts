@@ -1,15 +1,11 @@
 import { transaction } from "@/lib/db";
-import { choose, deadline, FormError, id, must, numberField, text, utcTimestamp } from "@/lib/lms";
+import { choose, deadline, FormError, id, must, numberField, text } from "@/lib/lms";
 import * as repo from "./repositories/assignments";
 import { moduleInCourse, ownedCourse } from "./repositories/courses";
 import { teacherQuestion } from "./repositories/questions";
 
 export const assignmentTypes = ["Quiz", "Homework", "Case", "Project"] as const;
 export const assignmentStatuses = ["Draft", "Published", "Closed"] as const;
-
-export function isAssignmentOpen(row: repo.Assignment, now = utcTimestamp()) {
-  return row.status === "Published" && row.is_archived === 0 && now <= row.due_at;
-}
 
 export async function manageAssignment(teacher: number, course: number, assignmentId: number | null, form: FormData) {
   const data = {

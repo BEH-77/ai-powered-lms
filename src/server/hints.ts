@@ -1,11 +1,10 @@
 import { transaction } from "@/lib/db";
 import { FormError, must, numberField, text, utcTimestamp } from "@/lib/lms";
-import { isAssignmentOpen } from "./assignments";
+import { assignmentAvailability } from "@/lib/assignment-availability";
 import { generateLearningText } from "./learning-ai";
 import { studentAssignment } from "./repositories/assignments";
 import { questionForAnswer, teacherQuestion } from "./repositories/questions";
 import { ensureSubmission, lastAttempt } from "./repositories/submissions";
-import { canPractice } from "./submissions";
 import * as repo from "./repositories/hints";
 
 const opening = "What idea or method should students recognize here, and what mistake should the hint help them avoid?";
@@ -109,7 +108,7 @@ export async function rateHint(teacher: number, hint: number, form: FormData) {
 export async function requestHint(student: number, assignment: number, question: number, level: number) {
   await transaction(async (client) => {
     const row = must(await studentAssignment(student, assignment, client));
-    if (row.is_archived || !(isAssignmentOpen(row) || canPractice(row) || row.submitted_at !== null)) {
+    if (assignmentAvailability(row) === "unavailable") {
       throw new FormError("Hints are unavailable for this assignment.");
     }
     must(await questionForAnswer(client, assignment, question));

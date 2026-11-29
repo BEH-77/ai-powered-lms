@@ -7,7 +7,7 @@ import { DashboardMetrics } from "@/components/shared/dashboard";
 import { AssignmentRows, OfferingRows } from "@/components/shared/lms";
 import { Split, Stack, TextLink } from "@/components/shared/layout";
 import { Card, LinkButton, PageHeader } from "@/components/shared/ui";
-import { isAssignmentOpen } from "@/server/assignments";
+import { assignmentAvailability } from "@/lib/assignment-availability";
 import { listCourses } from "@/server/repositories/courses";
 import { studentAssignments } from "@/server/repositories/assignments";
 
@@ -18,7 +18,7 @@ export default async function StudentHome() {
   const [courses, assignments] = await Promise.all([listCourses(user.id, "student"), studentAssignments(user.id)]);
   const now = new Date();
   const today = utcTimestamp(now);
-  const upcoming = assignments.filter((row) => row.submitted_at === null && isAssignmentOpen(row, today)).reverse();
+  const upcoming = assignments.filter((row) => assignmentAvailability(row, today) === "working").reverse();
   const recent = assignments.filter((row) => row.submitted_at !== null)
     .sort((a, b) => (b.submitted_at ?? "").localeCompare(a.submitted_at ?? ""));
   const pending = recent.filter((row) => row.submission_status === "Submitted").length;

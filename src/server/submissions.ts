@@ -1,21 +1,11 @@
 import { transaction } from "@/lib/db";
 import { FormError, id, must, optionalNumber, text, utcTimestamp } from "@/lib/lms";
-import { isAssignmentOpen } from "./assignments";
+import { acceptsAttempts, assignmentAvailability } from "@/lib/assignment-availability";
 import { generateLearningText, liveLearningAi } from "./learning-ai";
 import { normalizeAnswer } from "./questions";
-import { studentAssignment, type StudentAssignment } from "./repositories/assignments";
+import { studentAssignment } from "./repositories/assignments";
 import { questionForAnswer, type Question } from "./repositories/questions";
 import * as repo from "./repositories/submissions";
-
-export function canPractice(assignment: { submitted_at: string | null; submission_status: string | null; status: string; due_at: string }) {
-  return assignment.submitted_at !== null
-    && (assignment.submission_status === "Graded" || assignment.status === "Closed" || assignment.due_at < utcTimestamp());
-}
-
-function acceptsAttempts(assignment: StudentAssignment) {
-  if (assignment.is_archived) return false;
-  return assignment.submitted_at === null ? isAssignmentOpen(assignment) : canPractice(assignment);
-}
 
 export function assessAnswer(question: Question, answer: string | null, selected: number[]) {
   if (question.kind === "MCQ") {
@@ -102,7 +92,7 @@ export async function handIn(student: number, assignment: number) {
   return transaction(async (client) => {
     const row = must(await studentAssignment(student, assignment, client));
     if (row.submitted_at !== null) return;
-    if (!isAssignmentOpen(row)) throw new FormError("The assignment deadline has passed.");
+    if (assignmentAvailability(row) !== "working") throw new FormError("The assignment deadline has passed.");
     const submission = must(row.submission_id, "Answer each question before handing in.");
     const timestamp = utcTimestamp();
     const latest = await repo.handInAttempts(submission, assignment, timestamp, client);

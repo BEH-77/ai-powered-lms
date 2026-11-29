@@ -1,9 +1,8 @@
 import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
-import { CircleAlert, CircleCheck, Star } from "lucide-react";
+import { CircleAlert, CircleCheck } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import Image from "next/image";
-import { RATING_LABEL, ratingFor, type Rating } from "@/lib/rating";
 import { cn } from "@/lib/utils";
 
 // Small building blocks shared by every screen. The layout follows the
@@ -132,66 +131,6 @@ export function Pill({
   );
 }
 
-const RATING_TONE: Record<Rating, PillTone> = { STRONG: "green", OKAY: "blue", WEAK: "amber" };
-
-/** Strong / Okay / Weak badge. Pass a 0–100 value or a rating; null = not rated. */
-export function RatingBadge({ value, rating }: { value?: number | null; rating?: Rating | null }) {
-  const resolved = rating ?? (value == null ? null : ratingFor(value));
-  if (!resolved) return <Pill tone="neutral">Not rated yet</Pill>;
-  return <Pill tone={RATING_TONE[resolved]}>{RATING_LABEL[resolved]}</Pill>;
-}
-
-/** Horizontal bar for a 0–100 value. */
-export function Meter({
-  value,
-  label,
-  className,
-}: {
-  value: number | null;
-  label: string;
-  className?: string;
-}) {
-  const shown = value == null ? 0 : Math.max(0, Math.min(100, Math.round(value)));
-  return (
-    <div
-      role="meter"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={shown}
-      aria-valuetext={value == null ? "Not rated yet" : `${shown} out of 100`}
-      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-foreground/10", className)}
-    >
-      <div
-        className="motion-grow h-full rounded-full bg-primary"
-        style={{ width: `${shown}%` }}
-      />
-    </div>
-  );
-}
-
-/**
- * A share against a limit, e.g. 63% weak where alerts start above 40%: the
- * fill, and a tick at the limit. Decorative: the numbers are in the text beside it.
- */
-export function ThresholdBar({
-  value,
-  threshold,
-  className,
-}: {
-  value: number;
-  threshold: number;
-  className?: string;
-}) {
-  const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
-  return (
-    <div aria-hidden className={cn("relative h-1.5 w-full rounded-full bg-foreground/10", className)}>
-      <div className="motion-grow h-full rounded-full bg-ornament" style={{ width: `${clamp(value)}%` }} />
-      <span className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-foreground/55" style={{ left: `${clamp(threshold)}%` }} />
-    </div>
-  );
-}
-
 /** A list row, as used in the wireframe lists: one ruled line of a ledger. */
 export function Row({ className, children }: { className?: string; children: ReactNode }) {
   return (
@@ -243,16 +182,6 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
       <p className="font-heading text-base text-foreground">{title}</p>
       {children && <div className="mt-1">{children}</div>}
     </div>
-  );
-}
-
-/** Star shown next to concepts the instructor marked as emphasized (FR-011). */
-export function EmphasisStar() {
-  return (
-    <span title="Emphasized by your instructor" className="inline-flex">
-      <Star className="size-3.5 fill-primary text-primary" aria-hidden />
-      <span className="sr-only">Emphasized by the instructor: </span>
-    </span>
   );
 }
 

@@ -18,31 +18,6 @@ export function Select(props: Omit<ComponentProps<"select">, "className">) {
 }
 
 /**
- * A ready-made question or choice that submits its form in one click; the
- * form receives it under `name`.
- */
-export function PromptButton({
-  name,
-  value,
-  children,
-}: {
-  name: string;
-  value: string;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="submit"
-      name={name}
-      value={value}
-      className="block w-full rounded-lg border bg-background px-3.5 py-2.5 text-left text-sm transition duration-200 outline-none hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-3 focus-visible:ring-primary/30"
-    >
-      {children}
-    </button>
-  );
-}
-
-/**
  * A checkbox with its label. The default is a full-width row (a resource, a
  * concept); `compact` is a small inline tick such as "Remove".
  */
